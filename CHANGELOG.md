@@ -1,5 +1,13 @@
 # Dead Man's Hand Changelog
 
+## 0.2.1 (Dec 12, 2026)
+Jacob: "The gameplay is too quick", "the town still feels incomplete", "weird ocean sounds", "add some western music".
+- Pace back to a measured, deliberate feel (about 0.1.7 timing): moves, the dynamite throw, shot holds, the slow-motion kill, banners and the lawmen turn all take their time; camera moves are slower and smoother. The smooth single-curve paths and the camera variety stay.
+- Town filled in: telegraph office and gunsmith in the gaps on Main Street, a doctor, undertaker and boarding house across the street, every copied building repainted with its own sign, fences and back alleys, outhouses, a second water tower, a stagecoach and telegraph line leaving town, and open desert out to hazy mesas. His unused Meshy props are in: the gunsmith's bench, a bar counter outside the hotel and the vault door waiting by the bank.
+- The "ocean" was the old wind loop (heavy low rumble that swelled with the gusts). Replaced with a dry wind bed from the Sonniss forest ambience with the rumble filtered out, no swells; the bird layer is filtered the same way.
+- Western music: not added yet (see BACKLOG.md).
+- Added to the Showcase gallery: the demo plays itself there with captions, and the Showcase chip on the title screen leads back.
+
 ## 0.2.0 (Dec 12, 2026)
 Jacob's notes after his first full round:
 - **Moves:** outlaws run along a smooth curve instead of stopping at every tile, quicker; short hops into cover use a crouch-walk; runs ease into the cover crouch. The dynamite throw is quicker, with a smoking fuse you can follow.

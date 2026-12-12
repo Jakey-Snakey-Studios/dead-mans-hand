@@ -36,6 +36,7 @@ cut shells1 "$SHELL" 2.481 1.6 1 "" 0.5; cut shells2 "$SHELL" 9.48 1.6 1 "" 0.5
 cut creak1 "$GATE" 0.477 3.2 1 "" 0.6; cut creak2 "$GATE" 9.931 1.6 1 "" 0.4; cut creak3 "$GATE" 13.847 1.3 1 "" 0.4
 cut dogs "$DOG" 0.2 5.7 1 "highpass=f=300,lowpass=f=2200,aecho=0.8:0.6:180|420:0.35|0.2" 1.0
 cut snort1 "$SNORT" 0 0.95 1 "" 0.2; cut snort2 "$SNORT2" 0 0.75 1 "" 0.2
-cut birds "$BIRDS" 20 24 1 "lowpass=f=5000" 2.0 64k
+cut birds "$BIRDS" 20 24 1 "highpass=f=400,lowpass=f=6500" 2.0 64k
+cut wind "$BIRDS" 60 30 1 "highpass=f=380,lowpass=f=6000" 2.0 64k   # dry wind bed: no low rumble (the old bed read as ocean surf)
 cut click1 "$CLK" 0 0.25 1 "" 0.05; cut click2 "$LEV" 0 0.375 1 "" 0.1
 rm -rf "$T"

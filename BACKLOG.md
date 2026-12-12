@@ -1,6 +1,6 @@
 # Dead Man's Hand Backlog
 
-Stage: Vertical Slice → Alpha   Current version: 0.2.0
+Stage: Vertical Slice → Alpha   Current version: 0.2.1
 
 Jacob's verdict after a full round (Dec 12, 2026): "I liked it. We can really do something here."
 
@@ -8,6 +8,7 @@ Jacob's verdict after a full round (Dec 12, 2026): "I liked it. We can really do
 - [ ] Jacob's iPad mini sign-off of 0.2.0: free camera feel (drag/pinch/twist), shot and kill cameras, new sounds — Dec 12, QA
 
 ## P2 (Jacob Asked)
+- [ ] Western music under the ambience (with a music volume setting): there is no western track in Game Assets (Audio/Music has only Holst and a Kevin MacLeod disco track), and the music sites (incompetech, OpenGameArt, Freesound, Wikimedia) are blocked from the cloud workspace and the laptop shell. Next step: Jacob drops a licensed western track into Game Assets/Audio/Music, or allows one of those hosts (Kevin MacLeod's westerns are CC BY 4.0) — Dec 12, Jacob ("just add some western music")
 - [ ] Movement 2: a recorded dynamite throw from standing (current one is the crouch throw sped up) and a slide into cover at the end of a run (Meshy or Mixamo clip) — Dec 12, Jacob ("other movements like throwing (dynamite) and running")
 - [ ] Saloon piano: a public-domain ragtime recording (e.g. a Scott Joplin piano roll) drifting out of the saloon, louder the closer the camera is. Not in the Sonniss library; fetch through the built-in browser — Dec 12, Jacob ("saloon piano")
 - [ ] More recorded sound: a real single-action revolver cock and cylinder spin, a lever-action rifle (the shots use Desert Eagle, Dragunov and SPAS-12 recordings), horse whinny, crows; next Sonniss bundle (March) or Freesound CC0 — Dec 12, Jacob ("per-gun heavy recorded shots")
@@ -37,6 +38,10 @@ Jacob asked "let's add more". Pick any; each is a MINOR version.
   - Dusk and night jobs (lantern light, muzzle flashes light the street), rain and mud (slower moves, quieter footsteps), dust storms (shorter sight lines).
 
 ## Done
+- [x] Pace: back to a measured 0.1.7-like pace, keeping the smooth paths and camera variety ("too quick", "he wanted smoothness, not speed") — 0.2.1
+- [x] Town filled in: gap buildings, repainted copies with their own signs, fences, back alleys, outhouses, water tower, desert out to the mesas; Meshy gunsmith bench, bar counter and vault door used — 0.2.1
+- [x] "Weird ocean sounds": the rumbling wind loop replaced by a dry, filtered wind bed — 0.2.1
+- [x] Listed in the Showcase gallery (card, art, offline list) — 0.2.1
 - [x] Guns held right (revolver holstered until drawn, long guns two-handed) — 0.1.4 to 0.1.7
 - [x] Movement: smooth curve through the tiles, quicker runs and walks, crouch-walk into nearby cover, ease into the cover crouch; quicker dynamite throw with a lit-fuse smoke trail — 0.2.0
 - [x] Sound: per-gun recorded shots (close take, distant take, echo off the buildings), hammer cock / lever / pump before every shot, recorded reloads with falling brass; ambience: gusting wind, birds, creaking signs, horses at the rails, distant dogs — 0.2.0

@@ -17,3 +17,7 @@ Assets are added here as they are picked (CC0 or CC BY only).
 ## 0.2.0
 - More Sonniss GDC sounds (royalty-free, no attribution required): Pole Position (Desert Eagle .44 close and 65 m, Lynx .50 distant and shell drops, SPAS-12, magazine clicks), Dramatic Cat (SVD Dragunov, Saiga-12), Jake Fielding (Squeaky Gates), 344 Audio (Dog Vocalisations), UberDuo (Horsin' Around), Justsoundeffects (Forest Ambiences), BluezoneCorp (Tiny Gears, Industrial Lever Switch).
 - Ground: ambientCG Ground037 and Grass005 (CC0).
+
+## 0.2.1
+- Meshy props from Jacob's account: bar counter, gunsmith bench, vault door.
+- Wind bed: Justsoundeffects Forest Ambiences (Sonniss GDC), filtered.
