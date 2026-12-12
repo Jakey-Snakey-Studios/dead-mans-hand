@@ -6,8 +6,9 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 
-export const VERSION = '0.1.5';
+export const VERSION = '0.1.6';
 export const CHANGES = [
+  ['0.1.6', 'Fix: a gut or leg hit no longer leaves the body stuck bent over; every hit now springs back.'],
   ['0.1.5', 'Hits land where the bullet does: head shots snap the head back, chest hits stagger and twist, gut shots double them over, leg shots buckle a knee.',
     'Each gun hits differently: the revolver is a sharp twitch, the rifle spins them off line, the shotgun throws them back.',
     'Deaths match the hit (head shots drop fast, gut shots crumple, shotgun kills fly back), bodies stop at walls and settle with a puff of dust when they land.'],
@@ -283,7 +284,7 @@ async function makeUnit(d) {
   const acts = {}; for (const c of gltf.animations) acts[c.name] = mixer.clipAction(c);
   const bones = {}; m.traverse(o => { if (o.isBone) bones[o.name] = o; });
   const hand = bones.RightHand;
-  const u = Object.assign({}, d, { g, m, mixer, acts, hand, bones, aimW: 0, aimGoal: 0, aimAt: new THREE.Vector3(), kick: 0, springs: [], i, j, max: d.hp, ap: 2, ammo: GUN[d.gun].ammo, alive: true, down: false, ow: false, hunker: false, cur: null, muzzle: null, tag: null });
+  const u = Object.assign({}, d, { g, m, mixer, acts, hand, bones, aimW: 0, aimGoal: 0, aimAt: new THREE.Vector3(), kick: 0, springs: [], jl: new Map(), i, j, max: d.hp, ap: 2, ammo: GUN[d.gun].ammo, alive: true, down: false, ow: false, hunker: false, cur: null, muzzle: null, tag: null });
   u.muzzle = await attachGun(hand, d.gun);
   units.push(u);
   setIdle(u, true);
@@ -366,16 +367,20 @@ function clipLike(u, ...names) {
 const UP = new THREE.Vector3(0, 1, 0), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _va = new THREE.Vector3();
 function jolt(u, axis, bones, imp, k = 160, c = 13) { u.springs.push({ axis: axis.clone().normalize(), bones, x: 0, v: imp, k, c, age: 0 }); }
 function applyFlinch(u, dt) {
+  // Undo last frame's offsets on bones the clip doesn't drive (the mixer would otherwise leave them to pile up)
+  const J = u.jl; for (const [b, r] of J) if (b.quaternion.equals(r.after)) b.quaternion.copy(r.before); J.clear();
   const s = u.springs; if (!s.length) return;
   for (let n = s.length - 1; n >= 0; n--) {
     const p = s[n]; p.v += (-p.k * p.x - p.c * p.v) * dt; p.x += p.v * dt; p.age += dt;
     if (p.age > 0.2 && Math.abs(p.x) < 0.002 && Math.abs(p.v) < 0.02) { s.splice(n, 1); continue; }
     for (const [name, share] of p.bones) {
       const b = u.bones[name]; if (!b) continue;
+      if (!J.has(b)) J.set(b, { before: b.quaternion.clone(), after: new THREE.Quaternion() });
       _va.copy(p.axis).applyQuaternion(b.parent.getWorldQuaternion(_qa).invert()).normalize();
       b.quaternion.premultiply(_qb.setFromAxisAngle(_va, p.x * share));
     }
   }
+  for (const [b, r] of J) r.after.copy(b.quaternion);
 }
 function axesFor(u, from) {
   const away = new THREE.Vector3(u.g.position.x - from.x, 0, u.g.position.z - from.z).normalize();

@@ -1,5 +1,8 @@
 # Dead Man's Hand Changelog
 
+## 0.1.6 (Dec 12, 2026)
+- Fix: hit jolts on bones the current clip doesn't animate (Spine, legs in cover) piled up each frame and left bodies folded. Offsets are now undone every frame.
+
 ## 0.1.5 (Dec 12, 2026)
 - Hit zones: head shots snap the head back, chest hits stagger and twist, gut shots double them over, leg shots buckle a knee (procedural spring jolts layered on the clips, after RDR2's physical reactions).
 - Gun feel on the receiving end: revolver twitch, rifle spin, shotgun throw-back; dynamite hits everything at once.
