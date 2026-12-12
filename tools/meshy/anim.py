@@ -6,7 +6,8 @@ SETS={
  'alien':[0,234,177,183],
  'zombie':[386,0,178,184],
  'baller':[0,16,13,61],
- 'dmh_cover':[258,279,239,524,189,2,292],  # round 2: cover idle, crouch aim, dynamite, crouch walk, death, alert, hand on gun
+ 'dmh_cover':[258,279,239,524,189,2,292],
+ 'dmh_hits':[185,180,188,178,179,171],  # round 3: more deaths and hit reactions  # round 2: cover idle, crouch aim, dynamite, crouch walk, death, alert, hand on gun
 }
 def setfor(k):
     g,n=k.split('/')
