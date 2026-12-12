@@ -62,3 +62,16 @@ pr(G,'wreck_pile',"pile of two crushed rusty wrecked cars stacked on each other,
 pr(G,'tire_stack',"stack of old worn black car tires",poly=3000)
 pr(G,'oil_drums',"cluster of four dented red and yellow oil drums with hazard stripes",poly=3000)
 pr(G,'scrap_ramp',"improvised jump ramp made of welded scrap metal sheets and rusty girders",poly=5000)
+# --- Round 2 (Dec 12): Dead Man's Hand bank street style frame ---
+G='dead-mans-hand'
+B="single complete building, three-quarter front view from street level slightly above, whole building visible and centred, plain light grey background, soft even studio lighting, realistic weathered PBR materials, game asset"
+def bd(k,p,poly=15000): A.append(dict(game=G,key=k,kind='prop',q='t2',prompt=p+', '+B,poly=poly))
+bd('bank',"1890s American frontier town bank, two-storey red brick false-front building, 'BANK' painted in gold on the facade sign, tall arched windows with iron bars, double wooden doors, covered wooden boardwalk porch with posts")
+bd('saloon',"1890s American frontier saloon, two-storey weathered wooden false-front building, 'SALOON' painted sign, swinging batwing doors, upper balcony with railing, covered wooden boardwalk porch with posts")
+bd('general_store',"1890s American frontier general store, single-storey weathered clapboard false-front building, 'GENERAL STORE' painted sign, big display windows with goods, crates and barrels on the boardwalk porch")
+bd('sheriff_office',"1890s American frontier sheriff's office and jail, single-storey adobe and timber building, 'SHERIFF' painted sign over the door, barred jail window, wooden porch with a bench")
+pr(G,'water_tower',"old west wooden railroad water tower on a timber trestle with a spout, weathered",poly=5000)
+pr(G,'telegraph_pole',"old west wooden telegraph pole with crossbar and glass insulators, weathered",poly=1000)
+pr(G,'revolver',"1870s single action army six-shooter revolver, blued steel with worn walnut grips, side view, realistic, no hands",poly=3000)
+pr(G,'lever_rifle',"1873 lever-action repeating rifle, brass receiver, walnut stock, long octagonal barrel, side view, realistic, no hands",poly=3000)
+pr(G,'shotgun',"1880s double-barrel side-by-side coach shotgun with exposed hammers and walnut stock, side view, realistic, no hands",poly=3000)

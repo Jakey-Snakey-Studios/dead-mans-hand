@@ -607,5 +607,104 @@
   "rig": "01a26a20-56bc-764d-9f0c-0314ed39fd7f",
   "rig_done": true,
   "status": "done"
+ },
+ "dead-mans-hand/bank": {
+  "img": "01a26a3f-2081-71d8-9837-44c273e09d3e",
+  "img_done": true,
+  "model": "01a26a3f-6329-77e3-b92a-734b344b4a85",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a3f-6329-77e3-b92a-734b344b4a85"
+  ],
+  "status": "done"
+ },
+ "dead-mans-hand/saloon": {
+  "img": "01a26a3f-20de-7260-a6e1-bc1d38f05cbe",
+  "img_done": true,
+  "model": "01a26a3f-6907-74f3-9649-ed35f5b63f88",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a3f-6907-74f3-9649-ed35f5b63f88"
+  ],
+  "status": "done"
+ },
+ "dead-mans-hand/general_store": {
+  "img": "01a26a3f-2084-75dc-945a-6bc15bf3de93",
+  "img_done": true,
+  "model": "01a26a3f-6910-72b9-a6b9-e171388af856",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a3f-6910-72b9-a6b9-e171388af856"
+  ],
+  "status": "done"
+ },
+ "dead-mans-hand/sheriff_office": {
+  "img": "01a26a3f-20ca-71c4-ae75-4c0d9007ec58",
+  "img_done": true,
+  "model": "01a26a3f-6951-7309-9e97-fcd851b92335",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a3f-6951-7309-9e97-fcd851b92335"
+  ],
+  "status": "done"
+ },
+ "dead-mans-hand/water_tower": {
+  "img": "01a26a3f-2060-75c9-9c22-8cb070a52c30",
+  "img_done": true,
+  "model": "01a26a3f-673f-7540-909f-fdf1914a7bae",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a3f-673f-7540-909f-fdf1914a7bae"
+  ],
+  "status": "done"
+ },
+ "dead-mans-hand/telegraph_pole": {
+  "img": "01a26a3f-20de-7589-ae4a-bc698a2cb702",
+  "img_done": true,
+  "model": "01a26a3f-6651-7001-b496-72fdc8458b19",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a3f-6651-7001-b496-72fdc8458b19"
+  ],
+  "status": "done"
+ },
+ "dead-mans-hand/revolver": {
+  "img": "01a26a3f-205b-70d2-b291-674be3a6d25f",
+  "img_done": true,
+  "model": "01a26a3f-8d0f-7356-b8e5-364e3becf610",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a3f-8d0f-7356-b8e5-364e3becf610"
+  ],
+  "status": "done"
+ },
+ "dead-mans-hand/lever_rifle": {
+  "img": "01a26a3f-2070-7104-9e8c-8ed40ba152ae",
+  "img_done": true,
+  "model": "01a26a3f-67eb-7582-9f38-aa245ac51a0b",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a3f-67eb-7582-9f38-aa245ac51a0b"
+  ],
+  "status": "done"
+ },
+ "dead-mans-hand/shotgun": {
+  "img": "01a26a3f-20c8-761e-9f9c-71ff2660f9e1",
+  "img_done": true,
+  "model": "01a26a3f-6996-71d0-b383-b6d699f11d65",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a3f-6996-71d0-b383-b6d699f11d65"
+  ],
+  "status": "done"
  }
 }

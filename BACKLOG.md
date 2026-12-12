@@ -1,6 +1,6 @@
 # Dead Man's Hand Backlog
 
-Stage: Pre-Production (Style Frame next)   Current version: 0.0.1
+Stage: Style Frame (Jacob's review)   Current version: 0.0.2
 
 ## P1 (Fix Now)
 
@@ -11,9 +11,12 @@ Stage: Pre-Production (Style Frame next)   Current version: 0.0.1
 - [ ] Must run smoothly on the iPad mini 6 — 2026-12-12
 
 ## P3 (Polish And Ideas)
-- [ ] Style frame: a small-town bank street at golden hour, 4 outlaws in cover, lawmen, HUD — first look for Jacob
+- [ ] Cover poses: crouch/lean-out animations so outlaws hug cover instead of standing (Mixamo pistol cover moves or Meshy library)
+- [ ] Gunfeel for the slice: recorded revolver/rifle shots from the library, muzzle flash, lingering white gunsmoke, splinters
+- [ ] Add Dead Man's Hand to the Showcase reel once the vertical slice is playable
 - [ ] Vertical slice 0.1.0: one bank job, 4 outlaws, lawmen + Pinkerton agents, destructible cover, Dead Eye, Bravado (kills refund actions), loot drops
 - [ ] Camp ledger upgrades (doctor's tent, gunsmith, chuck wagon) and travel event cards — after the slice
 - [ ] Showdown (queue several outlaws' actions, fire together) — idea from Desperados III
 
 ## Done
+- [x] Style frame 0.0.2: Dry Creek bank street at golden hour, 4 outlaws in cover vs the sheriff, a deputy and 2 Pinkertons, first HUD (turn banner, wanted posters, actions, hit %, Dead Eye) — 2026-12-12
