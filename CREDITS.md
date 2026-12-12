@@ -8,3 +8,8 @@ Assets are added here as they are picked (CC0 or CC BY only).
 - Fonts: Rye (Nicole Fally) and Zilla Slab (Typotheque for Mozilla), SIL Open Font License 1.1.
 - Interface icons: game-icons.net (Lorc, Delapouite and contributors), CC BY 3.0.
 - three.js (MIT) and meshoptimizer decoder (MIT).
+
+## Vertical Slice 0.1.0
+- Sound effects: Sonniss GDC Game Audio Bundle (royalty-free, no attribution required) — Pole Position (Desert Eagle .44), Dramatic Cat (SVD Dragunov, Saiga-12), Justsoundeffects (Steampunk Gadgets ricochets), DavidDumais (Explosion SFX Pack), UberDuo (Horsin' Around), Rescopic Sound (Distinct Whooshes), Mechanical Wave (Cardboard and Paper).
+- Particle textures: Kenney Particle Pack (CC0), see assets/fx/KENNEY-LICENSE.txt.
+- Animations: Meshy animation library on Jacob's account.

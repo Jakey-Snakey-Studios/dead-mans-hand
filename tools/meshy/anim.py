@@ -6,6 +6,7 @@ SETS={
  'alien':[0,234,177,183],
  'zombie':[386,0,178,184],
  'baller':[0,16,13,61],
+ 'dmh_cover':[258,279,239,524,189,2,292],  # round 2: cover idle, crouch aim, dynamite, crouch walk, death, alert, hand on gun
 }
 def setfor(k):
     g,n=k.split('/')
@@ -34,7 +35,11 @@ def one(arg):
     if not d.get('ok'): st['err']=str(d.get('error'))[:200]
     with L: json.dump(AN,open(AF,'w'),indent=1)
 S=json.load(open('state.json'))
-jobs=[(k,v['rig'],a) for k,v in S.items() if v.get('rig_done') for a in setfor(k)]
+import sys
+if len(sys.argv)>2 and sys.argv[1]=='--set':
+    keys=sys.argv[3:]; jobs=[(k,S[k]['rig'],a) for k in keys for a in SETS[sys.argv[2]]]
+else:
+    jobs=[(k,v['rig'],a) for k,v in S.items() if v.get('rig_done') for a in setfor(k)]
 print(len(jobs),'animations',flush=True)
 with ThreadPoolExecutor(10) as ex: list(ex.map(one,jobs))
 print('ANIM FINISHED',sum(1 for v in AN.values() if v.get('done')),flush=True)

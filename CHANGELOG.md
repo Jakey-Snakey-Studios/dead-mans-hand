@@ -1,5 +1,14 @@
 # Dead Man's Hand Changelog
 
+## 0.1.0 — 2026-12-12
+- Playable vertical slice: the Dry Creek bank job, turn-based on a 1.6 m grid with two actions per outlaw.
+- Half and full cover with flanking; hit chance shown on every lawman; tap a lawman twice to fire.
+- Blow the vault (plant a charge, it blows next turn), grab the money, then hold the street against Pinkerton reinforcements.
+- Bravado (kills refund an action), Dead Eye (mark up to three lawmen in sepia slow time), Overwatch, Hunker, Reload, Dynamite that wrecks cover.
+- Lawmen AI picks cover and shots; outlaws crouch behind cover and rise to fire (new Meshy clips).
+- Recorded gunshots with distant tails, ricochets, wood hits and explosions from the studio library; muzzle flash, tracers, hanging gunsmoke, splinters and debris.
+- Win/lose report with loot; downed outlaws are wounded, not killed. Showcase mode plays itself.
+
 ## 0.0.2 — 2026-12-12
 - Style Frame: the Dry Creek bank job at golden hour (three.js, bundled, works offline).
 - Meshy cast: Cole, Mae, Kid and Elias in cover; Sheriff Hale, Deputy Pike, Agents Voss and Brand. Merged animation sets, guns in hand.

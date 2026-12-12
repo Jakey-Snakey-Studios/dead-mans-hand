@@ -462,5 +462,229 @@
  "dead-mans-hand/sharpshooter#165": {
   "id": "01a26a23-5d4f-769d-918e-ccb85a9cbd37",
   "done": true
+ },
+ "dead-mans-hand/outlaw#258": {
+  "id": "01a26a56-f866-7351-958e-2361f63849c9",
+  "done": true
+ },
+ "dead-mans-hand/outlaw#279": {
+  "id": "01a26a56-f876-7237-a470-82b499d393bf",
+  "done": true
+ },
+ "dead-mans-hand/outlaw#239": {
+  "id": "01a26a59-3383-733d-8e11-bd4beb6e5f1f",
+  "done": true
+ },
+ "dead-mans-hand/outlaw#524": {
+  "id": "01a26a56-f900-76bd-be97-422ca7f7a2fc",
+  "done": true
+ },
+ "dead-mans-hand/outlaw#189": {
+  "id": "01a26a56-f738-7493-ac0c-b3ff96b94a3f",
+  "done": true
+ },
+ "dead-mans-hand/outlaw#2": {
+  "id": "01a26a56-f8f0-7436-b21a-5aa803d7cdae",
+  "done": true
+ },
+ "dead-mans-hand/outlaw#292": {
+  "id": "01a26a56-f825-765f-8fc6-302d998a8782",
+  "done": true
+ },
+ "dead-mans-hand/sharpshooter#258": {
+  "id": "01a26a56-f941-7786-bc5c-e64521d42259",
+  "done": true
+ },
+ "dead-mans-hand/sharpshooter#279": {
+  "id": "01a26a56-f7f2-70e5-b3a3-66e2b1cf0d73",
+  "done": true
+ },
+ "dead-mans-hand/sharpshooter#239": {
+  "id": "01a26a56-f846-7665-9fdd-43b753975bc1",
+  "done": true
+ },
+ "dead-mans-hand/sharpshooter#524": {
+  "id": "01a26a56-fa6a-74ff-af1c-f5be23f36261",
+  "done": true
+ },
+ "dead-mans-hand/sharpshooter#189": {
+  "id": "01a26a57-2565-70af-b98b-bb254bded97d",
+  "done": true
+ },
+ "dead-mans-hand/sharpshooter#2": {
+  "id": "01a26a57-2cb1-76a6-b520-5acb2133c542",
+  "done": true
+ },
+ "dead-mans-hand/sharpshooter#292": {
+  "id": "01a26a57-2f51-722a-85d5-67772479c523",
+  "done": true
+ },
+ "dead-mans-hand/young_outlaw#258": {
+  "id": "01a26a57-309a-7199-b9f2-5c969bf536fd",
+  "done": true
+ },
+ "dead-mans-hand/young_outlaw#279": {
+  "id": "01a26a57-31cb-755f-aba1-0bf4d4e758a2",
+  "done": true
+ },
+ "dead-mans-hand/young_outlaw#239": {
+  "id": "01a26a57-31b1-73af-a38a-80b71fcf6353",
+  "done": true
+ },
+ "dead-mans-hand/young_outlaw#524": {
+  "id": "01a26a57-324d-7663-9880-fc9e987295c0",
+  "done": true
+ },
+ "dead-mans-hand/young_outlaw#189": {
+  "id": "01a26a57-336f-7712-8431-e49c7529191d",
+  "done": true
+ },
+ "dead-mans-hand/young_outlaw#2": {
+  "id": "01a26a57-333a-72eb-acd9-383ecaa4b9ef",
+  "done": true
+ },
+ "dead-mans-hand/young_outlaw#292": {
+  "id": "01a26a57-334e-707a-85d1-a50b5077bb24",
+  "done": true
+ },
+ "dead-mans-hand/old_gunslinger#258": {
+  "id": "01a26a57-53cd-752f-a368-0fdf35bae81f",
+  "done": true
+ },
+ "dead-mans-hand/old_gunslinger#279": {
+  "id": "01a26a57-61e9-7198-b9ff-172bbd77f65e",
+  "done": true
+ },
+ "dead-mans-hand/old_gunslinger#239": {
+  "id": "01a26a57-6616-7499-a558-f40fbe2abd06",
+  "done": true
+ },
+ "dead-mans-hand/old_gunslinger#524": {
+  "id": "01a26a57-6841-70c3-9caa-276f3e30f90a",
+  "done": true
+ },
+ "dead-mans-hand/old_gunslinger#189": {
+  "id": "01a26a57-6781-722f-8e4e-9ec4c650cbae",
+  "done": true
+ },
+ "dead-mans-hand/old_gunslinger#2": {
+  "id": "01a26a57-68e5-7363-afe8-e0eb7bf7f107",
+  "done": true
+ },
+ "dead-mans-hand/old_gunslinger#292": {
+  "id": "01a26a57-6869-7325-be14-6af20d918e41",
+  "done": true
+ },
+ "dead-mans-hand/sheriff#258": {
+  "id": "01a26a57-6881-7543-8d63-a2055d255bc7",
+  "done": true
+ },
+ "dead-mans-hand/sheriff#279": {
+  "id": "01a26a57-7581-75ba-814b-70e4c11cefbc",
+  "done": true
+ },
+ "dead-mans-hand/sheriff#239": {
+  "id": "01a26a57-77d4-76c2-a36f-41b19a0fe039",
+  "done": true
+ },
+ "dead-mans-hand/sheriff#524": {
+  "id": "01a26a57-7b3f-7607-86be-0d22bfdcaecc",
+  "done": true
+ },
+ "dead-mans-hand/sheriff#189": {
+  "id": "01a26a57-8bea-77b7-a514-46fa5242707d",
+  "done": true
+ },
+ "dead-mans-hand/sheriff#2": {
+  "id": "01a26a57-8e1e-77fc-9556-2c66a98be21d",
+  "done": true
+ },
+ "dead-mans-hand/sheriff#292": {
+  "id": "01a26a57-9684-7457-bc8a-d3485f82b7f0",
+  "done": true
+ },
+ "dead-mans-hand/deputy#258": {
+  "id": "01a26a57-9787-7219-ba2b-d55dcd2200e2",
+  "done": true
+ },
+ "dead-mans-hand/deputy#279": {
+  "id": "01a26a57-970f-7643-974a-1e99bb6d6760",
+  "done": true
+ },
+ "dead-mans-hand/deputy#239": {
+  "id": "01a26a57-97cf-70da-81a7-eb45229cd8e4",
+  "done": true
+ },
+ "dead-mans-hand/deputy#524": {
+  "id": "01a26a57-9793-749b-844d-a8367a63af82",
+  "done": true
+ },
+ "dead-mans-hand/deputy#189": {
+  "id": "01a26a57-a16b-7115-b291-72536e7fad21",
+  "done": true
+ },
+ "dead-mans-hand/deputy#2": {
+  "id": "01a26a57-a367-7297-b3da-c14ad06e3083",
+  "done": true
+ },
+ "dead-mans-hand/deputy#292": {
+  "id": "01a26a57-b530-740a-bacb-02c9c33a695c",
+  "done": true
+ },
+ "dead-mans-hand/pinkerton#258": {
+  "id": "01a26a57-b8de-7717-a0c2-49c3dfe10640",
+  "done": true
+ },
+ "dead-mans-hand/pinkerton#279": {
+  "id": "01a26a57-ba6a-72ca-a2f0-b2c7ceecb495",
+  "done": true
+ },
+ "dead-mans-hand/pinkerton#239": {
+  "id": "01a26a57-c2fc-749a-8cca-4a7df3f9e0e3",
+  "done": true
+ },
+ "dead-mans-hand/pinkerton#524": {
+  "id": "01a26a57-c39d-76d7-bd6e-81c0d881ab3f",
+  "done": true
+ },
+ "dead-mans-hand/pinkerton#189": {
+  "id": "01a26a57-c3e5-778a-b9ff-f99e771ab0ee",
+  "done": true
+ },
+ "dead-mans-hand/pinkerton#2": {
+  "id": "01a26a57-caae-70d5-a19a-cab69f565721",
+  "done": true
+ },
+ "dead-mans-hand/pinkerton#292": {
+  "id": "01a26a57-cbd8-7113-8027-bd3575d65269",
+  "done": true
+ },
+ "dead-mans-hand/pinkerton_heavy#258": {
+  "id": "01a26a57-d936-7777-808e-abbcdd47d36b",
+  "done": true
+ },
+ "dead-mans-hand/pinkerton_heavy#279": {
+  "id": "01a26a57-d98a-7463-9ab2-0cbe8a067512",
+  "done": true
+ },
+ "dead-mans-hand/pinkerton_heavy#239": {
+  "id": "01a26a57-dfdd-774c-ae7e-9439d44f6073",
+  "done": true
+ },
+ "dead-mans-hand/pinkerton_heavy#524": {
+  "id": "01a26a57-e069-7124-b172-6e5727602000",
+  "done": true
+ },
+ "dead-mans-hand/pinkerton_heavy#189": {
+  "id": "01a26a57-eb8f-75c1-9b65-2d412f52638a",
+  "done": true
+ },
+ "dead-mans-hand/pinkerton_heavy#2": {
+  "id": "01a26a57-ee3e-74fb-b2d2-d0f1cbb3fd85",
+  "done": true
+ },
+ "dead-mans-hand/pinkerton_heavy#292": {
+  "id": "01a26a57-f1a6-760a-bf17-c492cdd2d342",
+  "done": true
  }
 }

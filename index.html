@@ -94,26 +94,68 @@ body.play #hud{opacity:1}
 .tag.l.on .pct{font-size:1.35em;background:var(--danger);color:#fff;border-color:#ffd2b0;box-shadow:0 0 14px rgba(232,102,46,.8)}
 @media (max-height:430px){#hud{--u:11px}#selInfo{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 5.7em)}#squad .poster{width:5.4em}#job{min-width:11em}}
 @media (max-width:900px) and (max-height:430px){#squad{transform-origin:left bottom;transform:scale(.88)}#de{height:7em}}
+
+#hud.enemy #actions,#hud.enemy #endTurn,#hud.enemy #selInfo{opacity:.35;pointer-events:none}
+#actions button:disabled{opacity:.38;filter:grayscale(.6)}
+#actions button{position:relative}
+#actions button .n{position:absolute;top:-.5em;right:-.35em;margin:0;font-size:.62em;font-style:normal;background:var(--red);border-radius:8px;padding:.05em .4em;color:#fff}
+#aObj{background:linear-gradient(#a8561c,#6e3510)!important;border-color:#ffc46a!important;width:5.2em!important;animation:objp 1.4s ease-in-out infinite}
+@keyframes objp{50%{box-shadow:0 0 16px rgba(255,180,90,.8)}}
+#endTurn{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 14.6em);font:700 .82em Zilla,serif;letter-spacing:.14em;text-transform:uppercase;color:var(--bone);padding:.65em 1em;pointer-events:auto;cursor:pointer}
+#endTurn:disabled{opacity:.4}
+#mute{position:absolute;right:max(10px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 3.6em);width:2.4em;height:2.4em;pointer-events:auto;background-image:url(assets/ui/heart-beats.svg);background-size:60%;background-repeat:no-repeat;background-position:center}
+#mute.off{opacity:.4}
+#turn.law b{color:#e98b74}
+#banner{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%) scale(.9);text-align:center;opacity:0;transition:all .3s ease-out;pointer-events:none;text-shadow:0 3px 10px #000,0 0 2px #000}
+#banner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#banner b{display:block;font-family:Rye,serif;font-weight:400;font-size:2.6em;color:#f0cf86}#banner.law b{color:#f08a70}
+#banner span{font-size:1em;letter-spacing:.18em;text-transform:uppercase}
+.tag .pips{display:flex;gap:2px;justify-content:center;margin-top:2px}.tag .pips em{width:.5em;height:.35em;background:#d34a35;border-radius:1px;box-shadow:0 0 2px #000}.tag .pips em.x{background:rgba(0,0,0,.45)}
+.tag.o{flex-direction:column}.tag.o .row{display:flex;align-items:center;gap:.25em}.tag.o .pips em{background:#e6c27a}
+.tag.o.exposed .cv{color:#ffb08a}
+.tag.l.noshot .pct{opacity:.6;font-size:.8em}
+.tag.l.marked .pct{background:#a3601f;color:#fff;border-color:#ffd88a;box-shadow:0 0 16px rgba(242,198,109,.9)}
+.ftxt{position:absolute;left:0;top:0;font:700 1.25em Zilla,serif;white-space:nowrap;text-shadow:0 2px 4px #000,0 0 2px #000;pointer-events:none}
+.poster .am{font-size:.62em;font-weight:700;color:#6b4a2c;margin-top:.1em}
+.poster.dn{filter:grayscale(1) brightness(.7)}.poster.dn .w{text-decoration:line-through}
+.poster.spent{opacity:.72}
+.tchip.dn{filter:grayscale(1);opacity:.3}
+#de.full .fill{animation:defl 1s ease-in-out infinite}@keyframes defl{50%{filter:brightness(1.4)}}
+#dePanel{position:absolute;left:50%;top:max(4.2em,calc(env(safe-area-inset-top) + 4.2em));transform:translateX(-50%);display:none;align-items:center;gap:.8em;padding:.5em .9em}
+#dePanel.on{display:flex}#dePanel b{font-family:Rye,serif;font-weight:400;color:#f2c66d;font-size:1.2em}#dePanel .btn{font-size:1em;padding:.3em 1.1em}#dePanel .btn2{margin:0}
+#dePanel .btn:disabled{opacity:.4}
+#end{z-index:25;background:rgba(15,10,6,.55);opacity:0;pointer-events:none}#end.on{opacity:1;pointer-events:auto}
+#end .paper{width:min(560px,90vw);padding:22px 28px;background:#ead9b6;color:#2a1a0e;border:3px solid #6b4a2c;border-radius:4px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform:rotate(-.6deg)}
+#end h2{margin:0;font:400 clamp(28px,5vmin,44px) Rye,serif;color:var(--red)}#end #endS{margin:.3em 0 1em;font-weight:600}
+#endBody{display:flex;gap:28px;text-align:left;justify-content:center;margin-bottom:18px}#endBody .col{min-width:12em}#endBody h4{margin:0 0 .4em;font:400 1.1em Rye,serif;color:#6b4a2c}
+#endBody p{margin:.2em 0;display:flex;justify-content:space-between;gap:1em;font-weight:600}#endBody p.w b{color:var(--red)}
+@media (max-height:430px){#job p:not(.cur){display:none}#job{min-width:0}#endTurn{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 12.4em)}#banner b{font-size:2em}}
 </style></head>
 <body>
 <canvas id="c"></canvas><div id="look"></div><div id="grain"></div>
 <div id="hud">
- <div id="job"><h2>Dry Creek Bank Job</h2><p class="done"><i></i>Ride Into Town</p><p><i></i>Crack The Vault</p><p><i></i>Hold The Street</p></div>
- <div id="turn" class="plate rivet"><b>Outlaw Turn</b><span>Round 2 · 4 Lawmen Left</span></div>
+ <div id="job"><h2>Dry Creek Bank Job</h2><p class="done"><i></i><span>Ride Into Town</span></p><p><i></i><span>Blow The Vault</span></p><p><i></i><span>Grab The Money</span></p><p><i></i><span>Hold The Street</span></p></div>
+ <div id="turn" class="plate rivet"><b>Outlaw Turn</b><span>Round 1 · 4 Lawmen Left</span></div>
  <div id="targets" class="plate"></div>
  <div id="tags"></div>
+ <div id="banner"><b></b><span></span></div>
  <div id="selInfo"><span id="selName"></span><span id="selRole"></span></div>
  <div id="squad"></div>
  <div id="actions" class="plate">
-  <button class="main" id="aShoot"><img src="assets/ui/revolver.svg" alt=""><strong id="shootPct">72%</strong><span>Shoot</span></button>
-  <button><img src="assets/ui/eye-target.svg" alt=""><span>Overwatch</span></button>
-  <button><img src="assets/ui/reload-gun-barrel.svg" alt=""><span>Reload</span></button>
-  <button><img src="assets/ui/checked-shield.svg" alt=""><span>Hunker</span></button>
-  <button><img src="assets/ui/dynamite.svg" alt=""><span>Dynamite</span><em class="n">2</em></button>
+  <button class="main" id="aShoot"><img src="assets/ui/revolver.svg" alt=""><strong id="shootPct">–</strong><span>Shoot</span></button>
+  <button id="aObj" style="display:none"><img src="assets/ui/dynamite.svg" alt=""><span>Plant Charge</span></button>
+  <button id="aOw"><img src="assets/ui/eye-target.svg" alt=""><span>Overwatch</span></button>
+  <button id="aReload"><img src="assets/ui/reload-gun-barrel.svg" alt=""><span>Reload</span><em class="n" id="reloadN"></em></button>
+  <button id="aHunker"><img src="assets/ui/checked-shield.svg" alt=""><span>Hunker</span></button>
+  <button id="aDyn"><img src="assets/ui/dynamite.svg" alt=""><span>Dynamite</span><em class="n" id="dynN">2</em></button>
   <button id="aDeadEye"><img src="assets/ui/dead-eye.svg" alt=""><span>Dead Eye</span></button>
  </div>
+ <button id="endTurn" class="plate">End Turn</button>
+ <button id="mute" class="plate" aria-label="Sound"></button>
  <div id="de" class="plate"><label>Dead Eye</label><div class="fill"></div></div>
+ <div id="dePanel" class="plate"><b>Dead Eye</b><span id="deHint">Tap Up To 3 Lawmen</span><button id="deFire" class="btn">Fire</button><button id="deCancel" class="btn2">Cancel</button></div>
 </div>
+<div id="end" class="scr"><div class="paper"><h2 id="endT"></h2><p id="endS"></p><div id="endBody"></div><button class="btn" id="again">Ride Again</button></div></div>
 <div id="title" class="scr">
  <div><div class="logo">Dead Man's Hand</div><div class="sub">The Dry Creek Bank Job</div>
  <button class="btn" id="ride">Ride In</button><br><button class="btn2" id="changesBtn">Changes</button></div>
