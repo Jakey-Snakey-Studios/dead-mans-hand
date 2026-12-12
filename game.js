@@ -6,8 +6,11 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 
-export const VERSION = '0.2.2';
+export const VERSION = '0.3.0';
 export const CHANGES = [
+  ['0.3.0', 'Near misses: you hear the bullet whiz past, it smacks what is behind him, and he is Rattled (−10 aim on his next shot).',
+    'Hit chances you can trust: the odds are broken down (aim, cover, range, flanked, Dead Eye) under your outlaw and on the shot card; after two misses on good odds, your next good shot leans your way.',
+    'Dynamite shows its throw arc and tells you how many lawmen (and any of your own) are in the blast ring.'],
   ['0.2.2', 'Fix: no more pale glow on the characters (falls included); they are lit by the scene only.', 'Fix: the new signs on the repainted buildings now cover the old painted SHERIFF board.'],
   ['0.2.1', 'A calmer, more deliberate pace: moves, shots, kills and turn changes take their time again (still smooth).',
     'The town is filled in: new buildings in the gaps (telegraph, gunsmith, doctor, undertaker, boarding house), repainted copies, fences and back alleys, outhouses, a second water tower, and open desert out to the mesas.',
@@ -170,7 +173,7 @@ const audio = { ctx: null, buf: {}, master: null, echo: null, on: true };
 // All recorded (Sonniss GDC bundles, cut by tools/audio/cut_sfx.sh): close shot + distant take + echo off the buildings
 const SFX = ['rev_close1', 'rev_close2', 'rev_close3', 'rev_close4', 'rev_far1', 'rev_far2', 'rev_far3', 'rifle_close1', 'rifle_close2', 'rifle_close3', 'rifle_far1', 'rifle_far2',
   'shot_close1', 'shot_close2', 'shot_close3', 'shot_punch1', 'shot_punch2', 'cock1', 'cock2', 'cyl', 'click1', 'click2', 'pump1', 'pump2', 'shells1', 'shells2', 'lever1',
-  'ricochet1', 'ricochet2', 'ricochet3', 'wood', 'dynamite', 'horse', 'wind', 'birds', 'creak1', 'creak2', 'creak3', 'dogs', 'snort1', 'snort2', 'paper'];
+  'ricochet1', 'ricochet2', 'ricochet3', 'wood', 'dynamite', 'horse', 'wind', 'birds', 'creak1', 'creak2', 'creak3', 'dogs', 'snort1', 'snort2', 'paper', 'whiz1', 'whiz2', 'metal1', 'metal2'];
 function audioInit() {
   if (audio.ctx) { if (audio.ctx.state === 'suspended') audio.ctx.resume(); return; }
   try { audio.ctx = new AC(); } catch (e) { return; }
@@ -699,20 +702,30 @@ const wait = ms => new Promise(r => timers.push({ t: clock + ms / 1000, r }));
 // =====================================================================
 // Combat rules
 // =====================================================================
-function hitChance(a, t) {
-  if (!t || !a || !t.alive || !a.alive) return 0;
+// Hit chance and what goes into it (shown to the player: XCOM-style itemised odds)
+function hitParts(a, t) {
+  if (!t || !a || !t.alive || !a.alive) return { p: 0, parts: [] };
   const ax = a.g.position.x, az = a.g.position.z, bx = t.g.position.x, bz = t.g.position.z;
   const d = Math.hypot(bx - ax, bz - az) / TS;
-  if (!los(ax, az, bx, bz)) return 0;
-  const g = GUN[a.gun];
-  let p = a.aim;
+  if (!los(ax, az, bx, bz)) return { p: 0, parts: [['No Line Of Sight', 0]] };
+  const g = GUN[a.gun], parts = [['Aim', a.aim]];
   const c = coverAt(t.i, t.j, ax, az);
-  p -= c === 2 ? 40 : c === 1 ? 20 : 0;
-  if (t.hunker && c) p -= c === 2 ? 20 : 15;
-  if (d < 4) p += 15; else if (d > g.range) p -= (d - g.range) * 6;
-  if (a.gun === 'shotgun' && d > 5) p -= (d - 5) * 4;
-  if (deadEye.firing && a.side === 'o') p += 35;
-  return Math.round(clamp(p, 0, 95));
+  if (c) parts.push([c === 2 ? 'Full Cover' : 'Half Cover', c === 2 ? -40 : -20]); else parts.push(['Flanked', 0]);
+  if (t.hunker && c) parts.push(['Hunkered', c === 2 ? -20 : -15]);
+  if (d < 4) parts.push(['Close', 15]); else if (d > g.range) parts.push(['Long Range', -Math.round((d - g.range) * 6)]);
+  if (a.gun === 'shotgun' && d > 5) parts.push(['Shotgun Spread', -Math.round((d - 5) * 4)]);
+  if (a.rattled) parts.push(['Rattled', -10]);
+  if (a.wound === 'arm') parts.push(['Wounded Arm', -15]);
+  if (deadEye.firing && a.side === 'o') parts.push(['Dead Eye', 35]);
+  const p = Math.round(clamp(parts.reduce((s, x) => s + x[1], 0), 0, 95));
+  return { p, parts };
+}
+function hitChance(a, t) { return hitParts(a, t).p; }
+const oddsText = (a, t) => hitParts(a, t).parts.filter(x => x[1] || x[0] === 'Flanked').map(([k, v]) => k + (k === 'Aim' ? ' ' + v : v ? ` ${v > 0 ? '+' : '−'}${Math.abs(v)}` : '')).join(' · ');
+// First-time tips: a short plate the first time a new rule shows up
+function tip(key, text) {
+  try { if (localStorage.getItem('dmh_tip_' + key)) return; localStorage.setItem('dmh_tip_' + key, '1'); } catch (e) {}
+  const el = $('#tip'); el.textContent = text; el.classList.add('on'); clearTimeout(tip.t); tip.t = setTimeout(() => el.classList.remove('on'), 4500);
 }
 const flanked = (a, t) => coverAt(t.i, t.j, a.g.position.x, a.g.position.z) === 0;
 function damageRoll(a, t, crit = flanked(a, t) && Math.random() < 0.5) {
@@ -792,7 +805,11 @@ async function shoot(a, t, mod = 0) {
   await wait(750);
   if (!a.alive) { a.aimGoal = 0; return false; }
   // 3) Fire
-  const hit = Math.random() * 100 < p;
+  // Streak breaker (outlaws only): after two misses on good odds, the next good shot leans their way
+  const roll = a.side === 'o' && (game.streak || 0) >= 2 && p >= 60 ? Math.min(95, p + 20) : p;
+  const hit = Math.random() * 100 < roll;
+  if (a.side === 'o' && p >= 60) game.streak = hit ? 0 : (game.streak || 0) + 1;
+  const wasRattled = a.rattled; a.rattled = false;
   a.ammo = Math.max(0, a.ammo - 1);
   const from = a.muzzle.getWorldPosition(new THREE.Vector3());
   const crit0 = flanked(a, t) && Math.random() < 0.5, zone = hitZone(crit0);
@@ -821,8 +838,15 @@ async function shoot(a, t, mod = 0) {
     }
   } else {
     const c = coverAt(t.i, t.j, a.g.position.x, a.g.position.z);
-    if (c) { sfx('wood', 0.55, rnd(0.9, 1.2), to); splinterFx(to); } else { sfx('ricochet' + (1 + (Math.random() * 3 | 0)), 0.5, rnd(0.9, 1.1), to); dustFx(to); }
-    floatText(t, 'Missed', '#e8e0d0'); result = 'Missed';
+    // Near miss: the bullet whizzes past him (cracks if it passes the camera too), hits what's behind, and rattles him
+    const pass = t.g.position.clone().setY(t.h * 0.85);
+    sfx(oneOf(['whiz1', 'whiz2']), 0.55, rnd(0.9, 1.15), pass, { delay: 0.03 });
+    if (camera.position.distanceTo(pass) < 7) sfx(oneOf(['whiz1', 'whiz2']), 0.4, 1.4, camera.position, { delay: 0.01 });
+    if (c) { sfx('wood', 0.55, rnd(0.9, 1.2), to, { delay: 0.06 }); splinterFx(to); } else { sfx('ricochet' + (1 + (Math.random() * 3 | 0)), 0.5, rnd(0.9, 1.1), to, { delay: 0.06 }); dustFx(to); }
+    t.rattled = true; jolt(t, axesFor(t, a.g.position).lean, [['Spine02', 0.3], ['Head', 0.5]], 5, 160, 12);
+    floatText(t, 'Missed · Rattled', '#e8e0d0'); result = 'Missed';
+    if (a.side === 'o') tip('rattled', 'Near Miss: A Rattled Man Takes −10 Aim On His Next Shot');
+    else tip('rattled2', 'Near Miss: You Are Rattled (−10 Aim On Your Next Shot)');
   }
   callout(t, a, p, result);
   // 4) Hold on the result, lower the gun, then hand the camera back
@@ -982,9 +1006,9 @@ async function lobStick(from, to) {
   const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.3, 8), new THREE.MeshStandardMaterial({ color: 0xa3281e, roughness: 0.7 }));
   scene.add(stick);
   const spark = sprite(TX.spark, from, { size: 0.3, life: 2, add: true, color: 0xffb040 });
-  const d = from.distanceTo(to), dur = 0.6 + d * 0.038, peak = 1.5 + d * 0.18;
+  const tp = throwPath(from, to), d = tp.d, dur = 0.6 + d * 0.038;
   camFollow = stick; camChase = 0.6;
-  await new Promise(r => tweens.push({ t0: clock, dur, f: k => { stick.position.lerpVectors(from, to, k); stick.position.y += Math.sin(k * Math.PI) * peak; stick.rotation.x += 0.3; stick.rotation.z += 0.2; spark.position.copy(stick.position); if (Math.random() < 0.5) sprite(TX.smoke, stick.position, { size: 0.18, grow: 2.5, life: 0.6, rise: 0.3, color: 0xd8d0c4, opacity: 0.5 }); }, r }));
+  await new Promise(r => tweens.push({ t0: clock, dur, f: k => { stick.position.copy(tp.at(k)); stick.rotation.x += 0.3; stick.rotation.z += 0.2; spark.position.copy(stick.position); if (Math.random() < 0.5) sprite(TX.smoke, stick.position, { size: 0.18, grow: 2.5, life: 0.6, rise: 0.3, color: 0xd8d0c4, opacity: 0.5 }); }, r }));
   camFollow = null; camChase = 0; focus.target.set(to.x, 0.6, to.z);
   scene.remove(stick); stick.geometry.dispose(); stick.material.dispose();
 }
@@ -1000,7 +1024,7 @@ function callout(t, a, p, result) {
   if (!t) { el.classList.remove('on'); return; }
   const c = coverAt(t.i, t.j, a.g.position.x, a.g.position.z);
   el.className = 'on ' + (t.side === 'o' ? 'mine' : 'law') + (result ? ' res' : '');
-  el.innerHTML = `<b>${t.name}</b><span class="pc">${result || p + '%'}</span><span class="cv">${result ? `${t.hp}/${t.max} Health` : (c === 2 ? 'Full Cover' : c ? 'Half Cover' : 'Flanked · No Cover') + (t.hunker ? ' · Hunkered' : '')}</span><i>${a.name}</i>`;
+  el.innerHTML = `<b>${t.name}</b><span class="pc">${result || p + '%'}</span><span class="cv">${result ? `${t.hp}/${t.max} Health` : oddsText(a, t)}</span><i>${a.name}</i>`;
 }
 function floatText(u, text, color) {
   const d = document.createElement('div'); d.className = 'ftxt'; d.textContent = text; d.style.color = color;
@@ -1103,6 +1127,20 @@ const reticle = (() => {
   m.rotation.x = -Math.PI / 2; m.position.y = 0.04; m.renderOrder = 4; scene.add(m); return m;
 })();
 let aimKey = '';
+// Dynamite throw arc: the path the stick will take, onto a blast ring
+const arcMat = aimMat.clone(); arcMat.uniforms = { uT: { value: 0 }, uLen: { value: 10 }, uA: { value: 1 } };
+const arcLine = new THREE.Mesh(new THREE.BufferGeometry(), arcMat); arcLine.renderOrder = 5; arcLine.frustumCulled = false; arcLine.visible = false; scene.add(arcLine);
+let arcKey = '';
+function throwPath(from, to) { const d = from.distanceTo(to), peak = 1.5 + d * 0.18; return { d, peak, at: k => new THREE.Vector3().lerpVectors(from, to, k).setY(from.y + (to.y - from.y) * k + Math.sin(k * Math.PI) * peak) }; }
+function updateArc() {
+  const u = game.sel, show = !!(u && u.alive && game.mode === 'dynamite' && preview && preview.blast && !game.busy);
+  arcLine.visible = show; if (!show) return;
+  const key = [u.id, u.i, u.j, ...preview.blast].join(); if (key === arcKey) return; arcKey = key;
+  const from = new THREE.Vector3(u.g.position.x, u.h * 0.85, u.g.position.z), to = new THREE.Vector3(tx(preview.blast[0]), 0.15, tz(preview.blast[1]));
+  const tp = throwPath(from, to), pts = []; for (let k = 0; k <= 40; k++) pts.push(tp.at(k / 40));
+  const curve = new THREE.CatmullRomCurve3(pts); arcLine.geometry.dispose(); arcLine.geometry = new THREE.TubeGeometry(curve, 60, 0.05, 6, false);
+  arcMat.uniforms.uLen.value = curve.getLength();
+}
 // Objective marker over the bank door
 const doorMark = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.42, 4), new THREE.MeshBasicMaterial({ color: 0xe8662e }));
 doorMark.rotation.x = Math.PI; scene.add(doorMark);
@@ -1192,7 +1230,8 @@ const hud = {
     $('#de .fill').style.height = deadEye.meter + '%';
     $('#de').classList.toggle('full', deadEye.meter >= 100);
     $('#endTurn').disabled = !(game.side === 'o' && !game.busy && !game.over);
-    if (s) { const c = hasCover(s.i, s.j); $('#selName').textContent = s.name; $('#selRole').textContent = `${s.role} · ${c === 2 ? 'Full Cover' : c ? 'Half Cover' : 'No Cover'}`; }
+    if (s) { const c = hasCover(s.i, s.j); $('#selName').textContent = s.name; $('#selRole').textContent = `${s.role} · ${c === 2 ? 'Full Cover' : c ? 'Half Cover' : 'No Cover'}`; $('#selRole').classList.remove('bad'); }
+    $('#selOdds').textContent = my && t && game.mode === 'move' && hitChance(s, t) ? `${t.name}: ${oddsText(s, t)} = ${hitChance(s, t)}%` : '';
     const ob = $('#job').querySelectorAll('p');
     ob[1].classList.toggle('done', game.vault >= 2); ob[2].classList.toggle('done', game.vault >= 3);
     ob[3].classList.toggle('done', game.vault >= 3 && !alive('l').length);
@@ -1202,7 +1241,7 @@ const hud = {
     $('#turn').classList.toggle('law', game.side === 'l');
     $('#turn span').textContent = `Round ${game.round} · ${alive('l').length} Lawmen Left`;
     $('#hud').classList.toggle('enemy', game.side !== 'o');
-    drawTiles(); updateAim();
+    drawTiles(); updateAim(); updateArc();
   },
   place() {
     const v = new THREE.Vector3(), W = innerWidth, H = innerHeight;
@@ -1354,7 +1393,11 @@ function aimDynamite(u, i, j) {
   if (Math.hypot(i - u.i, j - u.j) > DYN_RANGE) { $('#selRole').textContent = `Too Far · Dynamite Reaches ${DYN_RANGE} Tiles`; flashHint(); return; }
   if (preview && preview.blast && Math.max(Math.abs(preview.blast[0] - i), Math.abs(preview.blast[1] - j)) <= 1) { throwNow(); return; }
   preview = { blast: [i, j] }; drawTiles(); hud.refresh();
-  $('#selRole').textContent = 'Tap Again Or Press Throw';
+  const caught = units.filter(o => o.alive && Math.hypot(o.g.position.x - tx(i), o.g.position.z - tz(j)) < 2.4 * TS);
+  const law = caught.filter(o => o.side === 'l').length, own = caught.filter(o => o.side === 'o').length;
+  $('#selRole').textContent = `${law ? `Hits ${law} Lawm${law > 1 ? 'en' : 'an'}` : 'No Lawmen In Range'}${own ? ` · ${own} Of Yours Too!` : ''} · Tap Again Or Press Throw`;
+  $('#selRole').classList.toggle('bad', !law || own > 0);
+  tip('arc', 'The Arc Shows Where The Dynamite Lands; Everyone In The Ring Is Hit');
 }
 function throwNow() {
   const u = game.sel; if (!u || !preview || !preview.blast || game.busy) return;
@@ -1396,6 +1439,7 @@ async function endPlayerTurn() {
   if (game.side !== 'o' || game.over) return;
   if (deadEye.on) toggleDeadEye();
   game.side = 'l'; preview = null; game.mode = 'move';
+  for (const u of alive('o')) u.rattled = false;
   for (const u of alive('l')) { u.ap = 2; u.hunker = false; u.ow = false; }
   hud.refresh(); banner('Lawmen Turn', 'The law returns fire', 'law');
   await wait(1400);
@@ -1403,6 +1447,7 @@ async function endPlayerTurn() {
 }
 async function startPlayerTurn() {
   game.round++; game.side = 'o';
+  for (const u of alive('l')) u.rattled = false;
   for (const u of alive('o')) { u.ap = 2; u.hunker = false; }
   if (game.vault === 1) {
     focus.target.set(tx(doorTile[0]), 0.6, tz(doorTile[1]) + 1);
@@ -1752,7 +1797,7 @@ function step(dt) {
   tilePlane.visible = camBlend < 0.4;   // no grid lines in the cinematic shots
   for (const u of units) if (u.disc) { u.disc.position.set(u.g.position.x, 0.035, u.g.position.z); u.disc.visible = u.alive; }
   ringMat.opacity = 0.7 + 0.25 * Math.sin(cam.t * 4);
-  aimMat.uniforms.uT.value = cam.t; reticle.rotation.z += dt * 1.2; reticle.scale.setScalar(1 + 0.06 * Math.sin(cam.t * 5));
+  aimMat.uniforms.uT.value = cam.t; arcMat.uniforms.uT.value = cam.t; reticle.rotation.z += dt * 1.2; reticle.scale.setScalar(1 + 0.06 * Math.sin(cam.t * 5));
   doorMark.position.y = 3.8 + Math.sin(cam.t * 3) * 0.15; doorMark.rotation.y += dt;
   doorRing.material.opacity = 0.6 + 0.3 * Math.sin(cam.t * 2.5);
 }

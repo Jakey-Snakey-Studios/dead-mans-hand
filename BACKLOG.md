@@ -1,6 +1,6 @@
 # Dead Man's Hand Backlog
 
-Stage: Vertical Slice → Alpha   Current version: 0.2.2
+Stage: Vertical Slice → Alpha   Current version: 0.3.0
 
 Jacob's verdict after a full round (Dec 12, 2026): "I liked it. We can really do something here."
 
@@ -52,6 +52,7 @@ Jacob asked "let's add more". Pick any; each is a MINOR version.
   - Dusk and night jobs (lantern light, muzzle flashes light the street), rain and mud (slower moves, quieter footsteps), dust storms (shorter sight lines).
 
 ## Done
+- [x] Proposals batch 1: near misses (whiz, impacts, Rattled), itemised hit chance and streak breaker, dynamite arc and blast count — 0.3.0 (cooking the fuse left out: no gameplay gain on touch)
 - [x] Pale glow on characters removed (rim light off, metal maps turned down, softer team light); copied buildings' signs cover the old SHERIFF board — 0.2.2
 - [x] Pace: back to a measured 0.1.7-like pace, keeping the smooth paths and camera variety ("too quick", "he wanted smoothness, not speed") — 0.2.1
 - [x] Town filled in: gap buildings, repainted copies with their own signs, fences, back alleys, outhouses, water tower, desert out to the mesas; Meshy gunsmith bench, bar counter and vault door used — 0.2.1

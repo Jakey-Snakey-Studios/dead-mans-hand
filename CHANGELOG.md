@@ -1,5 +1,13 @@
 # Dead Man's Hand Changelog
 
+## 0.3.0 (Dec 12, 2026)
+Gun and combat proposals, batch 1 (Jacob: "all of them, as long as they enhance gameplay"):
+- **Near misses:** a missed bullet whizzes past the target (and cracks past the camera when it's close), then hits wood, dirt or metal behind him. The target is Rattled: −10 aim on his next shot, cleared after his side's turn. Works both ways. Whiz cut from the Sonniss Distinct Whooshes; metal hits from the Metal Hit Sweeteners (for later batches).
+- **Hit chance you can trust:** the odds are itemised (Aim, Full/Half Cover or Flanked, Hunkered, Close or Long Range, Shotgun Spread, Rattled, Dead Eye) under the selected outlaw and on the shot card. A quiet streak breaker: after two outlaw misses on 60%+ odds, the next 60%+ shot gets +20 behind the scenes (lawmen never get it).
+- **Dynamite arc:** in dynamite mode the throw arc is drawn onto the blast ring, and the hint says how many lawmen are in the ring and warns if any of your own are too.
+- First-time tips explain each new rule once.
+- Left out: cooking the fuse (the stick already blows on landing, so holding to cook would only add a fiddly touch gesture) and shooting dynamite in mid-air (folded into the Dead Eye showdown batch, if it earns its place).
+
 ## 0.2.2 (Dec 12, 2026)
 - "Weird glow on characters": removed the 0.2.0 rim light, turned the Meshy metal maps on characters down (cloth and skin were mirroring the bright sky as a pale sheen, worst in falls), and halved the gold/red light under each man. Characters are lit by the scene only.
 - The new signs on the repainted sheriff-office copies (Telegraph, Gunsmith, Doctor) now hang over the old painted SHERIFF board instead of above it.

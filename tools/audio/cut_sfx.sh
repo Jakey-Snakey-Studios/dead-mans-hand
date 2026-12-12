@@ -40,3 +40,7 @@ cut birds "$BIRDS" 20 24 1 "highpass=f=400,lowpass=f=6500" 2.0 64k
 cut wind "$BIRDS" 60 30 1 "highpass=f=380,lowpass=f=6000" 2.0 64k   # dry wind bed: no low rumble (the old bed read as ocean surf)
 cut click1 "$CLK" 0 0.25 1 "" 0.05; cut click2 "$LEV" 0 0.375 1 "" 0.1
 rm -rf "$T"
+# 0.3.0: bullet whiz (airy whoosh sped up) and metal hits, run separately:
+#  whiz1: Rescopic Distinct Whooshes "Airy-Whoosh Wind Gust 11" 0.45 s +0.8 s, asetrate x2.1, highpass 900
+#  whiz2: same file 1.5 s +0.8 s, asetrate x2.5, highpass 1200
+#  metal1/metal2: Pole Position Metal Hit Sweeteners "Iron - Thick - HIT - Hammer" at 0.0 s and 3.59 s, highpass 400
