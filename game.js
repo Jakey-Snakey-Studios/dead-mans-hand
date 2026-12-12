@@ -6,8 +6,9 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 
-export const VERSION = '0.5.0';
+export const VERSION = '0.5.1';
 export const CHANGES = [
+  ['0.5.1', 'The aim line is always a straight line from your outlaw to the target.', 'Ricochets are never chosen for you: when one is possible, a Ricochet button under your outlaw lets you switch it on, and the line then bends through a marked iron point.'],
   ['0.5.0', 'Dead Eye Showdown: mark targets for several outlaws (tap another Wanted poster while in Dead Eye) and they all fire together.',
     'Wounds last the job: leg hits cost 2 moves, shoulder hits cost 15 aim. With the sheriff down or the law outnumbered, hurt lawmen may surrender for extra loot.',
     'Half cover breaks under fire: three missed shots and it is gone.',
@@ -736,8 +737,7 @@ function hitParts(a, t) {
   const ax = a.g.position.x, az = a.g.position.z, bx = t.g.position.x, bz = t.g.position.z;
   const d = Math.hypot(bx - ax, bz - az) / TS;
   const c = coverAt(t.i, t.j, ax, az);
-  const rico = (!los(ax, az, bx, bz) || c === 2) ? ricochet(a, t) : null;
-  if (!los(ax, az, bx, bz)) return rico || { p: 0, parts: [['No Line Of Sight', 0]] };
+  if (!los(ax, az, bx, bz)) return { p: 0, parts: [['No Line Of Sight', 0]] };
   const g = GUN[a.gun], parts = [['Aim', a.aim]];
   if (c) parts.push([c === 2 ? 'Full Cover' : 'Half Cover', c === 2 ? -40 : -20]); else parts.push(['Flanked', 0]);
   if (t.hunker && c) parts.push(['Hunkered', c === 2 ? -20 : -15]);
@@ -747,9 +747,12 @@ function hitParts(a, t) {
   if (a.wound === 'arm') parts.push(['Wounded Arm', -15]);
   if (deadEye.firing && a.side === 'o') parts.push(['Dead Eye', 35]);
   const p = Math.round(clamp(parts.reduce((s, x) => s + x[1], 0), 0, 95));
-  return rico && rico.p > p ? rico : { p, parts };   // a ricochet only when it beats the straight shot
+  return { p, parts };   // always the straight shot; a ricochet is only ever an explicit choice (see shotParts)
 }
 function hitChance(a, t) { return hitParts(a, t).p; }
+// What the selected outlaw will actually fire: the straight shot, unless the player has switched Ricochet on
+const ricoOn = (a, t) => { if (!(game.useRico && a === game.sel && t === game.tgt)) return false; const r = ricochet(a, t); return !!(r && r.p > hitParts(a, t).p); };
+function shotParts(a, t) { return ricoOn(a, t) ? ricochet(a, t) : hitParts(a, t); }
 // 6: Ricochet shots (after Hard West 2). Revolvers and rifles can bank a shot off iron (lantern brackets, hitching
 // rails, trough bands, the telegraph poles' fittings) onto a man the cover hides from the shooter.
 const RICO = [];
@@ -771,7 +774,7 @@ function ricochet(a, t) {
   }
   return best;
 }
-const oddsText = (a, t) => hitParts(a, t).parts.filter(x => x[1] || x[0] === 'Flanked').map(([k, v]) => k + (k === 'Aim' ? ' ' + v : v ? ` ${v > 0 ? '+' : '−'}${Math.abs(v)}` : '')).join(' · ');
+const oddsText = (a, t) => shotParts(a, t).parts.filter(x => x[1] || x[0] === 'Flanked').map(([k, v]) => k + (k === 'Aim' ? ' ' + v : v ? ` ${v > 0 ? '+' : '−'}${Math.abs(v)}` : '')).join(' · ');
 // First-time tips: a short plate the first time a new rule shows up
 function tip(key, text) {
   try { if (localStorage.getItem('dmh_tip_' + key)) return; localStorage.setItem('dmh_tip_' + key, '1'); } catch (e) {}
@@ -841,7 +844,8 @@ async function reactionFire(mover) {
 }
 async function shoot(a, t, mod = 0, opt = {}) {
   if (!a.alive || !t.alive) return false;
-  const p = clamp(hitChance(a, t) + mod, 0, 95);
+  const sp = opt.rico ? (ricochet(a, t) || hitParts(a, t)) : hitParts(a, t);
+  const p = clamp(sp.p + mod, 0, 95);
   // 1) Show the target and its status before anything happens
   focusOn(t); focusSpeed = 3.5;
   callout(t, a, p);
@@ -871,8 +875,8 @@ async function shoot(a, t, mod = 0, opt = {}) {
     const crit0 = flanked(a, t) && Math.random() < 0.5, zone = hitZone(crit0);
     const to = new THREE.Vector3(t.g.position.x, t.h * ZONE_Y[zone] * rnd(0.97, 1.03), t.g.position.z);
     if (!hit) { to.x += rnd(-1.2, 1.2); to.y += rnd(-0.4, 0.8); to.z += rnd(-1.2, 1.2); }
-    const via = hitParts(a, t).via;
-    if (via) { muzzleFx(from, via, a.gun); tracer(via, to); sfx(oneOf(['metal1', 'metal2']), 0.6, rnd(1.1, 1.4), via, { delay: 0.04 }); sfx('ricochet' + (1 + (Math.random() * 3 | 0)), 0.5, rnd(1, 1.2), via, { delay: 0.05 }); sprite(TX.spark, via, { size: 0.6, life: 0.15, add: true, color: 0xffd090 }); if (n === 0) tip('rico', 'Ricochet: Bounce A Shot Off Iron To Hit A Man Behind Full Cover'); }
+    const via = sp.via;
+    if (via) { muzzleFx(from, via, a.gun); tracer(via, to); sfx(oneOf(['metal1', 'metal2']), 0.6, rnd(1.1, 1.4), via, { delay: 0.04 }); sfx('ricochet' + (1 + (Math.random() * 3 | 0)), 0.5, rnd(1, 1.2), via, { delay: 0.05 }); sprite(TX.spark, via, { size: 0.6, life: 0.15, add: true, color: 0xffd090 }); }
     else muzzleFx(from, to, a.gun);
     if (opt.both) muzzleFx(from, to, a.gun);
     GUNSFX[a.gun](from, a.side === 'l', opt.both ? 1.25 : 1);
@@ -1249,6 +1253,9 @@ const reticle = (() => {
   m.rotation.x = -Math.PI / 2; m.position.y = 0.04; m.renderOrder = 4; scene.add(m); return m;
 })();
 let aimKey = '';
+// The iron point a ricochet bounces off, marked with a small ring when Ricochet is switched on
+const ricoMark = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.035, 8, 24), new THREE.MeshBasicMaterial({ color: 0xffd36a, depthTest: false, transparent: true }));
+ricoMark.renderOrder = 6; ricoMark.visible = false; scene.add(ricoMark);
 // Dynamite throw arc: the path the stick will take, onto a blast ring
 const arcMat = aimMat.clone(); arcMat.uniforms = { uT: { value: 0 }, uLen: { value: 10 }, uA: { value: 1 } };
 const arcLine = new THREE.Mesh(new THREE.BufferGeometry(), arcMat); arcLine.renderOrder = 5; arcLine.frustumCulled = false; arcLine.visible = false; scene.add(arcLine);
@@ -1291,6 +1298,7 @@ const hud = {
     for (const u of units) this.addTag(u);
     $('#aShoot').onclick = () => act('shoot');
     $('#aFan').onclick = () => act('fan');
+    $('#ricoBtn').onclick = () => { if (game.side !== 'o' || game.busy) return; game.useRico = !game.useRico; if (game.useRico) tip('rico', 'Ricochet: The Shot Bounces Off The Marked Iron Onto Him. Tap Again For The Straight Shot.'); hud.refresh(); };
     $('#aOw').onclick = () => act('overwatch');
     $('#aReload').onclick = () => act('reload');
     $('#aHunker').onclick = () => act('hunker');
@@ -1336,8 +1344,13 @@ const hud = {
     }
     const my = game.side === 'o' && !game.busy && s && s.alive && s.ap > 0;
     const p = s && t ? hitChance(s, t) : 0;
-    $('#shootPct').textContent = t && p ? p + '%' : '–';
-    $('#aShoot').disabled = !(my && t && p && s.ammo > 0);
+    const sp = s && t ? shotParts(s, t).p : 0;
+    $('#shootPct').textContent = t && sp ? sp + '%' : '–';
+    $('#aShoot').disabled = !(my && t && sp && s.ammo > 0);
+    let rc = my && t && game.mode === 'move' ? ricochet(s, t) : null; if (rc && rc.p <= p) rc = null;   // only offered when it beats the straight shot
+    if (!rc) game.useRico = false;
+    $('#ricoBtn').style.display = rc ? '' : 'none';
+    if (rc) { $('#ricoBtn').textContent = game.useRico ? `Ricochet On · ${rc.p}% · Tap For Straight Shot (${p}%)` : `Try A Ricochet Off The ${rc.viaName} · ${rc.p}%`; $('#ricoBtn').classList.toggle('on', !!game.useRico); }
     $('#aOw').disabled = !(my && s.ammo > 0);
     const fanKind = s && (s.gun === 'revolver' ? 'fan' : s.gun === 'shotgun' ? 'both' : null);
     $('#aFan').style.display = fanKind ? '' : 'none';
@@ -1357,7 +1370,7 @@ const hud = {
     $('#de').classList.toggle('full', deadEye.meter >= 100);
     $('#endTurn').disabled = !(game.side === 'o' && !game.busy && !game.over);
     if (s) { const c = hasCover(s.i, s.j); $('#selName').textContent = s.name; $('#selRole').textContent = `${s.role} · ${c === 2 ? 'Full Cover' : c ? 'Half Cover' : 'No Cover'}`; $('#selRole').classList.remove('bad'); }
-    $('#selOdds').textContent = my && t && game.mode === 'move' && hitChance(s, t) ? `${t.name}: ${oddsText(s, t)} = ${hitChance(s, t)}%` : '';
+    $('#selOdds').textContent = my && t && game.mode === 'move' ? (shotParts(s, t).p ? `${t.name}: ${oddsText(s, t)} = ${shotParts(s, t).p}%` : `${t.name}: No Straight Shot`) : '';
     const ob = $('#job').querySelectorAll('p');
     ob[1].classList.toggle('done', game.vault >= 2); ob[2].classList.toggle('done', game.vault >= 3);
     ob[3].classList.toggle('done', game.vault >= 3 && !alive('l').length);
@@ -1403,20 +1416,20 @@ function updateAim() {
   const s = game.sel, t = game.tgt;
   ring.visible = !!(s && s.alive && game.side === 'o');
   if (ring.visible) { ring.position.x = s.g.position.x; ring.position.z = s.g.position.z; }
-  aimLine.visible = reticle.visible = !!(ring.visible && t && t.alive && hitChance(s, t) > 0 && !game.busy && game.mode === 'move');
+  aimLine.visible = reticle.visible = !!(ring.visible && t && t.alive && shotParts(s, t).p > 0 && !game.busy && game.mode === 'move');
+  const rv = aimLine.visible && ricoOn(s, t) ? ricochet(s, t).via : null;
+  ricoMark.visible = !!rv; if (rv) ricoMark.position.copy(rv);
   if (aimLine.visible) {
     reticle.position.x = t.g.position.x; reticle.position.z = t.g.position.z;
-    const key = [s.g.position.x, s.g.position.z, t.g.position.x, t.g.position.z].map(v => v.toFixed(2)).join();
+    const key = [s.g.position.x, s.g.position.z, t.g.position.x, t.g.position.z, rv ? rv.x : 0].map(v => v.toFixed(2)).join();
     if (key !== aimKey) {
       aimKey = key;
-      const a = new THREE.Vector3(s.g.position.x, s.h + 0.35, s.g.position.z), b = new THREE.Vector3(t.g.position.x, 0.25, t.g.position.z);
-      const d = a.distanceTo(b);
-      // Leave the shooter above the head, peak over everyone, land on the reticle in front of the target's feet
-      const dir = b.clone().sub(a).setY(0).normalize(); b.addScaledVector(dir, -0.7);
-      const mid = a.clone().lerp(b, 0.5); mid.y = Math.max(a.y, 2.2) + 0.9 + d * 0.06;
-      const via = hitParts(s, t).via;
-      const curve = via ? new THREE.CatmullRomCurve3([a, via.clone().setY(via.y + 0.3), b]) : new THREE.QuadraticBezierCurve3(a, mid, b);
-      aimLine.geometry.dispose(); aimLine.geometry = new THREE.TubeGeometry(curve, 48, 0.055, 8, false);
+      // A straight line from the shooter's chest to the target's chest (Jacob: "aim line needs to be straight")
+      const a = new THREE.Vector3(s.g.position.x, s.h * 0.72, s.g.position.z), b = new THREE.Vector3(t.g.position.x, t.h * 0.72, t.g.position.z);
+      const dir = b.clone().sub(a).normalize(); a.addScaledVector(dir, 0.45); b.addScaledVector(dir, -0.45);
+      const curve = new THREE.CurvePath();
+      if (rv) { curve.add(new THREE.LineCurve3(a, rv.clone())); curve.add(new THREE.LineCurve3(rv.clone(), b)); } else curve.add(new THREE.LineCurve3(a, b));
+      aimLine.geometry.dispose(); aimLine.geometry = new THREE.TubeGeometry(curve, rv ? 64 : 8, 0.045, 8, false);
       aimMat.uniforms.uLen.value = curve.getLength();
     }
   }
@@ -1438,7 +1451,7 @@ function banner(text, sub, cls = '') {
 // =====================================================================
 function select(u) {
   if (!u) return;
-  game.sel = u; game.mode = 'move'; preview = null;
+  game.sel = u; game.mode = 'move'; preview = null; game.useRico = false;
   if (!game.tgt || !game.tgt.alive || !hitChance(u, game.tgt)) game.tgt = bestTarget(u);
   focusOn(u); hud.refresh();
 }
@@ -1455,8 +1468,8 @@ function tapEnemy(e) {
     $('#deFire').disabled = !deadEye.marks.length;
     hud.refresh(); return;
   }
-  if (game.tgt === e && hitChance(game.sel, e) && game.sel.ap > 0) { act('shoot'); return; }
-  game.tgt = e; focusOn(game.sel, e); hud.refresh();
+  if (game.tgt === e && shotParts(game.sel, e).p && game.sel.ap > 0) { act('shoot'); return; }
+  game.tgt = e; game.useRico = false; focusOn(game.sel, e); hud.refresh();
 }
 function objectiveAction(u) {
   if (!u || !doorTile || !u.alive) return null;
@@ -1477,9 +1490,10 @@ async function act(what) {
   }
   game.busy = true; preview = null; game.mode = 'move'; hud.refresh();
   try {
-    if (what === 'shoot' && game.tgt && hitChance(u, game.tgt) && u.ammo > 0) {
+    if (what === 'shoot' && game.tgt && shotParts(u, game.tgt).p && u.ammo > 0) {
       u.hunker = false;
-      const killed = await shoot(u, game.tgt);
+      const rico = ricoOn(u, game.tgt); game.useRico = false;
+      const killed = await shoot(u, game.tgt, 0, { rico });
       u.ap = 0;
       if (killed) { u.ap = 1; floatText(u, 'Bravado · +1 Action', '#f2c66d'); }
       if (!game.tgt || !game.tgt.alive) game.tgt = bestTarget(u);

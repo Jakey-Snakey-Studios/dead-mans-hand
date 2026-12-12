@@ -1,5 +1,11 @@
 # Dead Man's Hand Changelog
 
+## 0.5.1 (Dec 12, 2026)
+Jacob: "aim line still needs to be straight, what the heck is this."
+- The aim line is now always a straight line from your outlaw's chest to the target's chest (the old arc over the heads is gone).
+- Ricochets are never picked for you. The shot is always the straight shot. When a ricochet would do better (or there is no straight shot), a small button under your outlaw offers it ("Try A Ricochet Off The Trough Band · 40%"). Switched on, the line runs in two straight legs through a ringed iron point; tap again for the straight shot. It switches off after the shot or when you change shooter or target.
+- Why the straight shot wasn't offered in Jacob's screenshot: Mae had no line of sight to Deputy Pike (full cover in between), so the straight shot was 0% and 0.5.0 silently swapped in the ricochet. Now the odds line says "No Straight Shot" and the ricochet is a choice.
+
 ## 0.5.0 (Dec 12, 2026)
 Gun and combat proposals, batch 3:
 - **Dead Eye Showdown:** in Dead Eye, each mark belongs to the outlaw selected when you made it; tap another Wanted poster to mark for him too (up to 3 marks). Fire, and they all shoot in turn in slow time; every outlaw who fired has used his turn.
