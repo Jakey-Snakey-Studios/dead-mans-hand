@@ -6,8 +6,9 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 
-export const VERSION = '0.5.1';
+export const VERSION = '0.5.2';
 export const CHANGES = [
+  ['0.5.2', 'Smoother: shaders and effects are prepared while loading, so the first shot and the first dynamite no longer stutter; the town no longer recalculates itself every frame.'],
   ['0.5.1', 'The aim line is always a straight line from your outlaw to the target.', 'Ricochets are never chosen for you: when one is possible, a Ricochet button under your outlaw lets you switch it on, and the line then bends through a marked iron point.'],
   ['0.5.0', 'Dead Eye Showdown: mark targets for several outlaws (tap another Wanted poster while in Dead Eye) and they all fire together.',
     'Wounds last the job: leg hits cost 2 moves, shoulder hits cost 15 aim. With the sheriff down or the law outnumbered, hurt lawmen may surrender for extra loot.',
@@ -975,7 +976,7 @@ function coverProp(t, from) {
 function chipCover(p, at) {
   p.hits = (p.hits || 0) + 1;
   for (let n = 0; n < 5; n++) chunk(at, 0x6b4a2c, 0.07, 2.2);
-  const g = p.g, s0 = g.scale.y; tweens.push({ t0: clock, dur: 0.25, f: k => { g.rotation.z = Math.sin(k * Math.PI * 3) * 0.03 * (1 - k); } });
+  const g = p.g, s0 = g.scale.y; g.matrixAutoUpdate = true; tweens.push({ t0: clock, dur: 0.25, f: k => { g.rotation.z = Math.sin(k * Math.PI * 3) * 0.03 * (1 - k); } });
   g.scale.y = s0 * 0.9;
   if (p.hits >= 3) { p.alive = false; debrisFx(p); rebuildGrid(); floatText({ g: { position: p.box.getCenter(new THREE.Vector3()) }, h: 0.5 }, 'Cover Shot Away', '#ffcf6a'); for (const o of units) if (o.alive) setIdle(o); }
   else if (p.hits === 1) tip('chip', 'Half Cover Breaks Under Fire: Three Misses And It Is Gone');
@@ -1720,7 +1721,7 @@ $('#again').onclick = () => location.reload();
 // =====================================================================
 const cam = { yaw: 0, pitch: 0, t: 0, intro: 1, zoom: 0, pan: new THREE.Vector3() };
 let camOverride = null, camBlend = 0, camFollow = null, camChase = 0, chaseK = 0, slowT = 0, slowK = 1;
-const _cp = new THREE.Vector3(), _cl = new THREE.Vector3(), _ml = new THREE.Vector3();
+const _cp = new THREE.Vector3(), _cl = new THREE.Vector3(), _ml = new THREE.Vector3(), _camP = new THREE.Vector3();
 // Shot cameras: a different angle each time so it never looks the same. Big moments (kills, Dead Eye) get the
 // close over-the-shoulder push-in; ordinary shots get a wider side or low angle that keeps both men in frame.
 // A camera spot is usable if it isn't inside a building or prop and can see what it looks at
@@ -1802,7 +1803,7 @@ function placeCamera(dt) {
   const yaw = 0.2 + cam.yaw + Math.sin(cam.t * 0.12) * 0.03, pitch = 0.68 + cam.pitch - chaseK * 0.16;
   const dist = (asp < 1.6 ? 20.5 : 19) - cam.zoom * 7 - chaseK * 3.5 + cam.intro * 26;
   _ml.copy(focus).add(cam.pan);
-  const p = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(dist).add(_ml);
+  const p = _camP.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(dist).add(_ml);
   p.y += cam.intro * 10;
   if (shakeA > 0.001) { p.x += rnd(-1, 1) * shakeA * 0.3; p.y += rnd(-1, 1) * shakeA * 0.3; shakeA *= Math.pow(0.02, dt); }
   const off = asp > 1.9 ? 3.4 : 2.6;   // look a little short of the focus so the man sits above the bottom HUD
@@ -2070,7 +2071,23 @@ async function build() {
   for (const u of units) faceFoe(u);
   hud.init(); hud.refresh();
 }
+// Performance: freeze the matrices of everything that never moves (the town), and compile every shader and effect
+// material up front, so the first shot, first blood and first dynamite don't stall a frame compiling.
+function freezeStatic() {
+  const moving = new Set(); for (const u of units) moving.add(u.g);
+  for (const p of props) p.g.traverse(o => { o.updateMatrixWorld(true); o.matrixAutoUpdate = false; });
+  scene.children.forEach(o => { if (!moving.has(o) && !o.isLight && !o.isSprite && (o.isMesh || o.isInstancedMesh) && o !== ring && o !== reticle && o !== aimLine && o !== arcLine && o !== ricoMark && o !== doorMark && !units.some(u => u.disc === o || u.contact === o)) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
+}
+function warmUp() {
+  const at = new THREE.Vector3(0, -50, 0);
+  muzzleFx(at.clone(), at.clone().add(new THREE.Vector3(1, 0, 0)), 'revolver'); bloodFx(at); dustFx(at); splinterFx(at); explosionFx(at); tracer(at, at.clone().addScalar(1));
+  sprite(TX.boom, at, { size: 1, life: 0.05, sheet: 3 });
+  renderer.compile(scene, camera);
+  renderer.render(scene, camera);
+  flash.intensity = 0; flashT = 0;
+}
 build().then(() => {
+  freezeStatic(); try { warmUp(); } catch (e) { console.warn(e); }
   $('#loading').classList.add('gone'); document.body.classList.add('ready');
   window.__dmh.ready = true; window.__ready = true;
   if (SHOWCASE) { cam.intro = 0; start(); }
@@ -2087,6 +2104,7 @@ window.__dmh = {
   tiles: { tx, tz, ti, tj, K, blocked, coverOf, NX, NZ, hasCover, door: () => doorTile },
   tapTile(i, j) { const v = new THREE.Vector3(tx(i), 0, tz(j)).project(camera); tapGround((v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight); },
   auto(on) { game.auto = on; if (on && game.side === 'o' && !game.busy) autoOutlaws(); },
+  prof(n) { const ts = []; let h0 = performance.memory ? performance.memory.usedJSHeapSize : 0, alloc = 0, last = h0; for (let i = 0; i < n; i++) { const t0 = performance.now(); step(1 / 60); hud.place(); ts.push(performance.now() - t0); if (performance.memory) { const h = performance.memory.usedJSHeapSize; if (h > last) alloc += h - last; last = h; } } ts.sort((a, b) => a - b); return { med: +ts[n >> 1].toFixed(2), p95: +ts[(n * 0.95) | 0].toFixed(2), max: +ts[n - 1].toFixed(2), allocKBperFrame: +(alloc / n / 1024).toFixed(1), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, mixers: units.length, sprites: sprites.length, chunks: chunks.length, tweens: tweens.length }; },
   hitParts, deadEyeFire, toggleDeadEye, tapEnemy: id => tapEnemy(units.find(u => u.id === id)), cam, panBy, turnBy, zoomBy, skipCine,
   preview: (i, j) => { const u = game.sel; hud.refresh(); showMovePreview(u, i, j); hud.refresh(); },
   move: (id, i, j) => { const u = units.find(x => x.id === id); const r = reach(u, 12); return moveUnit(u, pathTo(r, i, j)); },

@@ -1,5 +1,11 @@
 # Dead Man's Hand Changelog
 
+## 0.5.2 (Dec 12, 2026)
+Jacob: "feels like this game is not performing as well as it should be." Profiled on the high-end iPad profile (1366x1024, touch, Safari identity; software GPU here, so GPU timings are not device-true):
+- Game logic per frame is small: median 0.2-0.3 ms, 95th percentile 0.3-1.8 ms, during a lawmen turn, a Dead Eye showdown and a dynamite blast. 46-62 draw calls and 125k-206k triangles in the main view.
+- The real hitches were first-use shader compiles: the first shot's frames spiked to 28 ms and the first dynamite blast to 32 ms (median 3 ms). Every shader and effect material is now compiled while loading (warm-up pass): first shot worst 21 ms, first blast worst 19 ms.
+- The town's few hundred static meshes no longer recompute their matrices every frame; the camera no longer allocates a vector per frame.
+
 ## 0.5.1 (Dec 12, 2026)
 Jacob: "aim line still needs to be straight, what the heck is this."
 - The aim line is now always a straight line from your outlaw's chest to the target's chest (the old arc over the heads is gone).

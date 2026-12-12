@@ -1,8 +1,12 @@
 # Dead Man's Hand Backlog
 
-Stage: Vertical Slice → Alpha   Current version: 0.5.0
+Stage: Vertical Slice → Alpha   Current version: 0.5.2
 
 Jacob's verdict after a full round (Dec 12, 2026): "I liked it. We can really do something here."
+
+Target devices (Jacob, Dec 12 15:14): higher-end iOS (iPad Pro / iPad Air M-series, recent iPhone Pro). Test on a high-end iPad profile (1366x1024 at 2x, touch, Safari identity), aim for 60 fps there; 2048 px textures where they show; keep a cheap lighter fallback for older devices. Not the iPad mini.
+
+Polish means (Jacob, Dec 12 15:52): check textures for breaks and lighting; check models for disconnected parts and accessories; smooth motion and gameplay; camera work and shaders consistent throughout. Ask "does it look like it's supposed to, and what is it supposed to look like?", compare with RDR2, Hard West, Desperados III and XCOM. Polished = finished and release-ready; say so when it isn't.
 
 ## P1 (Fix Now)
 - [ ] Jacob's iPad mini sign-off of 0.2.0: free camera feel (drag/pinch/twist), shot and kill cameras, new sounds — Dec 12, QA
