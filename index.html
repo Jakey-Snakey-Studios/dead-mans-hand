@@ -14,7 +14,7 @@
  --u:clamp(10px,1.45vmin + 4px,17px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#1d1712;color:var(--bone);font-family:Zilla,Georgia,serif;user-select:none;-webkit-user-select:none;touch-action:none}
-#c{position:fixed;inset:0;width:100%;height:100%;display:block;transition:filter .5s ease-out}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;transition:filter .5s ease-out;filter:sepia(.08) saturate(1.06) contrast(1.04)}   /* mild western film grade */
 /* Look stack: vignette and film grain on top of the 3D */
 #look{position:fixed;inset:0;pointer-events:none;background:radial-gradient(120% 90% at 50% 45%,transparent 55%,rgba(20,10,4,.55) 100%)}
 #grain{position:fixed;inset:-50%;pointer-events:none;opacity:.07;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:grain 0.5s steps(4) infinite}
@@ -60,7 +60,7 @@ body.play #hud{opacity:1}
 .tchip img{width:100%;height:100%;object-fit:cover;filter:sepia(.3)}
 .tchip.on{opacity:1;border-color:var(--danger);box-shadow:0 0 0 2px rgba(232,102,46,.4),0 0 14px rgba(232,102,46,.6);transform:scale(1.08)}
 #squad{position:absolute;left:max(10px,env(safe-area-inset-left));bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:.5em;align-items:flex-end}
-.poster{width:6.4em;padding:.3em .35em .4em;background:#e6d6b4;color:#2a1a0e;border:1px solid #8b6a44;border-radius:2px;box-shadow:0 5px 14px rgba(0,0,0,.5);text-align:center;transform:rotate(var(--r,0deg)) translateY(.3em);transition:transform .2s ease-out,box-shadow .2s;display:flex;flex-direction:column;align-items:center;line-height:1.05}
+.poster{width:6.4em;padding:.3em .35em .4em;background:radial-gradient(120% 80% at 30% 20%,rgba(255,250,235,.55),transparent 60%),radial-gradient(60% 40% at 80% 90%,rgba(120,80,30,.25),transparent 70%),linear-gradient(#ead9b4,#d9c393);box-shadow:inset 0 0 14px rgba(110,70,25,.45),0 5px 14px rgba(0,0,0,.5);color:#2a1a0e;border:1px solid #8b6a44;border-radius:2px;box-shadow:0 5px 14px rgba(0,0,0,.5);text-align:center;transform:rotate(var(--r,0deg)) translateY(.3em);transition:transform .2s ease-out,box-shadow .2s;display:flex;flex-direction:column;align-items:center;line-height:1.05}
 .poster:nth-child(2){--r:1.2deg}.poster:nth-child(3){--r:-1deg}.poster:nth-child(4){--r:.8deg}
 .poster .w{font-family:Rye,serif;font-size:.78em;color:var(--red);letter-spacing:.06em}
 .poster img{width:100%;aspect-ratio:1;object-fit:cover;filter:sepia(.55) contrast(1.05);border:1px solid #6b4a2c;margin:.15em 0}
@@ -138,12 +138,12 @@ body.play #hud{opacity:1}
 @media (max-height:430px){#job p:not(.cur){display:none}#job{min-width:0}#endTurn{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 12.4em)}#banner b{font-size:2em}}
 #squad,#actions,#selInfo,#endTurn,#de,#job{transition:opacity .3s ease-out}
 body.cine #squad,body.cine #actions,body.cine #selInfo,body.cine #endTurn,body.cine #de,body.cine #job,body.cine #tags .tag{opacity:0}
-#callout{position:absolute;left:0;top:0;display:none;flex-direction:column;align-items:center;min-width:9em;padding:.35em .8em .45em;background:rgba(32,14,9,.88);border:2px solid var(--danger);border-radius:5px;box-shadow:0 6px 20px rgba(0,0,0,.6);text-align:center;pointer-events:none;z-index:3}
-#callout.on{display:flex}#callout.mine{border-color:#8fc0ff;background:rgba(14,22,34,.88)}
-#callout b{font-family:Rye,serif;font-weight:400;font-size:.95em;color:#f0d6a0}
-#callout .pc{font:700 1.9em/1 Zilla,serif;color:#fff;margin:.1em 0}#callout.res .pc{font-size:1.4em;color:#ffcf6a}
-#callout .cv{font-size:.72em;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#e7c9a8}
-#callout i{font-style:normal;font-size:.66em;letter-spacing:.08em;text-transform:uppercase;opacity:.7;margin-top:.2em}
+#callout{position:absolute;left:0;top:0;display:none;flex-direction:column;align-items:center;min-width:9em;max-width:22em;padding:.35em .9em .45em;background:radial-gradient(120% 90% at 30% 20%,rgba(255,250,235,.5),transparent 60%),linear-gradient(#ead9b4,#d6bf8e);color:#2a1a0e;box-shadow:inset 0 0 14px rgba(110,70,25,.45),0 6px 20px rgba(0,0,0,.6)!important;border:2px solid #7a2a1e;border-radius:5px;box-shadow:0 6px 20px rgba(0,0,0,.6);text-align:center;pointer-events:none;z-index:3}
+#callout.on{display:flex}#callout.mine{border-color:#3d5f86}
+#callout b{font-family:Rye,serif;font-weight:400;font-size:1em;color:#8f2a22}
+#callout .pc{font:400 1.9em/1.05 Rye,serif;color:#2a1a0e;margin:.1em 0}#callout.res .pc{font-size:1.4em;color:#8f2a22}
+#callout .cv{font-size:.72em;font-weight:700;letter-spacing:.06em;color:#4a3220;text-align:center}
+#callout i{font-style:normal;font-size:.66em;letter-spacing:.08em;text-transform:uppercase;color:#6b4a2c;margin-top:.2em}
 .dtag{position:absolute;left:0;top:0;font:700 .72em Zilla,serif;letter-spacing:.12em;text-transform:uppercase;color:#fff;background:rgba(160,60,20,.85);border:1px solid #ffb070;border-radius:3px;padding:.2em .55em;white-space:nowrap;pointer-events:none}
 .dtag.open{background:rgba(40,110,40,.85);border-color:#9fe28a}
 body.cine .dtag{opacity:0}
@@ -186,7 +186,7 @@ body.cine .dtag{opacity:0}
 <div id="loading"><div id="loadFill"></div></div>
 <div id="changes"></div>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
-<script type="module" src="game.js?v=0.5.4"></script>
+<script type="module" src="game.js?v=0.6.0"></script>
 <script>window.JSS_CFG={slug:'dead-mans-hand',title:'#title:not(.gone)',orient:'landscape',uiSfx:true};</script>
 <!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
      1) Showcase chip: always top-right, title screen only, studio site only.

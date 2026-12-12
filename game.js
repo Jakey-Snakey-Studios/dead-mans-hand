@@ -6,8 +6,9 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 
-export const VERSION = '0.5.4';
+export const VERSION = '0.6.0';
 export const CHANGES = [
+  ['0.6.0', 'Graphics: weathered wood grain and grime on every building, tin roofs, dirt splashed up the walls, deeper signs, a boardwalk, loose boards along the walls, soft contact shadows under every man, a street with no hard edges, warm sun and cool shade, dust haze, a soft glow round the sun and the lanterns, a mild western grade.', 'Muzzle smoke hangs in the air; boots kick up dust when men run; the Wanted posters and the shot card are on aged paper with Rye lettering.', 'Sharper on high-end iPads and iPhones (bigger shadows, higher resolution); older devices get a lighter setting automatically.'],
   ['0.5.4', 'Flow: the action camera is kept for the shots that matter (likely kills, Dead Eye, quickdraws, Fan Hammer, Both Barrels, a lawman with a real chance on you); everyday shots stay overhead.', 'Lawmen who move off screen move at double speed. Hold a finger down (or Space) to fast-forward the lawmen turn or any cinematic; tap to skip the camera.'],
   ['0.5.3', 'Rifles and shotguns sit in the shoulder pocket with the cheek on the stock (they were up at ear height) and the off hand is on the fore-end; long guns push back into the shoulder on recoil.', 'Revolvers: the arm reaches out at eye line with the elbow down, and the muzzle rises on recoil.'],
   ['0.5.2', 'Smoother: shaders and effects are prepared while loading, so the first shot and the first dynamite no longer stutter; the town no longer recalculates itself every frame.'],
@@ -77,14 +78,16 @@ const clamp = THREE.MathUtils.clamp;
 // =====================================================================
 const canvas = $('#c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? 1.25 : 1.5));
+// Target: higher-end iOS (M-series iPad, recent iPhone Pro). Older or weaker devices (few cores) get the lighter setting.
+const HIGH = (navigator.hardwareConcurrency || 4) >= 6;
+renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? (HIGH ? 1.6 : 1.2) : 1.5));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;   // more contrast and warmth than AgX (props read grey under AgX)
 renderer.toneMappingExposure = 0.92;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0xd8ab72, 0.0055);
+scene.fog = new THREE.FogExp2(0xd6a57a, 0.0062);   // dust haze toward the mesas
 const camera = new THREE.PerspectiveCamera(38, 1, 0.3, 900);
 
 const sky = new Sky(); sky.scale.setScalar(800); scene.add(sky);
@@ -98,20 +101,22 @@ su.sunPosition.value.copy(sunDir);
   s2.material.uniforms.sunPosition.value.copy(sunDir); s2.material.uniforms.turbidity.value = 9; envScene.add(s2);
   scene.environment = pm.fromScene(envScene, 0.04).texture; scene.environmentIntensity = 0.38;
 }
-const sun = new THREE.DirectionalLight(0xffc483, 5.2);
+const sun = new THREE.DirectionalLight(0xffbb78, 5.4);   // late-afternoon warm key
 sun.position.copy(sunDir).multiplyScalar(60);
 sun.castShadow = true;
-sun.shadow.mapSize.setScalar(TOUCH ? 1024 : 2048);
+sun.shadow.mapSize.setScalar(HIGH ? 2048 : 1024);
 Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 26, bottom: -26, near: 1, far: 160 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
-scene.add(new THREE.HemisphereLight(0x7d93b4, 0x6a4a30, 0.3));
+scene.add(new THREE.HemisphereLight(0x6f90c8, 0x5a3e2a, 0.36));   // cool sky fill in the shadows, warm bounce from the dirt
 
 const tl = new THREE.TextureLoader();
 function tex(name, srgb, rep) {
   const t = tl.load(`assets/tex/${name}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
+const DETAIL = {};
+Object.assign(DETAIL, { plank: tex('planks_col', 0, 1), tin: tex('tin_col', 0, 1), mottle: tex('paint4_col', 0, 1) });
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(220, 160), groundMaterial());
 ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 // Ground: the ambientCG street, broken up with dry cracked earth and sun-burnt grass (ambientCG Ground037, Grass005)
@@ -147,7 +152,7 @@ function groundMaterial() {
 }
 // Street wear: wagon ruts, hoofprint trails and loose straw, on one decal over the street
 {
-  const X0 = -42, X1 = 42, Z0 = -10.5, Z1 = 9.5, PX = TOUCH ? 16 : 24;   // 24 px per metre
+  const X0 = -42, X1 = 42, Z0 = -10.5, Z1 = 9.5, PX = TOUCH ? 12 : 24;   // 24 px per metre
   const c = document.createElement('canvas'); c.width = (X1 - X0) * PX; c.height = (Z1 - Z0) * PX; const g = c.getContext('2d');
   const P = (x, z) => [(x - X0) * PX, (z - Z0) * PX];
   let seed = 11; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -171,6 +176,11 @@ function groundMaterial() {
   const straw = (x, z, r, n) => { for (let k = 0; k < n; k++) { const a = R() * 6.28, d = Math.sqrt(R()) * r, [px, py] = P(x + Math.cos(a) * d, z + Math.sin(a) * d), L = 5 + R() * 9, b = R() * 6.28; g.strokeStyle = `rgba(${215 + R() * 30 | 0},${178 + R() * 30 | 0},${95 + R() * 30 | 0},${0.55 + R() * 0.35})`; g.lineWidth = 1 + R(); g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(b) * L, py + Math.sin(b) * L); g.stroke(); } };
   straw(-16, 5.5, 3.2, 260); straw(13.5, 0.8, 2.6, 200); straw(-14, 9, 2.2, 120); straw(6.5, -5.2, 1.6, 70); straw(-9.5, -4, 2.5, 90);
   for (let n = 0; n < 20; n++) straw(X0 + R() * (X1 - X0), Z0 + R() * (Z1 - Z0), 0.6, 8);
+  g.globalCompositeOperation = 'destination-in';
+  const fx = g.createLinearGradient(0, 0, c.width, 0); fx.addColorStop(0, 'rgba(0,0,0,0)'); fx.addColorStop(0.08, '#000'); fx.addColorStop(0.92, '#000'); fx.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = fx; g.fillRect(0, 0, c.width, c.height);
+  const fz = g.createLinearGradient(0, 0, 0, c.height); fz.addColorStop(0, 'rgba(0,0,0,0)'); fz.addColorStop(0.1, '#000'); fz.addColorStop(0.9, '#000'); fz.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = fz; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over';
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   const wear = new THREE.Mesh(new THREE.PlaneGeometry(X1 - X0, Z1 - Z0), new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: 1 }));
   wear.rotation.x = -Math.PI / 2; wear.position.set((X0 + X1) / 2, 0.012, (Z0 + Z1) / 2); wear.receiveShadow = true; scene.add(wear);
@@ -393,11 +403,29 @@ const looked = new WeakSet();
 function look(m, kind) {
   if (looked.has(m)) return; looked.add(m);
   const rim = null;   // 0.2.2: no rim glow on characters (it washed them out, worst in falls); they are lit by the scene only
-  m.customProgramCacheKey = () => 'look-' + kind;
+  m.customProgramCacheKey = () => 'look2-' + kind;
+  const wood = kind === 'bld' || kind === 'prop';
   m.onBeforeCompile = sh => {
-    if (kind === 'prop') sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-      { float l = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)); diffuseColor.rgb = max(mix(vec3(l), diffuseColor.rgb, 1.38), 0.0);
-        diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.18)) * 1.12; }`);
+    if (wood) {
+      // Weathered wood: the ambientCG planks grain and a grime mottle laid over the Meshy paint in world space
+      // (triplanar), tin on the roofs, dirt splashed up the bottom of the walls. Buildings get it strongest.
+      Object.assign(sh.uniforms, { tPlank: { value: DETAIL.plank }, tTin: { value: DETAIL.tin }, tMottle: { value: DETAIL.mottle }, uDet: { value: kind === 'bld' ? 0.62 : 0.3 } });
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec3 vWNrm;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vWNrm = normalize(mat3(modelMatrix) * objectNormal);');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec3 vWNrm; uniform sampler2D tPlank, tTin, tMottle; uniform float uDet;');
+    }
+    if (wood) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      { float l = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114)); diffuseColor.rgb = max(mix(vec3(l), diffuseColor.rgb, 1.3), 0.0);
+        diffuseColor.rgb = pow(diffuseColor.rgb, vec3(1.15)) * 1.1;
+        vec3 an = abs(normalize(vWNrm)); float side = an.x + an.z + 1e-3;
+        float gx = dot(texture2D(tPlank, vWPos.zy * vec2(0.5, 0.55)).rgb, vec3(0.33)), gz = dot(texture2D(tPlank, vWPos.xy * vec2(0.5, 0.55)).rgb, vec3(0.33));
+        float grain = (gx * an.x + gz * an.z) / side;
+        float mot = texture2D(tMottle, vWPos.xz * 0.07 + vec2(vWPos.y * 0.09, 0.0)).r;
+        vec3 det = vec3(0.62 + 0.95 * grain) * (0.82 + 0.36 * mot);
+        if (vWNrm.y > 0.55) { float tin = dot(texture2D(tTin, vWPos.xz * 0.3).rgb, vec3(0.33)); det = mix(det, vec3(0.55 + 0.8 * tin) * vec3(1.0, 0.93, 0.86), smoothstep(0.55, 0.8, vWNrm.y) * step(1.8, vWPos.y)); }
+        diffuseColor.rgb *= mix(vec3(1.0), det, uDet);
+        diffuseColor.rgb *= mix(vec3(0.72, 0.62, 0.5), vec3(1.0), smoothstep(0.0, 1.1, vWPos.y));   // dirt splashed up the base
+      }`);
     if (rim) sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { float f = 1.0 - max(dot(normal, normalize(vViewPosition)), 0.0); totalEmissiveRadiance += vec3(${rim}) * pow(f, 3.0) * 0.55; }`);
   };
@@ -477,8 +505,9 @@ const units = [];
 // Soft team-coloured pool of light under each man (gold outlaws, red lawmen) so they read against the street
 const DISC_GEO = new THREE.PlaneGeometry(1.5, 1.5);
 const discTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 4, 32, 32, 31); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(0.55, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
-const DISC_O = new THREE.MeshBasicMaterial({ map: discTex, color: 0xffc35a, transparent: true, opacity: 0.22, depthWrite: false });
-const DISC_L = new THREE.MeshBasicMaterial({ map: discTex, color: 0xff5236, transparent: true, opacity: 0.2, depthWrite: false });
+const DISC_O = new THREE.MeshBasicMaterial({ map: discTex, color: 0xffc35a, transparent: true, opacity: 0.13, depthWrite: false });
+const DISC_L = new THREE.MeshBasicMaterial({ map: discTex, color: 0xff5236, transparent: true, opacity: 0.12, depthWrite: false });
+const CONTACT = new THREE.MeshBasicMaterial({ map: discTex, color: 0x000000, transparent: true, opacity: 0.42, depthWrite: false });   // soft contact shadow: plants him on the ground
 async function makeUnit(d) {
   const gltf = await load(d.file);
   const m = skClone(gltf.scene); prep(m, d.side); fitHeight(m, d.h);
@@ -494,6 +523,7 @@ async function makeUnit(d) {
   const u = Object.assign({}, d, { g, m, mixer, acts, hand, bones, aimW: 0, aimGoal: 0, aimAt: new THREE.Vector3(), kick: 0, springs: [], jl: new Map(), i, j, max: d.hp, ap: 2, ammo: GUN[d.gun].ammo, alive: true, down: false, ow: false, hunker: false, cur: null, muzzle: null, tag: null });
   u.muzzle = await attachGun(hand, d.gun);
   u.disc = new THREE.Mesh(DISC_GEO, d.side === 'o' ? DISC_O : DISC_L); u.disc.rotation.x = -Math.PI / 2; u.disc.renderOrder = 3; scene.add(u.disc);
+  u.contact = new THREE.Mesh(DISC_GEO, CONTACT); u.contact.rotation.x = -Math.PI / 2; u.contact.scale.setScalar(0.62); u.contact.renderOrder = 3; scene.add(u.contact);
   units.push(u);
   setIdle(u, true);
   mixer.update(Math.random() * 3);
@@ -835,6 +865,7 @@ async function moveUnit(u, path) {
     }, r }));
     s0 = s1;
     u.i = path[s][0]; u.j = path[s][1];
+    if (run && sprites.length < 160) for (let k = 0; k < 2; k++) sprite(TX.smoke, new THREE.Vector3(u.g.position.x + rnd(-.25, .25), 0.12, u.g.position.z + rnd(-.25, .25)), { size: 0.35, grow: 2.6, life: 1.1, rise: 0.25, color: 0xc49a6c, opacity: 0.5 });
     await reactionFire(u);
     if (!u.alive) break;
   }
@@ -1082,7 +1113,7 @@ function stepSprites(dt) {
     } else p.s.material.opacity = p.opacity * (1 - k) * (k < 0.08 ? k / 0.08 : 1);
   }
 }
-const flash = new THREE.PointLight(0xffb56b, 0, 14, 1.6); scene.add(flash);
+const flash = new THREE.PointLight(0xffb56b, 0, 22, 1.5); scene.add(flash);   // muzzle flashes and dynamite light the street briefly
 let flashT = 0;
 function muzzleFx(from, to, gun) {
   sprite(TX.muzzle, from, { size: gun === 'shotgun' ? 1.0 : 0.7, life: 0.07, add: true, color: 0xffd9a0 });
@@ -1090,7 +1121,7 @@ function muzzleFx(from, to, gun) {
   const dir = to.clone().sub(from).normalize();
   for (let n = 0; n < (gun === 'shotgun' ? 6 : 4); n++) {
     const p = from.clone().addScaledVector(dir, 0.25 + n * 0.18);
-    sprite(TX.smoke, p, { size: rnd(0.35, 0.55), grow: rnd(3, 4.5), life: rnd(1.8, 2.6), rise: 0.12, color: 0xf4efe6, opacity: 0.75, spin: rnd(-0.4, 0.4), drift: dir.clone().multiplyScalar(0.25) });
+    sprite(TX.smoke, p, { size: rnd(0.35, 0.55), grow: rnd(3.5, 5), life: rnd(3.5, 5), rise: 0.07, color: 0xf4efe6, opacity: 0.7, spin: rnd(-0.25, 0.25), drift: dir.clone().multiplyScalar(0.12) });
   }
   const len = from.distanceTo(to);
   const tr = new THREE.Mesh(new THREE.PlaneGeometry(0.05, len), new THREE.MeshBasicMaterial({ map: TX.trace, color: 0xffe2b0, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
@@ -1966,7 +1997,7 @@ function step(dt) {
   ambientTick(dt);
   placeCamera(dt);
   tilePlane.visible = camBlend < 0.4;   // no grid lines in the cinematic shots
-  for (const u of units) if (u.disc) { u.disc.position.set(u.g.position.x, 0.035, u.g.position.z); u.disc.visible = u.alive; }
+  for (const u of units) if (u.disc) { u.disc.position.set(u.g.position.x, 0.035, u.g.position.z); u.disc.visible = u.alive; u.contact.position.set(u.g.position.x, 0.04, u.g.position.z); }
   ringMat.opacity = 0.7 + 0.25 * Math.sin(cam.t * 4);
   aimMat.uniforms.uT.value = cam.t; arcMat.uniforms.uT.value = cam.t; reticle.rotation.z += dt * 1.2; reticle.scale.setScalar(1 + 0.06 * Math.sin(cam.t * 5));
   doorMark.position.y = 3.8 + Math.sin(cam.t * 3) * 0.15; doorMark.rotation.y += dt;
@@ -1997,6 +2028,8 @@ $('#changes .close').onclick = () => $('#changes').classList.remove('on');
 $('#ver').textContent = 'Version ' + VERSION;
 $('#mute').onclick = () => { audio.on = !audio.on; $('#mute').classList.toggle('off', !audio.on); };
 
+const GLOW_MAT = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,220,160,.9)'); gr.addColorStop(0.25, 'rgba(255,170,80,.35)'); gr.addColorStop(1, 'rgba(255,140,40,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.7 }); })();
 async function dressTown() {
   // Signs on the false fronts
   try { await document.fonts.load('60px Rye'); } catch (e) {}
@@ -2011,7 +2044,7 @@ async function dressTown() {
     g.fillStyle = 'rgba(0,0,0,.45)'; g.fillText(text, 259, 61); g.fillStyle = p.name === 'bank' ? '#f2d58a' : '#efe3c8'; g.fillText(text, 256, 58);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     const b = p.box, w = clamp((b.max.x - b.min.x) * 0.66, 3, 8.5);
-    const board = new THREE.Mesh(new THREE.BoxGeometry(w, w * 112 / 512, 0.08), [0, 0, 0, 0, 1, 1].map(k => k ? new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 }) : new THREE.MeshStandardMaterial({ color: 0x3a2412, roughness: 0.9 })));
+    const board = new THREE.Mesh(new THREE.BoxGeometry(w, w * 112 / 512, 0.16), [0, 0, 0, 0, 1, 1].map(k => k ? new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 }) : new THREE.MeshStandardMaterial({ color: 0x3a2412, roughness: 0.9 })));
     board.castShadow = true;
     const facing = Math.abs(Math.atan2(Math.sin(p.o.ry), Math.cos(p.o.ry))) > Math.PI / 2 ? -1 : 1;   // north side faces +z, south side faces -z
     const h = (b.max.y - Math.max(0, b.min.y));
@@ -2020,8 +2053,28 @@ async function dressTown() {
     board.position.set(p.o.x, h * (so ? 0.6 : 0.83), (facing > 0 ? b.max.z : b.min.z) - facing * (b.max.z - b.min.z) * (so ? 0.02 : 0.2));
     board.rotation.y = p.o.ry; scene.add(board);
   }
+  // Boardwalk along the north side (ambientCG WoodFloor064 boards), under the porches and across the alleys
+  const bt = tex('boards_col', 1, 1); bt.repeat.set(40, 1); bt.rotation = 0;
+  const bw = new THREE.Mesh(new THREE.BoxGeometry(78, 0.16, 1.5), new THREE.MeshStandardMaterial({ map: bt, color: 0xc9a27a, roughness: 0.92 }));
+  bw.position.set(0.5, 0.08, -11.35); bw.receiveShadow = true; bw.castShadow = true; scene.add(bw);
+  // Loose boards and scrap against the walls (planks texture, instanced: one draw call)
+  const dm = new THREE.MeshStandardMaterial({ map: tex('planks_col', 1, 1), color: 0x9c7a58, roughness: 0.95 });
+  const deb = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.04, 0.16), dm, 44); let dsd = 5; const DR = () => (dsd = (dsd * 16807) % 2147483647) / 2147483647;
+  const DM = new THREE.Matrix4(), DQ = new THREE.Quaternion(), DS = new THREE.Vector3(), DV = new THREE.Vector3(), DE = new THREE.Euler();
+  for (let n = 0; n < 44; n++) {
+    const lean = DR() < 0.35, x = DR() * 74 - 37, z = DR() < 0.75 ? -12.3 - DR() * 0.4 : 11 + DR() * 1.5;
+    DE.set(lean ? -1.2 + DR() * 0.3 : 0, DR() * 6.28, lean ? 0 : DR() * 0.1); DQ.setFromEuler(DE); DS.set(0.6 + DR() * 1.2, 1, 1); DV.set(x, lean ? 0.45 : 0.19, z);
+    DM.compose(DV, DQ, DS); deb.setMatrixAt(n, DM);
+  }
+  deb.castShadow = true; deb.receiveShadow = true; scene.add(deb);
   // Lanterns glow faintly (golden hour; no tall glow)
-  for (const p of props) if (p.o.lamp) p.g.traverse(o => { if (o.isMesh && o.material) { o.material.emissive = new THREE.Color(0xff9a40); o.material.emissiveIntensity = 0.35; } });
+  for (const p of props) if (p.o.lamp) {
+    p.g.traverse(o => { if (o.isMesh && o.material) { o.material.emissive = new THREE.Color(0xff9a40); o.material.emissiveIntensity = 0.35; } });
+    const c = p.box.getCenter(new THREE.Vector3()); const s = new THREE.Sprite(GLOW_MAT); s.position.copy(c); s.scale.setScalar(1.1); scene.add(s);   // soft bloom on the lamp only
+  }
+  // Sun bloom: a soft glow round the low sun (the only other bloom in the scene)
+  const sg = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW_MAT.map, color: 0xffc98a, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  sg.position.copy(sunDir).multiplyScalar(600); sg.scale.setScalar(260); scene.add(sg);
   // Grass tufts: sun-burnt blade clusters at the foot of the boardwalks, round the props and out past the edge of town
   const blades = [], cols = [];
   for (let n = 0; n < 9; n++) {
@@ -2072,7 +2125,7 @@ async function build() {
   for (const [f, o] of PROPS) {
     const g0 = (await load(f)).scene.clone(true);
     if (o.tint) g0.traverse(m => { if (m.isMesh && m.material) { m.material = m.material.clone(); m.material.color.multiply(new THREE.Color(o.tint)); } });   // repainted copies
-    prep(g0, 'prop'); fitHeight(g0, o.h, o.floor || 0);
+    prep(g0, o.h >= 5 ? 'bld' : 'prop'); fitHeight(g0, o.h, o.floor || 0);
     const g = place(g0, o.x, o.z, o.ry); g.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(g);
     props.push({ g, o, box, alive: true, name: f });

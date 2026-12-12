@@ -1,5 +1,16 @@
 # Dead Man's Hand Changelog
 
+## 0.6.0 (Dec 12, 2026)
+Jacob: "polish up the graphics." Target is now higher-end iOS (M-series iPad, recent iPhone Pro), tested on a 1366x1024 touch profile with a Safari identity.
+- **Buildings:** the ambientCG planks grain and a grime mottle are laid over every building in world space (no UV seams), tin texture on the roofs, dirt splashed up the base of the walls. Signs are deeper boards.
+- **Characters:** a soft contact shadow under each man, team light turned down, no rim glow (0.2.2).
+- **Ground and street:** the wear layer (ruts, hoofprints, straw) fades at its edges, so there are no hard lines. A plank boardwalk runs along the north side, with loose boards against the walls (one instanced draw).
+- **Light and air:** warm late-afternoon key, cooler sky fill in the shadows, denser warm dust haze toward the mesas, a soft glow round the low sun and on each lantern (sprites, not full-screen bloom), and a mild sepia/contrast grade. Muzzle and dynamite flashes light a wider area.
+- **Effects:** muzzle smoke hangs for 3.5-5 s and drifts slowly; boots kick up dust on runs; chipped cover splinters (0.5.0).
+- **UI:** Wanted posters and the shot card are on aged paper, with Rye lettering on the shot card.
+- **Budget** (same view, high-end profile): draw calls 83 → 94, triangles 207k → 207k, textures 120 → 123 (145 → 147 MB estimated), largest texture 1344 → 1008 px, game logic per frame p95 4.1 → 2.0 ms. Older devices (fewer than 6 cores) get 1024 shadows and a lower resolution automatically; high-end gets 2048 shadows and up to 1.6x resolution.
+- **Not finished (BACKLOG.md):** the Blender pass on the Meshy models (normals, lumpy geometry, gun grips, 2048 re-bakes, roughness/metal maps, LODs), recorded aim and fire clips for the guns, and true full-screen bloom. By Jacob's definition this is not yet "polished".
+
 ## 0.5.4 (Dec 12, 2026)
 Jacob: "get the speed and flow right" (keeping the measured pace he asked for). Clear wins from XCOM 2 and Desperados III:
 - The action camera is kept for shots that matter: likely kills, Dead Eye, quickdraws, Fan Hammer, Both Barrels, ricochets, and lawmen shots with 40%+ on one of yours. About a third of other outlaw shots still get a camera for variety; the rest stay overhead.

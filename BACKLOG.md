@@ -1,6 +1,6 @@
 # Dead Man's Hand Backlog
 
-Stage: Vertical Slice → Alpha   Current version: 0.5.4
+Stage: Vertical Slice → Alpha   Current version: 0.6.0
 
 Jacob's verdict after a full round (Dec 12, 2026): "I liked it. We can really do something here."
 
@@ -14,7 +14,7 @@ Polish means (Jacob, Dec 12 15:52): check textures for breaks and lighting; chec
 ## P2 (Jacob Asked)
 - [ ] Guns held and fired 2: retarget recorded aim, fire and reload clips onto the Meshy bodies (Mixamo pistol and Pro Rifle packs in Game Assets/Mixamo, as Major Invasion did) so the revolver arm and the long-gun holds come from real motion, not IK on top of crouch clips; check Fan Hammer, Both Barrels and reload in shot-camera close-ups — Dec 12, Jacob ("guns still look weird when held and fired")
 - [ ] Blender pass on the Meshy assets (normals and smoothing, lumpy geometry, gun grip pivots, re-UV and 2048 re-bakes for the high-end target, proper roughness/metalness, LODs) via the jss-studio Blender MCP on Jacob's laptop — Dec 12, Jacob ("the assets seem to need some work in Blender")
-- [ ] Graphics polish pass (in progress, not shipped): triplanar weathered-wood and tin detail on the buildings, contact shadows, boardwalk, debris, edge-faded street wear, lantern and sun glow, warmer key and cooler shadow fill, longer-hanging smoke, footfall dust; plus aged-paper posters and shot card, 2048 textures for the high-end target — Dec 12, Jacob ("polish up the graphics")
+- [ ] Graphics polish 2: 2048 texture re-bakes for the high-end target (needs the Blender pass), true full-screen bloom limited to the sun and lanterns, peeling-paint texture (the library's Paint sets are flat colour), per-facade trim colours — Dec 12, Jacob ("polish up the graphics")
 - [ ] Western music under the ambience (with a music volume setting): there is no western track in Game Assets (Audio/Music has only Holst and a Kevin MacLeod disco track), and the music sites (incompetech, OpenGameArt, Freesound, Wikimedia) are blocked from the cloud workspace and the laptop shell. Next step: Jacob drops a licensed western track into Game Assets/Audio/Music, or allows one of those hosts (Kevin MacLeod's westerns are CC BY 4.0) — Dec 12, Jacob ("just add some western music")
 - [ ] Movement 2: a recorded dynamite throw from standing (current one is the crouch throw sped up) and a slide into cover at the end of a run (Meshy or Mixamo clip) — Dec 12, Jacob ("other movements like throwing (dynamite) and running")
 - [ ] Saloon piano: a public-domain ragtime recording (e.g. a Scott Joplin piano roll) drifting out of the saloon, louder the closer the camera is. Not in the Sonniss library; fetch through the built-in browser — Dec 12, Jacob ("saloon piano")
@@ -67,6 +67,7 @@ Jacob asked "let's add more". Pick any; each is a MINOR version.
   - Dusk and night jobs (lantern light, muzzle flashes light the street), rain and mud (slower moves, quieter footsteps), dust storms (shorter sight lines).
 
 ## Done
+- [x] Graphics polish pass 1: weathered wood and tin detail, contact shadows, boardwalk, debris, edge-faded street wear, warm/cool light, dust haze, sun and lantern glow, film grade, hanging smoke, footfall dust, aged-paper posters and shot card; high/low device settings — 0.6.0
 - [x] Flow quick wins: action camera only on key shots, off-screen lawmen at double speed, hold to fast-forward — 0.5.4
 - [x] Performance: shader/effect warm-up removes first-shot and first-blast hitches; static town matrices — 0.5.2
 - [x] Straight aim line; ricochet only as an explicit choice — 0.5.1
