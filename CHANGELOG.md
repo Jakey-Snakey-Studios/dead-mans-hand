@@ -1,5 +1,8 @@
 # Dead Man's Hand Changelog
 
+## 0.1.3 — 2026-12-12
+- Performance: the move-grid texture and pathfinding only rebuild when the selection, position, mode or cover changes (was every HUD refresh). Measured on Intel UHD before: median 19.6 ms, 52 hitches over 33 ms in 600 frames.
+
 ## 0.1.2 — 2026-12-12
 - Gun handling (Jacob's playtest): shooters rise into a steady stance and aim before firing. Revolvers come up one-handed at eye line, rifles and shotguns to the shoulder with the left hand on the fore-end, all lined up on the target, with recoil.
 - Shot camera flow: the camera shows the target first with a status card (hit chance, cover, flanked), holds for the shot and the result (hit, damage, health left), then returns to your outlaw.

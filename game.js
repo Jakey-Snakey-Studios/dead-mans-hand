@@ -6,8 +6,9 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 
-export const VERSION = '0.1.2';
+export const VERSION = '0.1.3';
 export const CHANGES = [
+  ['0.1.3', 'Smoother: the move grid only redraws when it changes (fewer hitches on iPad).'],
   ['0.1.2', 'Gun handling: revolvers come up one-handed at eye line, rifles and shotguns to the shoulder with both hands, aimed at the target before every shot, with recoil.',
     'Before a shot the camera shows the target with a status card (hit chance and cover), holds for the shot and result, then returns to your outlaw.',
     'The bank door objective is now a labelled ring instead of a dashed square.'],
@@ -205,7 +206,7 @@ const coverOf = new Int8Array(NX * NZ);
 const props = [];
 let doorTile = null;
 function rebuildGrid() {
-  blocked.fill(0); coverOf.fill(0);
+  gridVer++; blocked.fill(0); coverOf.fill(0);
   for (const p of props) if (p.alive && p.o.cover) {
     const b = p.box, sh = p.o.bank ? 0.6 : 0.1, pad = TS * 0.35;
     for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
@@ -637,9 +638,13 @@ const tileTex = new THREE.CanvasTexture(tileCanvas); tileTex.colorSpace = THREE.
 const tilePlane = new THREE.Mesh(new THREE.PlaneGeometry(NX * TS, NZ * TS), new THREE.MeshBasicMaterial({ map: tileTex, transparent: true, depthWrite: false }));
 tilePlane.rotation.x = -Math.PI / 2; tilePlane.position.set(GX0 + NX * TS / 2, 0.025, GZ0 + NZ * TS / 2); tilePlane.renderOrder = 2; scene.add(tilePlane);
 let curReach = null, preview = null;
+let tileKey = '', gridVer = 0;
 function drawTiles() {
-  const g = tileCanvas.getContext('2d'); g.clearRect(0, 0, tileCanvas.width, tileCanvas.height);
   const u = game.sel, mine = u && u.alive && game.side === 'o' && !game.busy && u.ap > 0;
+  // Only redraw (and re-upload) the grid texture when something it shows has changed
+  const key = [u && u.id, u && u.i, u && u.j, u && u.ap, mine, game.mode, game.vault, gridVer, JSON.stringify(preview), units.map(o => o.alive ? o.i + ',' + o.j : '-').join(';')].join('|');
+  if (key === tileKey) return; tileKey = key;
+  const g = tileCanvas.getContext('2d'); g.clearRect(0, 0, tileCanvas.width, tileCanvas.height);
   curReach = null;
   if (mine && game.mode === 'move') {
     const one = u.move || 6;
