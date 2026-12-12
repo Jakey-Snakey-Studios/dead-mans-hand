@@ -6,8 +6,9 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 
-export const VERSION = '0.2.1';
+export const VERSION = '0.2.2';
 export const CHANGES = [
+  ['0.2.2', 'Fix: no more pale glow on the characters (falls included); they are lit by the scene only.', 'Fix: the new signs on the repainted buildings now cover the old painted SHERIFF board.'],
   ['0.2.1', 'A calmer, more deliberate pace: moves, shots, kills and turn changes take their time again (still smooth).',
     'The town is filled in: new buildings in the gaps (telegraph, gunsmith, doctor, undertaker, boarding house), repainted copies, fences and back alleys, outhouses, a second water tower, and open desert out to the mesas.',
     'The wind no longer sounds like the ocean: a dry desert wind bed with the low rumble taken out.',
@@ -346,13 +347,17 @@ function fitHeight(obj, h, floor = 0) {
   const b2 = new THREE.Box3().setFromObject(obj);
   obj.position.x -= (b2.min.x + b2.max.x) / 2; obj.position.z -= (b2.min.z + b2.max.z) / 2; obj.position.y -= b2.min.y + floor * h;
 }
-function prep(root, kind) { root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (o.material) { o.material.envMapIntensity = 0.8; if (kind) look(o.material, kind); } } }); }
+function prep(root, kind) { root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (o.material) {
+  o.material.envMapIntensity = 0.8; if (kind) look(o.material, kind);
+  // characters: Meshy's metal maps read cloth and skin as part-metal, which mirrors the bright sky as a pale sheen
+  if (kind === 'o' || kind === 'l') { o.material.metalness = Math.min(o.material.metalness, 0.12); o.material.envMapIntensity = 0.45; o.material.emissiveIntensity = 0; }
+} } }); }
 // Look pass on the Meshy textures (they come out flat and grey): props get more saturation and contrast so paint and
 // wood grain read in the sun; characters get a warm rim so they stand off the dirt.
 const looked = new WeakSet();
 function look(m, kind) {
   if (looked.has(m)) return; looked.add(m);
-  const rim = kind === 'o' ? '1.0, 0.82, 0.55' : kind === 'l' ? '1.0, 0.55, 0.42' : null;
+  const rim = null;   // 0.2.2: no rim glow on characters (it washed them out, worst in falls); they are lit by the scene only
   m.customProgramCacheKey = () => 'look-' + kind;
   m.onBeforeCompile = sh => {
     if (kind === 'prop') sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
@@ -437,8 +442,8 @@ const units = [];
 // Soft team-coloured pool of light under each man (gold outlaws, red lawmen) so they read against the street
 const DISC_GEO = new THREE.PlaneGeometry(1.5, 1.5);
 const discTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 4, 32, 32, 31); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(0.55, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
-const DISC_O = new THREE.MeshBasicMaterial({ map: discTex, color: 0xffc35a, transparent: true, opacity: 0.38, depthWrite: false });
-const DISC_L = new THREE.MeshBasicMaterial({ map: discTex, color: 0xff5236, transparent: true, opacity: 0.36, depthWrite: false });
+const DISC_O = new THREE.MeshBasicMaterial({ map: discTex, color: 0xffc35a, transparent: true, opacity: 0.22, depthWrite: false });
+const DISC_L = new THREE.MeshBasicMaterial({ map: discTex, color: 0xff5236, transparent: true, opacity: 0.2, depthWrite: false });
 async function makeUnit(d) {
   const gltf = await load(d.file);
   const m = skClone(gltf.scene); prep(m, d.side); fitHeight(m, d.h);
@@ -1794,7 +1799,9 @@ async function dressTown() {
     board.castShadow = true;
     const facing = Math.abs(Math.atan2(Math.sin(p.o.ry), Math.cos(p.o.ry))) > Math.PI / 2 ? -1 : 1;   // north side faces +z, south side faces -z
     const h = (b.max.y - Math.max(0, b.min.y));
-    board.position.set(p.o.x, h * (p.name === 'sheriff_office' ? 0.64 : 0.83), (facing > 0 ? b.max.z : b.min.z) - facing * (b.max.z - b.min.z) * 0.2);
+    const so = p.name === 'sheriff_office';   // its painted SHERIFF board hangs under the porch roof: cover it exactly
+    if (so) board.scale.setScalar(clamp(4.3 / w, 0.3, 1.3));
+    board.position.set(p.o.x, h * (so ? 0.6 : 0.83), (facing > 0 ? b.max.z : b.min.z) - facing * (b.max.z - b.min.z) * (so ? 0.02 : 0.2));
     board.rotation.y = p.o.ry; scene.add(board);
   }
   // Lanterns glow faintly (golden hour; no tall glow)

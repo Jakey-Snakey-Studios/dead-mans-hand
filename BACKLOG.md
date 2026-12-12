@@ -1,6 +1,6 @@
 # Dead Man's Hand Backlog
 
-Stage: Vertical Slice → Alpha   Current version: 0.2.1
+Stage: Vertical Slice → Alpha   Current version: 0.2.2
 
 Jacob's verdict after a full round (Dec 12, 2026): "I liked it. We can really do something here."
 
@@ -21,6 +21,20 @@ Jacob's verdict after a full round (Dec 12, 2026): "I liked it. We can really do
 - [ ] Gamepad on-screen prompts (A target, X fire, Y Dead Eye, RB next outlaw) — pad works but isn't explained
 - [ ] Enemy turn: skip moves of lawmen the player can't see (XCOM 2 option) — if the turn still feels long
 
+## Proposals: Gun Sound And Combat (Dec 12)
+Researched for Jacob to pick from; nothing here is built yet. Ranked by how much each changes the feel for the effort. S = a session, M = 2 to 3 sessions, L = bigger.
+
+1. **Gun Sound 2: Built Like RDR (M).** Each shot is assembled from layers: the hammer cock or lever first, a sharp close crack, the body of the boom, a distant take blended in by distance, then a tail that depends on where the shooter stands (slap-back between buildings, long roll in the open street, boxy room sound indoors). Lawmen far down the street are heard a beat after their muzzle flash. *Why:* RDR's audio director says every gunshot was "a composite of several elements, layered", with "slap back from an adjacent rock or cliff face" and echoes that travel ([Designing Sound interview](https://designingsound.org/2010/08/20/red-dead-redemption-exclusive-interview-with-audio-director-jeffrey-whitcher/)); PUBG blends close and distant samples by distance and delays the shot at the speed of sound ([PC Gamer](https://pcgamer.com/how-gunshot-sounds-work-in-playerunknowns-battlegrounds)). *For the player:* you can hear where a shot came from and how far away it is, and the town itself sounds like part of the fight. Needs real period-gun recordings (see P2).
+2. **Near Misses You Can Hear And Feel (S).** Bullets that miss whiz past the target (crack and whiz when they pass close to the camera), smack wood, dirt or metal where they land, and a near miss shakes the target (−10 aim on his next shot, "Rattled"). *Why:* PUBG uses whiz and crack radii so you know a bullet passed close ([PC Gamer](https://pcgamer.com/how-gunshot-sounds-work-in-playerunknowns-battlegrounds)); XCOM's suppression gives missed fire a use. *For the player:* misses stop feeling wasted, and every shot sounds dangerous.
+3. **Hit Chance You Can Trust (S).** Tap the % to see the breakdown (aim, cover, range, flanked, Dead Eye), and a quiet streak-breaker on Normal so 80% doesn't miss three times running. *Why:* Jake Solomon kept XCOM's itemised odds so players see why ([GameGene](https://gamegene.app/library/records/claims/fba1429f-f4c7-4c89-b20a-49ba60c4dbab)); XCOM 2 quietly tilts high odds because players feel 85% as "never misses" ([GameGene](https://gamegene.app/library/records/claims/b9b6c946-8b55-4e00-a77b-849a4b89510f)); joseki "show the odds as numbers the player can judge by" ([GameGene](https://gamegene.app/joseki/show-the-odds-to-judge-by)). *For the player:* fewer "that's not fair" moments.
+4. **The Six-Shooter Economy (M).** The posters show six chambers. Single-action revolvers cock before every shot; reloading through the loading gate takes an action and loads three rounds (two actions for all six); **Fan The Hammer** empties every round left at one target, each at −20 aim, with a fast fanning sound. Rifles keep fast lever follow-ups; the double-barrel can fire both barrels at once. *Why:* period handling (single-action cocking, loading gate one round at a time, lever-fed tube magazines, double triggers) ([ModDB: Guns Of The Old West](https://www.moddb.com/games/blood-will-be-spilled/features/guns-of-the-old-west-part-1)). *For the player:* ammo becomes a real choice, and the guns feel like the period.
+5. **Quickdraw Overwatch And Duels (S–M).** Overwatch becomes Quickdraw: the first lawman who steps out gets shot before he can fire, shown with a close duel camera. One lawman per job (the sheriff) can call a high-noon duel. *Why:* Call of Juarez: Gunslinger's duels and Desperados III's quick reactions are the genre's signature moments. *For the player:* defensive turns get their own cinematic payoff.
+6. **Ricochet Shots (M–L).** Bounce a shot off a metal object (the bell, an iron sign, a lantern bracket, a stove pipe) to hit a man behind cover, with a ricochet sound and a traced line. *Why:* Hard West 2 lets you "line up a ricochet from a nearby object" to beat cover ([PC Gamer](https://pcgamer.com/in-a-tornado-of-turn-based-tactics-hard-west-2-went-unfairly-overlooked)). *For the player:* full cover stops being a wall; there's a clever answer.
+7. **Dead Eye 2: Posse Showdown (M).** In Dead Eye, mark targets for every outlaw who still has an action (not just the one selected), then watch it play out together. *Why:* Desperados III's Showdown Mode is "the tool that allows you to coordinate simultaneous actions" ([Game Developer](https://gamedeveloper.com/design/designing-the-real-time-stealth-and-combat-of-i-desperados-iii-i-)). *For the player:* the big Dead Eye moment becomes a planned gang ambush.
+8. **Wounds And Surrender (M).** Leg hits slow a man (−2 move) and arm hits shake his aim until the job ends; when the sheriff falls or the lawmen are outnumbered 2 to 1, the last ones may throw down their guns (no kill, smaller bounty, extra loot). *Why:* the 0.1.5 hit zones already know where every bullet lands; surrender gives the fight an ending that isn't a body count (RDR's lawmen and gang members surrender). *For the player:* each hit matters after it lands.
+9. **Dynamite Arc And Cooking The Fuse (S).** Show the throw arc and where it bounces; hold to cook the fuse (shorter delay, enemies can't run); lit dynamite can be shot in mid-air in Dead Eye. *For the player:* dynamite is a skill shot, not a menu pick.
+10. **Cover That Chips Away (M).** Half cover (barrels, crates, troughs) loses chunks to missed shots and drops to nothing after two or three; full cover only goes to dynamite. *Why:* XCOM 2's destructible cover keeps positions from being permanent. *For the player:* staying put has a cost; the street changes as the fight goes on.
+
 ## Proposals (For Jacob To Pick, Not Built Yet)
 Jacob asked "let's add more". Pick any; each is a MINOR version.
 - **More Heists**
@@ -38,6 +52,7 @@ Jacob asked "let's add more". Pick any; each is a MINOR version.
   - Dusk and night jobs (lantern light, muzzle flashes light the street), rain and mud (slower moves, quieter footsteps), dust storms (shorter sight lines).
 
 ## Done
+- [x] Pale glow on characters removed (rim light off, metal maps turned down, softer team light); copied buildings' signs cover the old SHERIFF board — 0.2.2
 - [x] Pace: back to a measured 0.1.7-like pace, keeping the smooth paths and camera variety ("too quick", "he wanted smoothness, not speed") — 0.2.1
 - [x] Town filled in: gap buildings, repainted copies with their own signs, fences, back alleys, outhouses, water tower, desert out to the mesas; Meshy gunsmith bench, bar counter and vault door used — 0.2.1
 - [x] "Weird ocean sounds": the rumbling wind loop replaced by a dry, filtered wind bed — 0.2.1

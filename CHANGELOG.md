@@ -1,5 +1,9 @@
 # Dead Man's Hand Changelog
 
+## 0.2.2 (Dec 12, 2026)
+- "Weird glow on characters": removed the 0.2.0 rim light, turned the Meshy metal maps on characters down (cloth and skin were mirroring the bright sky as a pale sheen, worst in falls), and halved the gold/red light under each man. Characters are lit by the scene only.
+- The new signs on the repainted sheriff-office copies (Telegraph, Gunsmith, Doctor) now hang over the old painted SHERIFF board instead of above it.
+
 ## 0.2.1 (Dec 12, 2026)
 Jacob: "The gameplay is too quick", "the town still feels incomplete", "weird ocean sounds", "add some western music".
 - Pace back to a measured, deliberate feel (about 0.1.7 timing): moves, the dynamite throw, shot holds, the slow-motion kill, banners and the lawmen turn all take their time; camera moves are slower and smoother. The smooth single-curve paths and the camera variety stay.
