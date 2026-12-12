@@ -1,5 +1,12 @@
 # Dead Man's Hand Changelog
 
+## 0.4.0 (Dec 12, 2026)
+Gun and combat proposals, batch 2:
+- **Six-shooter economy:** each Wanted poster shows the rounds left as brass chambers. Revolvers get **Fan Hammer**: every round left, fired fast, each at −20 aim, ends the outlaw's turn (Bravado still refunds an action on a kill). The shotgun gets **Both Barrels**: one blast for +3 damage and bigger knock-back, uses both shells and the turn. Reload stays one action for a full gun (loading three rounds per action made turns slower without better choices).
+- **Quickdraw Overwatch:** an outlaw on Overwatch now draws first with no aim penalty on the first lawman who moves in sight, with a quick duel camera. Lawmen overwatch keeps its −15.
+- **Gun Sound 2:** every shot blends the close take and the distant take by distance from the camera; the echo depends on where it's fired (tight, quick slap-back between the false fronts; fewer, later echoes rolling away in the open street); shots more than 20 m away arrive a beat late (speed of sound). Period recordings (a Colt single action, a Winchester 1873, a coach gun) would make this better; the takes today are still the Desert Eagle, Dragunov/Lynx and SPAS-12/Saiga recordings.
+- Left out: the sheriff's high-noon duel. It would stop the turn flow for a scripted scene; it fits better with the "sheriff boss" content proposal.
+
 ## 0.3.0 (Dec 12, 2026)
 Gun and combat proposals, batch 1 (Jacob: "all of them, as long as they enhance gameplay"):
 - **Near misses:** a missed bullet whizzes past the target (and cracks past the camera when it's close), then hits wood, dirt or metal behind him. The target is Rattled: −10 aim on his next shot, cleared after his side's turn. Works both ways. Whiz cut from the Sonniss Distinct Whooshes; metal hits from the Metal Hit Sweeteners (for later batches).

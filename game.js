@@ -6,8 +6,11 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 export const CHANGES = [
+  ['0.4.0', 'Six-shooters: the Wanted posters show the rounds in each gun. Revolvers can Fan The Hammer (every round left, fast, each at −20 aim); the shotgun can fire Both Barrels (+3 damage, bigger knock-back).',
+    'Overwatch is now a Quickdraw for your outlaws: he fires first, with no penalty, at the first lawman who moves in sight, on a duel camera.',
+    'Gun Sound 2: each shot blends a close and a distant recording by distance, echoes tight between buildings or rolls away in the open street, and far shots arrive a beat late.'],
   ['0.3.0', 'Near misses: you hear the bullet whiz past, it smacks what is behind him, and he is Rattled (−10 aim on his next shot).',
     'Hit chances you can trust: the odds are broken down (aim, cover, range, flanked, Dead Eye) under your outlaw and on the shot card; after two misses on good odds, your next good shot leans your way.',
     'Dynamite shows its throw arc and tells you how many lawmen (and any of your own) are in the blast ring.'],
@@ -181,20 +184,26 @@ function audioInit() {
   const comp = C.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.002; comp.release.value = 0.25; comp.connect(C.destination);
   audio.master = C.createGain(); audio.master.gain.value = 0.85; audio.master.connect(comp);
   // Echo bus: the shot slaps off the false fronts on both sides of the street, then rolls away down the valley
-  const echo = C.createGain(); echo.gain.value = 1; audio.echo = echo;
-  const lp = C.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400; echo.connect(lp);
-  for (const [t, g, pan] of [[0.09, 0.42, -0.6], [0.17, 0.34, 0.65], [0.29, 0.26, -0.3], [0.46, 0.2, 0.4], [0.71, 0.14, -0.5]]) {
-    const d = C.createDelay(1.5); d.delayTime.value = t; const gg = C.createGain(); gg.gain.value = g;
-    const pn = C.createStereoPanner ? C.createStereoPanner() : null;
-    lp.connect(d); d.connect(gg); if (pn) { pn.pan.value = pan; gg.connect(pn); pn.connect(audio.master); } else gg.connect(audio.master);
-  }
-  const fb = C.createDelay(2); fb.delayTime.value = 0.93; const fbg = C.createGain(); fbg.gain.value = 0.32; const fblp = C.createBiquadFilter(); fblp.type = 'lowpass'; fblp.frequency.value = 1100;
-  lp.connect(fb); fb.connect(fblp); fblp.connect(fbg); fbg.connect(fb); fbg.connect(audio.master);
+  // Two spaces: 'tight' (between the false fronts: quick hard slap-back off both walls) and 'open' (out in the street
+  // or past the edge of town: fewer, later echoes rolling away down the valley). Each shot picks by where it's fired.
+  const bus = (taps, roll, rollGain, lpf) => {
+    const echo = C.createGain(); const lp = C.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = lpf; echo.connect(lp);
+    for (const [t, g, pan] of taps) {
+      const d = C.createDelay(1.5); d.delayTime.value = t; const gg = C.createGain(); gg.gain.value = g;
+      const pn = C.createStereoPanner ? C.createStereoPanner() : null;
+      lp.connect(d); d.connect(gg); if (pn) { pn.pan.value = pan; gg.connect(pn); pn.connect(audio.master); } else gg.connect(audio.master);
+    }
+    const fb = C.createDelay(2); fb.delayTime.value = roll; const fbg = C.createGain(); fbg.gain.value = rollGain; const fblp = C.createBiquadFilter(); fblp.type = 'lowpass'; fblp.frequency.value = 1100;
+    lp.connect(fb); fb.connect(fblp); fblp.connect(fbg); fbg.connect(fb); fbg.connect(audio.master);
+    return echo;
+  };
+  audio.echo = bus([[0.045, 0.5, -0.7], [0.075, 0.42, 0.7], [0.13, 0.3, -0.4], [0.21, 0.22, 0.5], [0.34, 0.15, -0.3]], 0.62, 0.28, 2800);
+  audio.echoOpen = bus([[0.16, 0.3, -0.5], [0.38, 0.22, 0.6], [0.71, 0.16, -0.3]], 1.15, 0.36, 1800);
   for (const n of SFX) fetch(`assets/sfx/${n}.mp3`).then(r => r.arrayBuffer()).then(b => C.decodeAudioData(b)).then(b => { audio.buf[n] = b; if (n === 'wind' || n === 'birds') ambience(n); }).catch(() => {});
 }
 addEventListener('pointerdown', audioInit, { passive: true });
 // at: world position (distance falloff and stereo pan from the camera); echo: send level to the street echo
-function sfx(name, vol = 1, rate = 1, at = null, { echo = 0, delay = 0, lp = 0 } = {}) {
+function sfx(name, vol = 1, rate = 1, at = null, { echo = 0, delay = 0, lp = 0, open = false } = {}) {
   if (!audio.ctx || !audio.on) return;
   const b = audio.buf[name]; if (!b) return;
   const C = audio.ctx, s = C.createBufferSource(); s.buffer = b; s.playbackRate.value = rate * (deadEye.on || deadEye.firing ? 0.75 : 1);
@@ -206,7 +215,7 @@ function sfx(name, vol = 1, rate = 1, at = null, { echo = 0, delay = 0, lp = 0 }
     if (C.createStereoPanner) { const pn = C.createStereoPanner(); _va.copy(at).project(camera); pn.pan.value = clamp(_va.x * 0.7, -0.8, 0.8); node.connect(pn); node = pn; }
   }
   g.gain.value = v; node.connect(audio.master);
-  if (echo && audio.echo) { const e = C.createGain(); e.gain.value = echo; node.connect(e); e.connect(audio.echo); }
+  if (echo && audio.echo) { const e = C.createGain(); e.gain.value = echo; node.connect(e); e.connect(open ? audio.echoOpen : audio.echo); }
   s.start(C.currentTime + delay);
 }
 function ambience(n) {
@@ -229,13 +238,28 @@ function ambientTick(dt) {
   }
 }
 const oneOf = a => a[(Math.random() * a.length) | 0];
-// Each gun: the close recorded shot, a distant take for the body of the boom, and a send to the street echo.
-// Lawmen shots (far side of the street) lean on the distant take.
-const GUNSFX = {
-  revolver: (at, far) => { sfx(oneOf(['rev_close1', 'rev_close2', 'rev_close3', 'rev_close4']), far ? 0.6 : 0.95, rnd(0.94, 1.04), at, { echo: 0.55 }); sfx(oneOf(['rev_far1', 'rev_far2', 'rev_far3']), far ? 0.7 : 0.45, rnd(0.95, 1.02), at, { delay: 0.02 }); },
-  lever_rifle: (at, far) => { sfx(oneOf(['rifle_close1', 'rifle_close2', 'rifle_close3']), far ? 0.65 : 1, rnd(0.82, 0.9), at, { echo: 0.6 }); sfx(oneOf(['rifle_far1', 'rifle_far2']), far ? 0.75 : 0.5, rnd(0.9, 1), at, { delay: 0.03 }); sfx('lever1', 0.55, 1.05, at, { delay: 0.45 }); sfx(oneOf(['shells1', 'shells2']), 0.3, 1.1, at, { delay: 0.6 }); },
-  shotgun: (at, far) => { sfx(oneOf(['shot_punch1', 'shot_punch2']), far ? 0.55 : 0.9, rnd(0.8, 0.9), at, { echo: 0.65 }); sfx(oneOf(['shot_close1', 'shot_close2', 'shot_close3']), far ? 0.8 : 0.7, rnd(0.95, 1.03), at, { echo: 0.3 }); },
+// Gun Sound 2 (after RDR's layered shots and PUBG's distance blend): each shot = close crack + body, a distant take
+// that takes over with distance, and a tail that depends on where it's fired (tight between buildings or open street).
+// Far shots arrive a beat late (speed of sound). Period recordings (Colt single action, Winchester 1873, a coach gun)
+// would improve these: today they are Desert Eagle, Dragunov / Lynx and SPAS-12 / Saiga takes from the library.
+function shotSpace(at) {
+  let near = 1e9;
+  for (const p of props) { if (!p.o.h || p.o.h < 5) continue; const b = p.box; const dx = Math.max(b.min.x - at.x, 0, at.x - b.max.x), dz = Math.max(b.min.z - at.z, 0, at.z - b.max.z); near = Math.min(near, Math.hypot(dx, dz)); }
+  return near < 7 ? 'tight' : 'open';
+}
+const GUNTAKES = {
+  revolver: { close: ['rev_close1', 'rev_close2', 'rev_close3', 'rev_close4'], far: ['rev_far1', 'rev_far2', 'rev_far3'], rate: [0.94, 1.04], farRate: [0.95, 1.02] },
+  lever_rifle: { close: ['rifle_close1', 'rifle_close2', 'rifle_close3'], far: ['rifle_far1', 'rifle_far2'], rate: [0.82, 0.9], farRate: [0.9, 1] },
+  shotgun: { close: ['shot_punch1', 'shot_punch2'], far: ['shot_close1', 'shot_close2', 'shot_close3'], rate: [0.8, 0.9], farRate: [0.95, 1.03] },
 };
+function gunShot(kind, at, gain = 1) {
+  const G = GUNTAKES[kind], d = at.distanceTo(camera.position), open = shotSpace(at) === 'open';
+  const closeK = clamp(1.25 - d / 45, 0.3, 1), farK = clamp(0.2 + d / 38, 0.3, 1), late = d > 20 ? (d - 20) / 340 : 0;
+  sfx(oneOf(G.close), 0.95 * closeK * gain, rnd(...G.rate), at, { echo: open ? 0.45 : 0.6, delay: late, open });
+  sfx(oneOf(G.far), 0.6 * farK * gain, rnd(...G.farRate), at, { delay: late + 0.02, echo: open ? 0.25 : 0, open });
+  if (kind === 'lever_rifle') { sfx('lever1', 0.55, 1.05, at, { delay: late + 0.45 }); sfx(oneOf(['shells1', 'shells2']), 0.3, 1.1, at, { delay: late + 0.6 }); }
+}
+const GUNSFX = { revolver: (at, far, g) => gunShot('revolver', at, g), lever_rifle: (at, far, g) => gunShot('lever_rifle', at, g), shotgun: (at, far, g) => gunShot('shotgun', at, g) };
 const COCKSFX = { revolver: at => sfx(oneOf(['cock1', 'click1']), 0.5, rnd(0.95, 1.1), at), lever_rifle: at => sfx('click2', 0.35, 1.2, at), shotgun: at => sfx(oneOf(['pump1', 'pump2']), 0.55, 1, at) };
 function reloadSfx(u) {
   const at = u.g.position;
@@ -783,70 +807,80 @@ async function reactionFire(mover) {
     if (!w.ow || !mover.alive || w.ammo <= 0) continue;
     if (hitChance(w, mover) <= 0) continue;
     w.ow = false;
-    floatText(w, 'Overwatch', '#f2c66d');
-    await shoot(w, mover, -15);
+    if (w.side === 'o') { floatText(w, 'Quickdraw', '#f2c66d'); await shoot(w, mover, 0, { quick: true }); }   // outlaw overwatch: draws first, no penalty
+    else { floatText(w, 'Overwatch', '#ff9c7a'); await shoot(w, mover, -15); }
   }
 }
-async function shoot(a, t, mod = 0) {
+async function shoot(a, t, mod = 0, opt = {}) {
   if (!a.alive || !t.alive) return false;
   const p = clamp(hitChance(a, t) + mod, 0, 95);
   // 1) Show the target and its status before anything happens
   focusOn(t); focusSpeed = 3.5;
   callout(t, a, p);
-  await wait(deadEye.firing ? 500 : 900);
+  await wait(opt.quick ? 250 : deadEye.firing ? 500 : 900);
   // 2) The shooter rises, turns and brings the gun up on the target
   focusOn(a, t);
   a.faceTo = Math.atan2(t.g.position.x - a.g.position.x, t.g.position.z - a.g.position.z);
   const lethal = t.hp <= GUN[a.gun].dmg[1] + (flanked(a, t) ? 2 : 0);
-  if (a.side === 'o' || Math.random() < 0.55) shotCam(a, t, deadEye.firing || (lethal && p >= 35));
+  if (a.side === 'o' || Math.random() < 0.55) shotCam(a, t, opt.quick || opt.fan || opt.both || deadEye.firing || (lethal && p >= 35));
   play(a, CLIP.alert, { fade: 0.25 });   // rise out of cover into a steady stance; the arms are posed on top
   a.aimAt.set(t.g.position.x, t.h * 0.68, t.g.position.z); a.aimGoal = 1;
   wait(260).then(() => COCKSFX[a.gun](a.g.position));   // hammer back / lever / pump as the gun comes up
-  await wait(750);
+  await wait(opt.quick ? 380 : 750);
   if (!a.alive) { a.aimGoal = 0; return false; }
-  // 3) Fire
-  // Streak breaker (outlaws only): after two misses on good odds, the next good shot leans their way
-  const roll = a.side === 'o' && (game.streak || 0) >= 2 && p >= 60 ? Math.min(95, p + 20) : p;
-  const hit = Math.random() * 100 < roll;
-  if (a.side === 'o' && p >= 60) game.streak = hit ? 0 : (game.streak || 0) + 1;
-  const wasRattled = a.rattled; a.rattled = false;
-  a.ammo = Math.max(0, a.ammo - 1);
-  const from = a.muzzle.getWorldPosition(new THREE.Vector3());
-  const crit0 = flanked(a, t) && Math.random() < 0.5, zone = hitZone(crit0);
-  const to = new THREE.Vector3(t.g.position.x, t.h * ZONE_Y[zone] * rnd(0.97, 1.03), t.g.position.z);
-  if (!hit) { to.x += rnd(-1.2, 1.2); to.y += rnd(-0.4, 0.8); to.z += rnd(-1.2, 1.2); }
-  muzzleFx(from, to, a.gun); GUNSFX[a.gun](from, a.side === 'l'); shake(a.gun === 'shotgun' ? 0.25 : 0.14);
-  a.kick = a.gun === 'revolver' ? 1 : 0.7;
-  await wait(70);
+  // 3) Fire. Fanning the hammer fires every round left, fast, each one wilder; both barrels is one big blast.
+  const shots = opt.fan ? Math.max(1, a.ammo) : 1;
   let killed = false, result;
-  if (hit) {
-    const { d, crit } = damageRoll(a, t, crit0);
-    t.hp = Math.max(0, t.hp - d);
-    bloodFx(to);
-    result = (crit ? 'Critical  ' : 'Hit  ') + '-' + d;
-    floatText(t, (zone === 'head' ? 'Head Shot  ' : crit ? 'Critical  ' : '') + '-' + d, crit ? '#ffcf6a' : '#ff8a70');
-    if (a.side === 'o' && !deadEye.firing) deadEye.meter = Math.min(100, deadEye.meter + 22);
-    if (t.hp <= 0) { killed = true; result = 'Down'; hitStop(zone === 'head' ? 80 : 50); downUnit(t, a.g.position, zone, a.gun); killCam(a, t); }
-    else {
-      hitReact(t, a.g.position, zone, a.gun);
-      knockback(t, a.g.position, a.gun === 'shotgun' ? 0.4 : zone === 'leg' ? 0.05 : 0.15, 0.25);
-      // Body hits also play a recorded reaction; head and leg hits stay procedural so they read differently
-      const crouchedT = t.cur && t.cur.getClip().name === CLIP.cover;   // a recorded hit would stand him up out of cover
-      if (!crouchedT && (zone === 'chest' || zone === 'gut' || a.gun === 'shotgun'))
-        play(t, (zone === 'gut' ? clipLike(t, 'Hit Reaction to Waist') : clipLike(t, 'Gunshot Reaction', 'Hit Reaction', 'Hit Reaction 1')) || CLIP.hit, { loop: false, fade: 0.06, speed: rnd(0.95, 1.15) });
-      wait(1300).then(() => { if (t.alive) { snapToTile(t); setIdle(t); } });
+  for (let n = 0; n < shots && t.alive && a.alive; n++) {
+    const pN = clamp(p - (opt.fan ? 20 : 0), 0, 95);
+    // Streak breaker (outlaws only): after two misses on good odds, the next good shot leans their way
+    const roll = a.side === 'o' && (game.streak || 0) >= 2 && pN >= 60 ? Math.min(95, pN + 20) : pN;
+    const hit = Math.random() * 100 < roll;
+    if (a.side === 'o' && pN >= 60) game.streak = hit ? 0 : (game.streak || 0) + 1;
+    a.rattled = false;
+    a.ammo = Math.max(0, a.ammo - (opt.both ? 2 : 1));
+    const from = a.muzzle.getWorldPosition(new THREE.Vector3());
+    const crit0 = flanked(a, t) && Math.random() < 0.5, zone = hitZone(crit0);
+    const to = new THREE.Vector3(t.g.position.x, t.h * ZONE_Y[zone] * rnd(0.97, 1.03), t.g.position.z);
+    if (!hit) { to.x += rnd(-1.2, 1.2); to.y += rnd(-0.4, 0.8); to.z += rnd(-1.2, 1.2); }
+    muzzleFx(from, to, a.gun); if (opt.both) muzzleFx(from, to, a.gun);
+    GUNSFX[a.gun](from, a.side === 'l', opt.both ? 1.25 : 1);
+    if (opt.both) wait(25).then(() => GUNSFX.shotgun(from, a.side === 'l', 1));
+    if (opt.fan && n) sfx('click1', 0.4, rnd(1.1, 1.3), from);
+    shake(opt.both ? 0.45 : a.gun === 'shotgun' ? 0.25 : 0.14);
+    a.kick = a.gun === 'revolver' ? 1 : opt.both ? 1.3 : 0.7;
+    await wait(70);
+    if (hit) {
+      const r0 = damageRoll(a, t, crit0), d = r0.d + (opt.both ? 3 : 0), crit = r0.crit;
+      t.hp = Math.max(0, t.hp - d);
+      bloodFx(to);
+      result = (crit ? 'Critical  ' : 'Hit  ') + '-' + d;
+      floatText(t, (zone === 'head' ? 'Head Shot  ' : crit ? 'Critical  ' : '') + '-' + d, crit ? '#ffcf6a' : '#ff8a70');
+      if (a.side === 'o' && !deadEye.firing) deadEye.meter = Math.min(100, deadEye.meter + (opt.fan ? 8 : 22));
+      onWound(t, zone, a);
+      if (t.hp <= 0) { killed = true; result = 'Down'; hitStop(zone === 'head' ? 80 : 50); downUnit(t, a.g.position, zone, opt.both ? 'shotgun' : a.gun); killCam(a, t); }
+      else {
+        hitReact(t, a.g.position, zone, a.gun);
+        knockback(t, a.g.position, a.gun === 'shotgun' ? (opt.both ? 0.7 : 0.4) : zone === 'leg' ? 0.05 : 0.15, 0.25);
+        // Body hits also play a recorded reaction; head and leg hits stay procedural so they read differently
+        const crouchedT = t.cur && t.cur.getClip().name === CLIP.cover;   // a recorded hit would stand him up out of cover
+        if (!crouchedT && (zone === 'chest' || zone === 'gut' || a.gun === 'shotgun'))
+          play(t, (zone === 'gut' ? clipLike(t, 'Hit Reaction to Waist') : clipLike(t, 'Gunshot Reaction', 'Hit Reaction', 'Hit Reaction 1')) || CLIP.hit, { loop: false, fade: 0.06, speed: rnd(0.95, 1.15) });
+        wait(1300).then(() => { if (t.alive) { snapToTile(t); setIdle(t); } });
+      }
+    } else {
+      const c = coverAt(t.i, t.j, a.g.position.x, a.g.position.z);
+      // Near miss: the bullet whizzes past him (cracks if it passes the camera too), hits what's behind, and rattles him
+      const pass = t.g.position.clone().setY(t.h * 0.85);
+      sfx(oneOf(['whiz1', 'whiz2']), 0.55, rnd(0.9, 1.15), pass, { delay: 0.03 });
+      if (camera.position.distanceTo(pass) < 7) sfx(oneOf(['whiz1', 'whiz2']), 0.4, 1.4, camera.position, { delay: 0.01 });
+      missImpact(a, t, to, c);
+      t.rattled = true; jolt(t, axesFor(t, a.g.position).lean, [['Spine02', 0.3], ['Head', 0.5]], 5, 160, 12);
+      floatText(t, 'Missed · Rattled', '#e8e0d0'); result = result === 'Down' ? result : 'Missed';
+      if (a.side === 'o') tip('rattled', 'Near Miss: A Rattled Man Takes −10 Aim On His Next Shot');
+      else tip('rattled2', 'Near Miss: You Are Rattled (−10 Aim On Your Next Shot)');
     }
-  } else {
-    const c = coverAt(t.i, t.j, a.g.position.x, a.g.position.z);
-    // Near miss: the bullet whizzes past him (cracks if it passes the camera too), hits what's behind, and rattles him
-    const pass = t.g.position.clone().setY(t.h * 0.85);
-    sfx(oneOf(['whiz1', 'whiz2']), 0.55, rnd(0.9, 1.15), pass, { delay: 0.03 });
-    if (camera.position.distanceTo(pass) < 7) sfx(oneOf(['whiz1', 'whiz2']), 0.4, 1.4, camera.position, { delay: 0.01 });
-    if (c) { sfx('wood', 0.55, rnd(0.9, 1.2), to, { delay: 0.06 }); splinterFx(to); } else { sfx('ricochet' + (1 + (Math.random() * 3 | 0)), 0.5, rnd(0.9, 1.1), to, { delay: 0.06 }); dustFx(to); }
-    t.rattled = true; jolt(t, axesFor(t, a.g.position).lean, [['Spine02', 0.3], ['Head', 0.5]], 5, 160, 12);
-    floatText(t, 'Missed · Rattled', '#e8e0d0'); result = 'Missed';
-    if (a.side === 'o') tip('rattled', 'Near Miss: A Rattled Man Takes −10 Aim On His Next Shot');
-    else tip('rattled2', 'Near Miss: You Are Rattled (−10 Aim On Your Next Shot)');
+    if (opt.fan && n < shots - 1) { callout(t, a, pN, result); await wait(240); }
   }
   callout(t, a, p, result);
   // 4) Hold on the result, lower the gun, then hand the camera back
@@ -860,6 +894,16 @@ async function shoot(a, t, mod = 0) {
   hud.refresh();
   return killed;
 }
+// Where a missed bullet lands: wood (cover), metal (iron props: sings), or dust and a ricochet
+function missImpact(a, t, to, c) {
+  if (c) {
+    sfx('wood', 0.55, rnd(0.9, 1.2), to, { delay: 0.06 }); splinterFx(to);
+    const pr = coverProp(t, a.g.position); if (pr) chipCover(pr, to);
+  } else { sfx('ricochet' + (1 + (Math.random() * 3 | 0)), 0.5, rnd(0.9, 1.1), to, { delay: 0.06 }); dustFx(to); }
+}
+function coverProp(t, from) { return null; }
+function chipCover() {}
+function onWound() {}
 function snapToTile(u) {
   const x = tx(u.i), z = tz(u.j), sx = u.g.position.x, sz = u.g.position.z;
   tweens.push({ t0: clock, dur: 0.4, f: k => { u.g.position.x = sx + (x - sx) * k; u.g.position.z = sz + (z - sz) * k; } });
@@ -1168,6 +1212,7 @@ const hud = {
     $('#targets').innerHTML = '';
     for (const u of units) this.addTag(u);
     $('#aShoot').onclick = () => act('shoot');
+    $('#aFan').onclick = () => act('fan');
     $('#aOw').onclick = () => act('overwatch');
     $('#aReload').onclick = () => act('reload');
     $('#aHunker').onclick = () => act('hunker');
@@ -1194,7 +1239,7 @@ const hud = {
         u.poster.classList.toggle('on', u === s && u.alive); u.poster.classList.toggle('dn', !u.alive); u.poster.classList.toggle('spent', u.alive && u.ap === 0);
         u.poster.querySelector('.hp').innerHTML = pips;
         u.poster.querySelector('.ap').innerHTML = '<u></u>'.repeat(u.alive ? u.ap : 0);
-        u.poster.querySelector('.am').textContent = u.alive ? `${u.ammo}/${GUN[u.gun].ammo}` : 'Wounded';
+        u.poster.querySelector('.am').innerHTML = u.alive ? '<i class="ch"></i>'.repeat(u.ammo) + '<i class="ch x"></i>'.repeat(Math.max(0, GUN[u.gun].ammo - u.ammo)) : 'Wounded';
       }
       if (u.chip) { u.chip.classList.toggle('on', u === t); u.chip.classList.toggle('dn', !u.alive); }
       if (u.tag) {
@@ -1216,6 +1261,9 @@ const hud = {
     $('#shootPct').textContent = t && p ? p + '%' : '–';
     $('#aShoot').disabled = !(my && t && p && s.ammo > 0);
     $('#aOw').disabled = !(my && s.ammo > 0);
+    const fanKind = s && (s.gun === 'revolver' ? 'fan' : s.gun === 'shotgun' ? 'both' : null);
+    $('#aFan').style.display = fanKind ? '' : 'none';
+    if (fanKind) { $('#aFan span').textContent = fanKind === 'fan' ? 'Fan Hammer' : 'Both Barrels'; $('#aFan').disabled = !(my && t && p && s.ammo >= 2); }
     $('#aReload').disabled = !(my && s.ammo < GUN[s.gun].ammo);
     $('#aHunker').disabled = !(my && hasCover(s.i, s.j));
     $('#aDyn').disabled = !(my && game.dyn > 0); $('#aDyn').classList.toggle('on', game.mode === 'dynamite');
@@ -1353,7 +1401,15 @@ async function act(what) {
       u.ap = 0;
       if (killed) { u.ap = 1; floatText(u, 'Bravado · +1 Action', '#f2c66d'); }
       if (!game.tgt || !game.tgt.alive) game.tgt = bestTarget(u);
-    } else if (what === 'overwatch') { u.ow = true; u.ap = 0; floatText(u, 'Overwatch', '#f2c66d'); }
+    } else if (what === 'fan' && game.tgt && hitChance(u, game.tgt) && u.ammo >= 2) {
+      u.hunker = false;
+      const fan = u.gun === 'revolver';
+      tip(fan ? 'fan' : 'both', fan ? 'Fan The Hammer: Every Round Left, Fast, Each At −20 Aim. Uses Your Turn.' : 'Both Barrels: One Big Blast (+3 Damage, Bigger Knock-Back). Uses Both Shells And Your Turn.');
+      const killed = await shoot(u, game.tgt, 0, fan ? { fan: true } : { both: true });
+      u.ap = 0;
+      if (killed) { u.ap = 1; floatText(u, 'Bravado · +1 Action', '#f2c66d'); }
+      if (!game.tgt || !game.tgt.alive) game.tgt = bestTarget(u);
+    } else if (what === 'overwatch') { u.ow = true; u.ap = 0; floatText(u, 'Quickdraw Ready', '#f2c66d'); tip('quickdraw', 'Overwatch Is A Quickdraw: He Fires First, With No Penalty, At The First Lawman Who Moves In Sight'); }
     else if (what === 'reload') { u.ap--; play(u, hasCover(u.i, u.j) ? CLIP.creload : CLIP.reload, { loop: false }); reloadSfx(u); await wait(1600); u.ammo = GUN[u.gun].ammo; setIdle(u); }
     else if (what === 'hunker') { u.hunker = true; u.ap = 0; floatText(u, 'Hunkered Down', '#9cc8ff'); }
     else if (what === 'objective') {

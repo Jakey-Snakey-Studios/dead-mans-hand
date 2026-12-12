@@ -121,7 +121,7 @@ body.play #hud{opacity:1}
 .tag.l.noshot .pct{opacity:.6;font-size:.8em}
 .tag.l.marked .pct{background:#a3601f;color:#fff;border-color:#ffd88a;box-shadow:0 0 16px rgba(242,198,109,.9)}
 .ftxt{position:absolute;left:0;top:0;font:700 1.25em Zilla,serif;white-space:nowrap;text-shadow:0 2px 4px #000,0 0 2px #000;pointer-events:none}
-.poster .am{font-size:.62em;font-weight:700;color:#6b4a2c;margin-top:.1em}
+.poster .am{font-size:.62em;font-weight:700;color:#6b4a2c;margin-top:.15em;display:flex;gap:2px;justify-content:center;min-height:.7em}.poster .am .ch{width:.62em;height:.62em;border-radius:50%;background:radial-gradient(circle at 40% 35%,#f3d48a,#a8781e);border:1px solid #5b3e17}.poster .am .ch.x{background:transparent;border-color:rgba(91,62,23,.45)}
 .poster.dn{filter:grayscale(1) brightness(.7)}.poster.dn .w{text-decoration:line-through}
 .poster.spent{opacity:.72}
 .tchip.dn{filter:grayscale(1);opacity:.3}
@@ -163,6 +163,7 @@ body.cine .dtag{opacity:0}
  <div id="squad"></div>
  <div id="actions" class="plate">
   <button class="main" id="aShoot"><img src="assets/ui/revolver.svg" alt=""><strong id="shootPct">–</strong><span>Shoot</span></button>
+  <button id="aFan"><img src="assets/ui/bullets.svg" alt=""><span>Fan Hammer</span></button>
   <button id="aObj" style="display:none"><img src="assets/ui/dynamite.svg" alt=""><span>Plant Charge</span></button>
   <button id="aOw"><img src="assets/ui/eye-target.svg" alt=""><span>Overwatch</span></button>
   <button id="aReload"><img src="assets/ui/reload-gun-barrel.svg" alt=""><span>Reload</span><em class="n" id="reloadN"></em></button>
@@ -184,7 +185,7 @@ body.cine .dtag{opacity:0}
 <div id="loading"><div id="loadFill"></div></div>
 <div id="changes"></div>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
-<script type="module" src="game.js?v=0.3.0"></script>
+<script type="module" src="game.js?v=0.4.0"></script>
 <script>window.JSS_CFG={slug:'dead-mans-hand',title:'#title:not(.gone)',orient:'landscape',uiSfx:true};</script>
 <!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
      1) Showcase chip: always top-right, title screen only, studio site only.
