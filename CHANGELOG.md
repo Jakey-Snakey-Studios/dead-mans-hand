@@ -1,5 +1,15 @@
 # Dead Man's Hand Changelog
 
+## 0.1.4 — 2026-12-12
+Jacob's playtest list:
+- **Gun holding:** revolvers holstered (the models' own holster) until drawn for a shot; rifles and shotguns always held in both hands, low ready when idle, crouched or running, shouldered to fire (arm IK every frame).
+- **Dynamite:** range 9 → 11 tiles (most lawmen were out of reach with no message); tap a lawman to aim at his tile; second tap within a tile or the Throw button throws; "Too Far" hint.
+- **Hits and deaths:** procedural flinch spring on spine and head away from the shot, knock-back, hit reactions chosen from four clips, deaths chosen by shot direction (fall backward x3, shot in the back, gut-shot crumple), gun drops from the hand, blood pool spreads. 6 new Meshy clips per character (185, 180, 188, 178, 179, 171).
+- **Aim line:** curved targeting arc above heads with flowing dashes onto a spinning reticle at the target's feet; never crosses a body.
+- **Bank door:** light beam and label instead of a ground ring (read as a misplaced unit ring); lawmen keep off the door tile; Sheriff Hale starts further west.
+- **Bank floating:** the real base of the model is 30% up (stray vertices below); set floor 0.302, height 13.2 m.
+- **Choppy:** characters simplified to 45% (outlaw 30k → 13.5k triangles); pixel ratio capped 1.25 on touch, 1.5 on desktop.
+
 ## 0.1.3 — 2026-12-12
 - Performance: the move-grid texture and pathfinding only rebuild when the selection, position, mode or cover changes (was every HUD refresh). Measured on Intel UHD before: median 19.6 ms, 52 hitches over 33 ms in 600 frames.
 

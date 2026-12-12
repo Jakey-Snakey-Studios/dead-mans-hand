@@ -6,8 +6,12 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 
-export const VERSION = '0.1.3';
+export const VERSION = '0.1.4';
 export const CHANGES = [
+  ['0.1.4', 'Guns are held properly: revolvers stay holstered until the outlaw draws to aim; rifles and shotguns are carried at low ready in both hands and shouldered to fire.',
+    'Dynamite works from any distance it can reach (11 tiles): tap a spot or a lawman, then tap again or press Throw. Too far tells you so.',
+    'Hits and deaths have weight: flinch away from the shot, knock-back, deaths that match the direction of the shot, dropped guns and a blood pool.',
+    'New targeting arc over everyone\'s heads onto a spinning reticle; the bank door is a beam of light; the bank sits on the ground; lighter characters for smoother play.'],
   ['0.1.3', 'Smoother: the move grid only redraws when it changes (fewer hitches on iPad).'],
   ['0.1.2', 'Gun handling: revolvers come up one-handed at eye line, rifles and shotguns to the shoulder with both hands, aimed at the target before every shot, with recoil.',
     'Before a shot the camera shows the target with a status card (hit chance and cover), holds for the shot and result, then returns to your outlaw.',
@@ -35,7 +39,7 @@ const clamp = THREE.MathUtils.clamp;
 // =====================================================================
 const canvas = $('#c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? 1.5 : 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? 1.25 : 1.5));
 renderer.toneMapping = THREE.AgXToneMapping;
 renderer.toneMappingExposure = 1.05;
 renderer.shadowMap.enabled = true;
@@ -121,7 +125,7 @@ const GUNSFX = {
 // =====================================================================
 // h: height in metres; floor: share of height below ground (stray geometry); cover: 'full'|'half'
 const PROPS = [
-  ['bank', { h: 10.5, floor: 0.17, x: 0.5, z: -13.0, ry: 0, cover: 'full', bank: true }],
+  ['bank', { h: 13.2, floor: 0.302, x: 0.5, z: -13.0, ry: 0, cover: 'full', bank: true }],
   ['saloon', { h: 10, x: -15.5, z: -12.5, ry: 0.02, cover: 'full', big: true }],
   ['general_store', { h: 7.2, x: 15.5, z: -12.0, ry: -0.03, cover: 'full', big: true }],
   ['sheriff_office', { h: 6, x: 29, z: -10.5, ry: -0.18 }],
@@ -154,7 +158,7 @@ const ROSTER = [
   { id: 'mae', file: 'sharpshooter', side: 'o', name: 'Mae Turner', role: 'Sharpshooter', h: 1.7, x: 9.3, z: 4.1, gun: 'lever_rifle', hp: 5, aim: 80 },
   { id: 'kid', file: 'young_outlaw', side: 'o', name: 'Kid Reyes', role: 'Scout', h: 1.74, x: 3.6, z: 4.5, gun: 'revolver', hp: 5, aim: 66, move: 8 },
   { id: 'elias', file: 'old_gunslinger', side: 'o', name: 'Elias Crane', role: 'Shotgunner', h: 1.78, x: -9.5, z: 6.2, gun: 'shotgun', hp: 7, aim: 64 },
-  { id: 'sheriff', file: 'sheriff', side: 'l', name: 'Sheriff Hale', h: 1.85, x: 0.8, z: -7.0, gun: 'revolver', hp: 7, aim: 72 },
+  { id: 'sheriff', file: 'sheriff', side: 'l', name: 'Sheriff Hale', h: 1.85, x: -3.2, z: -6.6, gun: 'revolver', hp: 7, aim: 72 },
   { id: 'deputy', file: 'deputy', side: 'l', name: 'Deputy Pike', h: 1.8, x: 6.6, z: -6.6, gun: 'lever_rifle', hp: 5, aim: 66 },
   { id: 'pink', file: 'pinkerton', side: 'l', name: 'Agent Voss', h: 1.83, x: -9.5, z: -5.6, gun: 'revolver', hp: 6, aim: 70 },
   { id: 'heavy', file: 'pinkerton_heavy', side: 'l', name: 'Agent Brand', h: 1.95, x: 13.0, z: -7.0, gun: 'shotgun', hp: 9, aim: 62 },
@@ -173,7 +177,8 @@ const CLIP = {
   idle: 'Idle', alert: 'Alert', walk: 'Walk', run: 'Run', cover: 'CrouchLookAroundBow', aim: 'Female Crouch Pick Gun Point Forward',
   hit: 'Gunshot Reaction', die: 'dying backwards', throw: 'Crouch Pull and Throw', reload: 'Standing Reload', creload: 'Kneeling Reload',
 };
-const AIM_FROM = 1.05, AIM_FIRE = 1.72;   // inside the crouch-aim clip: rise from cover, gun forward
+const AIM_FROM = 1.05, AIM_FIRE = 1.72;
+const DYN_RANGE = 11;   // tiles (XCOM grenades reach about 10 to 11)   // inside the crouch-aim clip: rise from cover, gun forward
 
 // =====================================================================
 // Loading
@@ -249,6 +254,7 @@ function reach(u, maxCost) {
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
       if (!a && !b) continue; const ni = ci + a, nj = cj + b; if (!inGrid(ni, nj)) continue;
       const n = K(ni, nj); if (blocked[n] || occ.has(n)) continue;
+      if (u.side === 'l' && doorTile && ni === doorTile[0] && nj === doorTile[1]) continue;
       if (a && b && (blocked[K(ci + a, cj)] || blocked[K(ci, cj + b)])) continue;
       const nd = dist[c] + (a && b ? 1.41 : 1); if (nd > maxCost || nd >= dist[n]) continue;
       dist[n] = nd; prev[n] = c; open.push(n);
@@ -274,7 +280,7 @@ async function makeUnit(d) {
   const acts = {}; for (const c of gltf.animations) acts[c.name] = mixer.clipAction(c);
   const bones = {}; m.traverse(o => { if (o.isBone) bones[o.name] = o; });
   const hand = bones.RightHand;
-  const u = Object.assign({}, d, { g, m, mixer, acts, hand, bones, aimW: 0, aimGoal: 0, aimAt: new THREE.Vector3(), kick: 0, i, j, max: d.hp, ap: 2, ammo: GUN[d.gun].ammo, alive: true, down: false, ow: false, hunker: false, cur: null, muzzle: null, tag: null });
+  const u = Object.assign({}, d, { g, m, mixer, acts, hand, bones, aimW: 0, aimGoal: 0, aimAt: new THREE.Vector3(), kick: 0, fl: 0, flV: 0, flAxis: new THREE.Vector3(1, 0, 0), i, j, max: d.hp, ap: 2, ammo: GUN[d.gun].ammo, alive: true, down: false, ow: false, hunker: false, cur: null, muzzle: null, tag: null });
   u.muzzle = await attachGun(hand, d.gun);
   units.push(u);
   setIdle(u, true);
@@ -294,6 +300,8 @@ async function attachGun(hand, kind) {
   hand.updateMatrixWorld(true);
   const ws = new THREE.Vector3(); hand.getWorldScale(ws);
   const holder = new THREE.Group(); holder.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z); holder.add(pivot); hand.add(holder);
+  muzzle.userData.holder = holder;
+  if (kind === 'revolver') holder.visible = false;   // holstered until drawn
   return muzzle;
 }
 function play(u, name, { loop = true, fade = 0.25, from = 0, speed = 1 } = {}) {
@@ -344,29 +352,78 @@ function twoBoneIK(root, mid, end, target, pole, w) {
   pointBone(root, mid, elbow, w);
   pointBone(mid, end, rp.clone().addScaledVector(toT, c), w);
 }
+// Pick a clip by name from what this character actually has (names vary in case and spacing)
+function clipLike(u, ...names) {
+  const keys = Object.keys(u.acts), norm = x => x.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const found = names.map(n => keys.find(k => norm(k) === norm(n))).filter(Boolean);
+  return found.length ? found[(Math.random() * found.length) | 0] : null;
+}
+// Procedural flinch: a damped spring that bends the spine and head away from the shot, layered on any clip
+function flinch(u, from, power = 1) {
+  const d = new THREE.Vector3(u.g.position.x - from.x, 0, u.g.position.z - from.z).normalize();
+  u.flAxis.crossVectors(new THREE.Vector3(0, 1, 0), d).normalize();
+  u.flV += 7.5 * power;
+}
+function applyFlinch(u, dt) {
+  const k = 160, c = 13;
+  u.flV += (-k * u.fl - c * u.flV) * dt; u.fl += u.flV * dt;
+  if (Math.abs(u.fl) < 0.002 && Math.abs(u.flV) < 0.01) return;
+  for (const [name, share] of [['Spine01', 0.35], ['Spine02', 0.45], ['Head', 0.3]]) {
+    const b = u.bones[name]; if (!b) continue;
+    const pq = b.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+    const ax = u.flAxis.clone().applyQuaternion(pq).normalize();
+    b.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(ax, u.fl * share));
+  }
+}
+function knockback(u, from, dist, dur) {
+  const d = new THREE.Vector3(u.g.position.x - from.x, 0, u.g.position.z - from.z).normalize();
+  const sx = u.g.position.x, sz = u.g.position.z;
+  tweens.push({ t0: clock, dur, f: k => { const e = 1 - (1 - k) * (1 - k); u.g.position.x = sx + d.x * dist * e; u.g.position.z = sz + d.z * dist * e; } });
+}
+function dropGun(u) {
+  const h = u.muzzle && u.muzzle.userData.holder; if (!h || !h.visible && u.gun === 'revolver') return;
+  h.updateWorldMatrix(true, true);
+  const wp = new THREE.Vector3(), wq = new THREE.Quaternion(), ws = new THREE.Vector3();
+  h.matrixWorld.decompose(wp, wq, ws);
+  scene.attach(h); h.visible = true;
+  chunks.push({ m: h, v: new THREE.Vector3(rnd(-1, 1), rnd(1.5, 2.5), rnd(-1, 1)), w: new THREE.Vector3(rnd(-6, 6), rnd(-6, 6), rnd(-6, 6)), t: 0, keep: true });
+}
+function bloodPool(u) {
+  const m = new THREE.Mesh(new THREE.CircleGeometry(1, 24), new THREE.MeshBasicMaterial({ map: TX.smoke, color: 0x3a0806, transparent: true, opacity: 0.85, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.position.set(u.g.position.x, 0.03, u.g.position.z); m.scale.setScalar(0.05); scene.add(m);
+  tweens.push({ t0: clock + 0.8, dur: 4, f: k => m.scale.setScalar(0.05 + 0.75 * Math.sqrt(Math.max(0, k))) });
+}
 function applyAim(u, dt) {
   u.aimW += (u.aimGoal - u.aimW) * Math.min(1, dt * (u.aimGoal ? 7 : 5));
   u.kick *= Math.pow(0.0004, dt);
-  if (u.aimW < 0.01 || !u.alive || !u.bones.RightArm) return;
-  const B = u.bones, w = u.aimW;
+  const long = u.gun !== 'revolver';
+  // Revolvers: drawn from the holster for the shot, holstered again after
+  if (!long && u.muzzle && u.muzzle.userData.holder.parent !== scene) u.muzzle.userData.holder.visible = u.alive && u.aimW > 0.2;
+  if (!u.alive || !u.bones.RightArm) return;
+  if (!long && u.aimW < 0.01) return;
+  // Long guns are always held with both hands: low ready when not aiming, shouldered when aiming
+  const B = u.bones, w = long ? 1 : u.aimW;
   u.m.updateMatrixWorld(true);
   const sh = B.RightArm.getWorldPosition(new THREE.Vector3());
-  const chest = (B.Spine02 || B.Spine).getWorldPosition(new THREE.Vector3());
-  const aim = u.aimAt.clone().sub(sh).normalize();
+  const ry = u.g.rotation.y, fwd = new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry));
+  const carry = sh.clone().addScaledVector(fwd, 2.2); carry.y = sh.y - 1.6;
+  const aimPt = carry.lerp(u.aimAt, u.aimW);
+  const aim = aimPt.clone().sub(sh).normalize();
   const up = new THREE.Vector3(0, 1, 0), right = new THREE.Vector3().crossVectors(aim, up).normalize();
-  // Turn the chest a little toward the target
-  if (B.Spine02) { const sp = B.Spine02; const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(sp.getWorldQuaternion(new THREE.Quaternion())); }
-  const long = u.gun !== 'revolver';
   let handT;
   if (!long) handT = sh.clone().addScaledVector(aim, 0.56).addScaledVector(up, 0.04);
-  else handT = sh.clone().addScaledVector(aim, 0.22).addScaledVector(right, -0.17).addScaledVector(up, 0.03);
+  else {
+    const ready = sh.clone().addScaledVector(fwd, 0.18).addScaledVector(right, 0.02).addScaledVector(up, -0.42);   // low ready, at the hip
+    const shoulder = sh.clone().addScaledVector(aim, 0.22).addScaledVector(right, -0.17).addScaledVector(up, 0.03);
+    handT = ready.lerp(shoulder, u.aimW);
+  }
   // Recoil: the hand kicks back and up
   handT.addScaledVector(aim, -0.06 * u.kick).addScaledVector(up, 0.05 * u.kick);
   const poleR = sh.clone().addScaledVector(up, -0.6).addScaledVector(right, long ? 0.45 : 0.25).addScaledVector(aim, -0.3);
   twoBoneIK(B.RightArm, B.RightForeArm, B.RightHand, handT, poleR, w);
   // Turn the hand so the barrel lines up with the target
   const hp = B.RightHand.getWorldPosition(new THREE.Vector3()), mz = u.muzzle.getWorldPosition(new THREE.Vector3());
-  const tgt = u.aimAt.clone().addScaledVector(up, 0.35 * u.kick);
+  const tgt = aimPt.clone().addScaledVector(up, 0.35 * u.kick);
   const d0 = mz.sub(hp).normalize(), d1 = tgt.sub(hp).normalize();
   const q = new THREE.Quaternion().setFromUnitVectors(d0, d1).multiply(B.RightHand.getWorldQuaternion(new THREE.Quaternion()));
   const lq = B.RightHand.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q);
@@ -475,8 +532,12 @@ async function shoot(a, t, mod = 0) {
     result = (crit ? 'Critical  ' : 'Hit  ') + '-' + d;
     floatText(t, (crit ? 'Critical  ' : '') + '-' + d, crit ? '#ffcf6a' : '#ff8a70');
     if (a.side === 'o' && !deadEye.firing) deadEye.meter = Math.min(100, deadEye.meter + 22);
-    if (t.hp <= 0) { killed = true; result = 'Down'; hitStop(50); downUnit(t); }
-    else { play(t, CLIP.hit, { loop: false, fade: 0.08 }); wait(1300).then(() => setIdle(t)); }
+    if (t.hp <= 0) { killed = true; result = 'Down'; hitStop(50); downUnit(t, a.g.position); }
+    else {
+      flinch(t, a.g.position, a.gun === 'shotgun' ? 1.4 : 1); knockback(t, a.g.position, a.gun === 'shotgun' ? 0.35 : 0.18, 0.25);
+      play(t, clipLike(t, 'Gunshot Reaction', 'Hit Reaction', 'Hit Reaction 1', 'Hit Reaction to Waist') || CLIP.hit, { loop: false, fade: 0.06, speed: rnd(0.95, 1.15) });
+      wait(1300).then(() => { if (t.alive) { snapToTile(t); setIdle(t); } });
+    }
   } else {
     const c = coverAt(t.i, t.j, a.g.position.x, a.g.position.z);
     if (c) { sfx('wood', 0.55, rnd(0.9, 1.2), to); splinterFx(to); } else { sfx('ricochet' + (1 + (Math.random() * 3 | 0)), 0.5, rnd(0.9, 1.1), to); dustFx(to); }
@@ -494,9 +555,24 @@ async function shoot(a, t, mod = 0) {
   hud.refresh();
   return killed;
 }
-async function downUnit(t) {
-  t.alive = false; t.down = true; t.ow = false;
-  play(t, CLIP.die, { loop: false, fade: 0.08 });
+function snapToTile(u) {
+  const x = tx(u.i), z = tz(u.j), sx = u.g.position.x, sz = u.g.position.z;
+  tweens.push({ t0: clock, dur: 0.4, f: k => { u.g.position.x = sx + (x - sx) * k; u.g.position.z = sz + (z - sz) * k; } });
+}
+async function downUnit(t, from) {
+  t.alive = false; t.down = true; t.ow = false; t.aimGoal = 0;
+  from = from || new THREE.Vector3(t.g.position.x, 0, t.g.position.z + 1);
+  // Fall the way the shot pushes: from the front, backward; from behind, forward; sometimes a gut-shot crumple
+  const toShooter = new THREE.Vector3(from.x - t.g.position.x, 0, from.z - t.g.position.z).normalize();
+  const facing = new THREE.Vector3(Math.sin(t.g.rotation.y), 0, Math.cos(t.g.rotation.y));
+  const front = toShooter.dot(facing) > 0;
+  const clip = front
+    ? (Math.random() < 0.2 ? clipLike(t, 'Fall Dead from Abdominal Injury') : clipLike(t, 'dying backwards', 'Shot and Fall Backward', 'Shot and Slow Fall Backward'))
+    : clipLike(t, 'Shot in the Back and Fall', 'Shot and Fall Forward');
+  t.faceTo = undefined;
+  play(t, clip || CLIP.die, { loop: false, fade: 0.05, speed: rnd(0.95, 1.1) });
+  flinch(t, from, 1.6); knockback(t, from, rnd(0.5, 0.9), 0.45);
+  dropGun(t); bloodPool(t);
   if (t.tag) t.tag.style.display = 'none';
   await wait(400);
 }
@@ -518,7 +594,7 @@ async function explode(at, radius, dmg) {
   rebuildGrid();
   for (const o of units.filter(o => o.alive && Math.hypot(o.g.position.x - at.x, o.g.position.z - at.z) < radius * TS)) {
     o.hp = Math.max(0, o.hp - dmg); floatText(o, '-' + dmg, '#ffb070');
-    if (o.hp <= 0) downUnit(o); else { play(o, CLIP.hit, { loop: false }); wait(1200).then(() => setIdle(o)); }
+    if (o.hp <= 0) downUnit(o, at); else { flinch(o, at, 1.8); knockback(o, at, 0.5, 0.3); play(o, CLIP.hit, { loop: false }); wait(1200).then(() => { if (o.alive) { snapToTile(o); setIdle(o); } }); }
   }
   for (const o of units) if (o.alive) faceFoe(o);
   await wait(900);
@@ -583,6 +659,7 @@ function stepChunks(dt) {
       c.v.y -= 9.8 * dt; c.m.position.addScaledVector(c.v, dt); c.m.rotation.x += c.w.x * dt; c.m.rotation.y += c.w.y * dt;
       if (c.m.position.y < 0.03) { c.m.position.y = 0.03; c.v.x *= 0.3; c.v.z *= 0.3; c.v.y = c.v.y < -1.5 ? -c.v.y * 0.25 : 0; c.w.multiplyScalar(0.4); }
     }
+    if (c.keep) { if (c.t > 3) chunks.splice(n, 1); continue; }
     if (c.t > 14) { scene.remove(c.m); c.m.geometry.dispose(); c.m.material.dispose(); chunks.splice(n, 1); }
   }
 }
@@ -661,7 +738,7 @@ function drawTiles() {
   }
   if (mine && game.mode === 'dynamite') {
     for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
-      if (Math.hypot(i - u.i, j - u.j) > 7) continue;
+      if (Math.hypot(i - u.i, j - u.j) > DYN_RANGE) continue;
       g.fillStyle = 'rgba(232,102,46,.16)'; g.strokeStyle = 'rgba(232,102,46,.55)'; g.lineWidth = 1.5;
       g.fillRect(i * 32 + 2, j * 32 + 2, 28, 28); g.strokeRect(i * 32 + 2, j * 32 + 2, 28, 28);
     }
@@ -676,14 +753,44 @@ function drawTiles() {
 }
 const ringMat = new THREE.MeshBasicMaterial({ color: 0xd4a940, transparent: true, opacity: 0.95, depthWrite: false });
 const ring = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.74, 48), ringMat); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; scene.add(ring);
-const aimGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, 1)]);
-const aimLine = new THREE.Line(aimGeo, new THREE.LineDashedMaterial({ color: 0xe8662e, dashSize: 0.5, gapSize: 0.28, transparent: true, opacity: 0.95, depthTest: false }));
-aimLine.renderOrder = 5; scene.add(aimLine);
+// Targeting arc (XCOM 2 style): a tube that rises over heads from the shooter's shoulder and drops onto a
+// reticle at the target's feet, with dashes flowing toward the target. It never passes through a body.
+const aimMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  uniforms: { uT: { value: 0 }, uLen: { value: 10 }, uA: { value: 1 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+  fragmentShader: `varying vec2 vUv; uniform float uT, uLen, uA;
+    void main(){
+      float d = fract(vUv.x * uLen * 1.6 - uT * 1.8);            // flowing dashes
+      float dash = smoothstep(0.0, 0.08, d) * (1.0 - smoothstep(0.45, 0.55, d));
+      float edge = 1.0 - abs(vUv.y - 0.5) * 2.0;                  // soft round edge across the tube
+      float ends = smoothstep(0.0, 0.08, vUv.x) * (1.0 - smoothstep(0.93, 1.0, vUv.x));
+      vec3 col = mix(vec3(1.0, 0.62, 0.25), vec3(1.0, 0.22, 0.12), vUv.x);
+      float a = (0.25 + 0.75 * dash) * edge * ends * uA;
+      gl_FragColor = vec4(col * (0.7 + 0.6 * dash), a);
+    }`,
+});
+const aimLine = new THREE.Mesh(new THREE.BufferGeometry(), aimMat); aimLine.renderOrder = 5; aimLine.frustumCulled = false; scene.add(aimLine);
+const reticle = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  g.strokeStyle = '#ff6a3a'; g.lineWidth = 9; g.lineCap = 'round';
+  for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(64, 64, 52, k * Math.PI / 2 + 0.25, k * Math.PI / 2 + Math.PI / 2 - 0.25); g.stroke(); }
+  g.lineWidth = 5; g.beginPath(); g.arc(64, 64, 30, 0, 7); g.globalAlpha = 0.5; g.stroke();
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.04; m.renderOrder = 4; scene.add(m); return m;
+})();
+let aimKey = '';
 // Objective marker over the bank door
 const doorMark = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.6, 4), new THREE.MeshBasicMaterial({ color: 0xe8662e }));
 doorMark.rotation.x = Math.PI; scene.add(doorMark);
-const doorRing = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.05, 48), new THREE.MeshBasicMaterial({ color: 0xe8662e, transparent: true, depthWrite: false }));
-doorRing.rotation.x = -Math.PI / 2; doorRing.position.y = 0.035; scene.add(doorRing);
+// Objective beacon: a soft column of light rising from the bank door (reads as an objective, not a unit ring)
+const doorRing = (() => {
+  const c = document.createElement('canvas'); c.width = 4; c.height = 128; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.6, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,.9)');
+  g.fillStyle = gr; g.fillRect(0, 0, 4, 128);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.45, 3.4, 24, 1, true), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: 0xff8a3a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
+  m.position.y = 1.7; scene.add(m); return m;
+})();
 
 // =====================================================================
 // HUD
@@ -752,6 +859,7 @@ const hud = {
     $('#aHunker').disabled = !(my && hasCover(s.i, s.j));
     $('#aDyn').disabled = !(my && game.dyn > 0); $('#aDyn').classList.toggle('on', game.mode === 'dynamite');
     $('#dynN').textContent = game.dyn;
+    $('#aDyn span').textContent = game.mode === 'dynamite' && preview && preview.blast ? 'Throw' : game.mode === 'dynamite' ? 'Cancel' : 'Dynamite';
     $('#aDeadEye').disabled = !((my && deadEye.meter >= 100) || deadEye.on);
     $('#aDeadEye').classList.toggle('on', deadEye.on);
     $('#reloadN').textContent = s ? `${s.ammo}/${GUN[s.gun].ammo}` : '';
@@ -784,7 +892,7 @@ const hud = {
     }
     if (doorTile) {
       const dl = document.getElementById('doorTag');
-      v.set(tx(doorTile[0]), 2.6, tz(doorTile[1])).project(camera);
+      v.set(tx(doorTile[0]), 4.3, tz(doorTile[1]) - 0.4).project(camera);
       const vis = doorMark.visible && camBlend < 0.3 && v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1;
       dl.style.display = vis ? '' : 'none';
       if (vis) dl.style.transform = `translate(${(v.x * 0.5 + 0.5) * W}px,${(-v.y * 0.5 + 0.5) * H}px) translate(-50%,-100%)`;
@@ -807,14 +915,25 @@ function updateAim() {
   const s = game.sel, t = game.tgt;
   ring.visible = !!(s && s.alive && game.side === 'o');
   if (ring.visible) { ring.position.x = s.g.position.x; ring.position.z = s.g.position.z; }
-  aimLine.visible = !!(ring.visible && t && t.alive && hitChance(s, t) > 0 && !game.busy && game.mode === 'move');
+  aimLine.visible = reticle.visible = !!(ring.visible && t && t.alive && hitChance(s, t) > 0 && !game.busy && game.mode === 'move');
   if (aimLine.visible) {
-    aimGeo.setFromPoints([new THREE.Vector3(s.g.position.x, s.h * 0.72, s.g.position.z), new THREE.Vector3(t.g.position.x, t.h * 0.72, t.g.position.z)]);
-    aimLine.computeLineDistances();
+    reticle.position.x = t.g.position.x; reticle.position.z = t.g.position.z;
+    const key = [s.g.position.x, s.g.position.z, t.g.position.x, t.g.position.z].map(v => v.toFixed(2)).join();
+    if (key !== aimKey) {
+      aimKey = key;
+      const a = new THREE.Vector3(s.g.position.x, s.h + 0.35, s.g.position.z), b = new THREE.Vector3(t.g.position.x, 0.25, t.g.position.z);
+      const d = a.distanceTo(b);
+      // Leave the shooter above the head, peak over everyone, land on the reticle in front of the target's feet
+      const dir = b.clone().sub(a).setY(0).normalize(); b.addScaledVector(dir, -0.7);
+      const mid = a.clone().lerp(b, 0.5); mid.y = Math.max(a.y, 2.2) + 0.9 + d * 0.06;
+      const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+      aimLine.geometry.dispose(); aimLine.geometry = new THREE.TubeGeometry(curve, 48, 0.055, 8, false);
+      aimMat.uniforms.uLen.value = curve.getLength();
+    }
   }
   doorMark.visible = doorRing.visible = !!doorTile && game.vault !== 1 && game.vault < 3;
   if (doorTile) {
-    doorMark.position.set(tx(doorTile[0]), 2.1, tz(doorTile[1])); doorRing.position.x = tx(doorTile[0]); doorRing.position.z = tz(doorTile[1]);
+    doorMark.position.set(tx(doorTile[0]), 3.8, tz(doorTile[1]) - 0.4); doorRing.position.x = tx(doorTile[0]); doorRing.position.z = tz(doorTile[1]) - 0.4;
     const col = game.vault === 2 ? 0x7fe07f : 0xe8662e; doorMark.material.color.set(col); doorRing.material.color.set(col);
     const dl = document.getElementById('doorTag'); dl.textContent = game.vault === 2 ? 'Vault Open · Grab The Money' : 'Bank Door · Plant Charge'; dl.classList.toggle('open', game.vault === 2);
   }
@@ -857,7 +976,12 @@ async function act(what) {
   const u = game.sel; if (!u || !u.alive || game.side !== 'o' || game.busy || game.over) return;
   if (what === 'deadeye') { toggleDeadEye(); return; }
   if (u.ap <= 0) return;
-  if (what === 'dynamite') { game.mode = game.mode === 'dynamite' ? 'move' : 'dynamite'; preview = null; hud.refresh(); return; }
+  if (what === 'dynamite') {
+    if (game.mode === 'dynamite' && preview && preview.blast) { throwNow(); return; }
+    game.mode = game.mode === 'dynamite' ? 'move' : 'dynamite'; preview = null; hud.refresh();
+    if (game.mode === 'dynamite') $('#selRole').textContent = `Tap A Spot Or A Lawman · ${DYN_RANGE} Tiles`;
+    return;
+  }
   game.busy = true; preview = null; game.mode = 'move'; hud.refresh();
   try {
     if (what === 'shoot' && game.tgt && hitChance(u, game.tgt) && u.ammo > 0) {
@@ -902,19 +1026,25 @@ async function deadEyeFire() {
 $('#deFire').onclick = deadEyeFire;
 $('#deCancel').onclick = () => toggleDeadEye();
 
+function aimDynamite(u, i, j) {
+  if (Math.hypot(i - u.i, j - u.j) > DYN_RANGE) { $('#selRole').textContent = `Too Far · Dynamite Reaches ${DYN_RANGE} Tiles`; flashHint(); return; }
+  if (preview && preview.blast && Math.max(Math.abs(preview.blast[0] - i), Math.abs(preview.blast[1] - j)) <= 1) { throwNow(); return; }
+  preview = { blast: [i, j] }; drawTiles(); hud.refresh();
+  $('#selRole').textContent = 'Tap Again Or Press Throw';
+}
+function throwNow() {
+  const u = game.sel; if (!u || !preview || !preview.blast || game.busy) return;
+  const [i, j] = preview.blast;
+  game.mode = 'move'; preview = null; game.busy = true; hud.refresh();
+  throwDynamite(u, i, j).then(() => { game.busy = false; afterAction(); });
+}
+function flashHint() { const e = $('#selRole'); e.classList.remove('warn'); void e.offsetWidth; e.classList.add('warn'); }
 function tapGround(x, y) {
   const u = game.sel; if (game.side !== 'o' || game.busy || !u || !u.alive || u.ap <= 0) return;
   const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1), camera);
   const hit = ray.intersectObject(ground)[0]; if (!hit) return;
   const i = ti(hit.point.x), j = tj(hit.point.z); if (!inGrid(i, j)) return;
-  if (game.mode === 'dynamite') {
-    if (Math.hypot(i - u.i, j - u.j) > 7) return;
-    if (preview && preview.blast && preview.blast[0] === i && preview.blast[1] === j) {
-      game.mode = 'move'; preview = null; game.busy = true; hud.refresh();
-      throwDynamite(u, i, j).then(() => { game.busy = false; afterAction(); }); return;
-    }
-    preview = { blast: [i, j] }; drawTiles(); $('#selRole').textContent = 'Tap Again To Throw'; return;
-  }
+  if (game.mode === 'dynamite') { aimDynamite(u, i, j); return; }
   if (!curReach || !isFinite(curReach.dist[K(i, j)]) || (i === u.i && j === u.j)) return;
   if (preview && preview.dest && preview.dest[0] === i && preview.dest[1] === j) {
     const path = preview.path, cost = curReach.dist[K(i, j)];
@@ -1122,6 +1252,7 @@ function pick(x, y) {
   }
   if (best && best.side === 'o' && game.mode !== 'dynamite') { if (game.side === 'o' && !game.busy) select(best); return; }
   if (best && best.side === 'l' && game.mode !== 'dynamite') { tapEnemy(best); return; }
+  if (best && best.side === 'l' && game.mode === 'dynamite' && game.side === 'o' && !game.busy && game.sel) { aimDynamite(game.sel, best.i, best.j); return; }
   tapGround(x, y);
 }
 
@@ -1138,6 +1269,7 @@ function step(dt) {
   for (const u of units) {
     u.mixer.update(gdt);
     applyAim(u, gdt);
+    if (u.alive || u.fl) applyFlinch(u, gdt);
     if (u.faceTo !== undefined && u.alive) { let d = u.faceTo - u.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); u.g.rotation.y += d * Math.min(1, gdt * 8); }
   }
   for (let n = tweens.length - 1; n >= 0; n--) { const w = tweens[n]; const k = Math.min(1, (clock - w.t0) / w.dur); w.f(k); if (k >= 1) { tweens.splice(n, 1); w.r && w.r(); } }
@@ -1147,8 +1279,9 @@ function step(dt) {
   cam.intro += (introGoal - cam.intro) * Math.min(1, dt * 1.6);
   placeCamera(dt);
   ringMat.opacity = 0.7 + 0.25 * Math.sin(cam.t * 4);
-  doorMark.position.y = 2.1 + Math.sin(cam.t * 3) * 0.15; doorMark.rotation.y += dt;
-  doorRing.material.opacity = 0.55 + 0.4 * Math.sin(cam.t * 3);
+  aimMat.uniforms.uT.value = cam.t; reticle.rotation.z += dt * 1.2; reticle.scale.setScalar(1 + 0.06 * Math.sin(cam.t * 5));
+  doorMark.position.y = 3.8 + Math.sin(cam.t * 3) * 0.15; doorMark.rotation.y += dt;
+  doorRing.material.opacity = 0.6 + 0.3 * Math.sin(cam.t * 2.5);
 }
 function frame(now) {
   requestAnimationFrame(frame);
