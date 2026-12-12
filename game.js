@@ -6,8 +6,9 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 
-export const VERSION = '0.5.3';
+export const VERSION = '0.5.4';
 export const CHANGES = [
+  ['0.5.4', 'Flow: the action camera is kept for the shots that matter (likely kills, Dead Eye, quickdraws, Fan Hammer, Both Barrels, a lawman with a real chance on you); everyday shots stay overhead.', 'Lawmen who move off screen move at double speed. Hold a finger down (or Space) to fast-forward the lawmen turn or any cinematic; tap to skip the camera.'],
   ['0.5.3', 'Rifles and shotguns sit in the shoulder pocket with the cheek on the stock (they were up at ear height) and the off hand is on the fore-end; long guns push back into the shoulder on recoil.', 'Revolvers: the arm reaches out at eye line with the elbow down, and the muzzle rises on recoil.'],
   ['0.5.2', 'Smoother: shaders and effects are prepared while loading, so the first shot and the first dynamite no longer stutter; the town no longer recalculates itself every frame.'],
   ['0.5.1', 'The aim line is always a straight line from your outlaw to the target.', 'Ricochets are never chosen for you: when one is possible, a Ricochet button under your outlaw lets you switch it on, and the line then bends through a marked iron point.'],
@@ -809,7 +810,8 @@ async function moveUnit(u, path) {
   if (path.length < 2) return;
   const run = path.length > 3, dest = path[path.length - 1], intoCover = hasCover(dest[0], dest[1]);
   const sneak = !run && intoCover && u.acts['Cautious Crouch Walk Forward'];
-  const speed = run ? 4.2 : sneak ? 1.7 : 2.0;   // 0.1.7 pace (0.2.0 was too quick)
+  let speed = run ? 4.2 : sneak ? 1.7 : 2.0;   // 0.1.7 pace (0.2.0 was too quick)
+  if (u.side === 'l') { const v = new THREE.Vector3(u.g.position.x, 1, u.g.position.z).project(camera); if (Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) speed *= 2; }   // off screen: don't make the player wait
   play(u, run ? CLIP.run : sneak ? 'Cautious Crouch Walk Forward' : CLIP.walk, { fade: 0.25 });
   const pts = path.map(([i, j], n) => n ? new THREE.Vector3(tx(i), 0, tz(j)) : new THREE.Vector3(u.g.position.x, 0, u.g.position.z));
   // a man standing exactly on the next tile centre makes a zero-length segment (NaN curve): nudge his start point back
@@ -860,7 +862,10 @@ async function shoot(a, t, mod = 0, opt = {}) {
   focusOn(a, t);
   a.faceTo = Math.atan2(t.g.position.x - a.g.position.x, t.g.position.z - a.g.position.z);
   const lethal = t.hp <= GUN[a.gun].dmg[1] + (flanked(a, t) ? 2 : 0);
-  if (a.side === 'o' || Math.random() < 0.55) shotCam(a, t, opt.quick || opt.fan || opt.both || deadEye.firing || (lethal && p >= 35));
+  const key = opt.quick || opt.fan || opt.both || opt.rico || deadEye.firing || (lethal && p >= 35);
+  // XCOM-style: the action camera is for moments that matter (a likely kill, Dead Eye, a quickdraw, a lawman with a real
+  // chance on one of yours); everyday shots stay on the overhead view so turns keep moving
+  if (key && (a.side === 'o' || p >= 40)) shotCam(a, t, true); else if (a.side === 'o' && Math.random() < 0.3) shotCam(a, t, false);
   play(a, CLIP.alert, { fade: 0.25 });   // rise out of cover into a steady stance; the arms are posed on top
   a.aimAt.set(t.g.position.x, t.h * 0.68, t.g.position.z); a.aimGoal = 1;
   wait(260).then(() => COCKSFX[a.gun](a.g.position));   // hammer back / lever / pump as the gun comes up
@@ -1903,6 +1908,11 @@ function centreEnemy() {
 }
 // Tap during any cinematic (shot cam, kill cut, Lawmen Turn) to hurry it along
 function skipCine() { game.fast = 2.6; camOverride = null; document.body.classList.remove('cine'); }
+// Hold a finger (or the mouse, or Space) down during the lawmen turn or any cinematic to fast-forward it
+let holdFast = false;
+addEventListener('pointerdown', () => { if (game.state === 'play' && (game.busy || game.side === 'l')) { holdFast = true; tip('hold', 'Hold To Fast-Forward, Tap To Skip The Camera'); } });
+addEventListener('pointerup', () => { holdFast = false; }); addEventListener('pointercancel', () => { holdFast = false; });
+addEventListener('keydown', e => { if (e.key === ' ') holdFast = true; }); addEventListener('keyup', e => { if (e.key === ' ') holdFast = false; });
 // Mouse hover shows the move path right away, so one click moves (touch keeps tap to preview, tap again to go)
 function hoverPreview(x, y) {
   const u = game.sel; if (game.side !== 'o' || game.busy || !u || !u.alive || u.ap <= 0 || game.mode !== 'move' || !curReach) return;
@@ -1939,7 +1949,7 @@ function step(dt) {
   if (slowT > 0) { slowT -= dt; dt *= slowK; }
   if (!game.busy && game.side === 'o') game.fast = 1;
   // the lawmen turn runs a little quicker (XCOM 2 "zip" pacing); a tap during any cinematic hurries it more
-  const gdt = dt * (deadEye.firing ? 0.55 : deadEye.on ? 0.35 : 1) * (game.fast || 1) * 1;   // (0.2.1: no fast-forward on the lawmen turn)
+  const gdt = dt * (deadEye.firing ? 0.55 : deadEye.on ? 0.35 : 1) * Math.max(game.fast || 1, holdFast ? 2.5 : 1);   // (0.2.1: no fast-forward on the lawmen turn)
   clock += gdt;
   for (const u of units) {
     u.mixer.update(gdt);

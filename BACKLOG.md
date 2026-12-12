@@ -1,6 +1,6 @@
 # Dead Man's Hand Backlog
 
-Stage: Vertical Slice → Alpha   Current version: 0.5.3
+Stage: Vertical Slice → Alpha   Current version: 0.5.4
 
 Jacob's verdict after a full round (Dec 12, 2026): "I liked it. We can really do something here."
 
@@ -14,7 +14,6 @@ Polish means (Jacob, Dec 12 15:52): check textures for breaks and lighting; chec
 ## P2 (Jacob Asked)
 - [ ] Guns held and fired 2: retarget recorded aim, fire and reload clips onto the Meshy bodies (Mixamo pistol and Pro Rifle packs in Game Assets/Mixamo, as Major Invasion did) so the revolver arm and the long-gun holds come from real motion, not IK on top of crouch clips; check Fan Hammer, Both Barrels and reload in shot-camera close-ups — Dec 12, Jacob ("guns still look weird when held and fired")
 - [ ] Blender pass on the Meshy assets (normals and smoothing, lumpy geometry, gun grip pivots, re-UV and 2048 re-bakes for the high-end target, proper roughness/metalness, LODs) via the jss-studio Blender MCP on Jacob's laptop — Dec 12, Jacob ("the assets seem to need some work in Blender")
-- [ ] Flow research and changes (XCOM 2 / WotC pace, Hard West 2, Desperados III, Shadow Tactics, Mutant Year Zero, Gears Tactics, Invisible Inc): faster unseen lawman moves, cinematic cams only on key shots, hold to fast-forward, one-tap confirm — Dec 12, Jacob ("get the speed and flow right")
 - [ ] Graphics polish pass (in progress, not shipped): triplanar weathered-wood and tin detail on the buildings, contact shadows, boardwalk, debris, edge-faded street wear, lantern and sun glow, warmer key and cooler shadow fill, longer-hanging smoke, footfall dust; plus aged-paper posters and shot card, 2048 textures for the high-end target — Dec 12, Jacob ("polish up the graphics")
 - [ ] Western music under the ambience (with a music volume setting): there is no western track in Game Assets (Audio/Music has only Holst and a Kevin MacLeod disco track), and the music sites (incompetech, OpenGameArt, Freesound, Wikimedia) are blocked from the cloud workspace and the laptop shell. Next step: Jacob drops a licensed western track into Game Assets/Audio/Music, or allows one of those hosts (Kevin MacLeod's westerns are CC BY 4.0) — Dec 12, Jacob ("just add some western music")
 - [ ] Movement 2: a recorded dynamite throw from standing (current one is the crouch throw sped up) and a slide into cover at the end of a run (Meshy or Mixamo clip) — Dec 12, Jacob ("other movements like throwing (dynamite) and running")
@@ -43,6 +42,14 @@ Researched for Jacob to pick from; nothing here is built yet. Ranked by how much
 9. **Dynamite Arc And Cooking The Fuse (S).** Show the throw arc and where it bounces; hold to cook the fuse (shorter delay, enemies can't run); lit dynamite can be shot in mid-air in Dead Eye. *For the player:* dynamite is a skill shot, not a menu pick.
 10. **Cover That Chips Away (M).** Half cover (barrels, crates, troughs) loses chunks to missed shots and drops to nothing after two or three; full cover only goes to dynamite. *Why:* XCOM 2's destructible cover keeps positions from being permanent. *For the player:* staying put has a cost; the street changes as the fight goes on.
 
+## Proposals: Speed And Flow (Dec 12)
+Shipped in 0.5.4: key-shot-only action cameras, double-speed off-screen lawmen, hold to fast-forward. Bigger ideas for Jacob to pick:
+1. **Pace Setting (S).** Measured / Brisk in a settings menu: Brisk shortens holds and banners by a third. XCOM 2: War of the Chosen added "Zip Mode" for the same reason (general knowledge, not checked against a source page).
+2. **One-Tap Move On Cover Tiles (S).** Tapping a tile with cover moves at once; open tiles still need a second tap to confirm. This saves a tap where most moves go, and keeps the safety check on risky tiles.
+3. **Momentum Beyond Bravado (M).** A kill already refunds an action (Hard West 2's "Bravado", [PC Gamer](https://pcgamer.com/in-a-tornado-of-turn-based-tactics-hard-west-2-went-unfairly-overlooked)). Gears Tactics adds executions that give an action to the whole squad (general knowledge): a dynamite kill or a Dead Eye showdown with two kills could do the same for the posse.
+4. **Group Lawmen Moves (M).** Lawmen who don't shoot move at the same time rather than one by one. Mutant Year Zero and XCOM let unseen enemy moves pass quickly (general knowledge).
+5. **Planned Showdown (M).** Desperados III's Showdown Mode is "the tool that allows you to coordinate simultaneous actions" ([Game Developer](https://gamedeveloper.com/design/designing-the-real-time-stealth-and-combat-of-i-desperados-iii-i-)). Our Dead Eye Showdown does this for shots; a follow-up could let moves be queued too.
+
 ## Proposals (For Jacob To Pick, Not Built Yet)
 Jacob asked "let's add more". Pick any; each is a MINOR version.
 - **More Heists**
@@ -60,6 +67,9 @@ Jacob asked "let's add more". Pick any; each is a MINOR version.
   - Dusk and night jobs (lantern light, muzzle flashes light the street), rain and mud (slower moves, quieter footsteps), dust storms (shorter sight lines).
 
 ## Done
+- [x] Flow quick wins: action camera only on key shots, off-screen lawmen at double speed, hold to fast-forward — 0.5.4
+- [x] Performance: shader/effect warm-up removes first-shot and first-blast hitches; static town matrices — 0.5.2
+- [x] Straight aim line; ricochet only as an explicit choice — 0.5.1
 - [x] Proposals batch 3: Dead Eye Showdown (posse marks), wounds and surrender, half cover chips away, ricochet shots — 0.5.0
 - [x] Proposals batch 2: chambers on the posters, Fan Hammer, Both Barrels, Quickdraw Overwatch, Gun Sound 2 (distance blend, tight/open echoes, late far shots) — 0.4.0 (sheriff duel moved to the sheriff boss proposal; three-round reloads left out: slower without better choices)
 - [x] Proposals batch 1: near misses (whiz, impacts, Rattled), itemised hit chance and streak breaker, dynamite arc and blast count — 0.3.0 (cooking the fuse left out: no gameplay gain on touch)

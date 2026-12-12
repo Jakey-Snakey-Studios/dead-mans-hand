@@ -1,5 +1,12 @@
 # Dead Man's Hand Changelog
 
+## 0.5.4 (Dec 12, 2026)
+Jacob: "get the speed and flow right" (keeping the measured pace he asked for). Clear wins from XCOM 2 and Desperados III:
+- The action camera is kept for shots that matter: likely kills, Dead Eye, quickdraws, Fan Hammer, Both Barrels, ricochets, and lawmen shots with 40%+ on one of yours. About a third of other outlaw shots still get a camera for variety; the rest stay overhead.
+- Lawmen moving off screen move at double speed (the player isn't watching them anyway).
+- Hold a finger down (or Space) to fast-forward the lawmen turn or any cinematic; a tap still skips the camera.
+- Bot check on the high-end iPad profile: a full job to "Job Done" in round 6, three lawmen surrendered, no errors.
+
 ## 0.5.3 (Dec 12, 2026)
 Jacob: "guns still look weird when held and fired." Checked in close-up frames of each gun while aiming:
 - Rifle and shotgun: the trigger hand now sits in front of and below the shoulder joint, so the stock is in the shoulder pocket and the cheek on the comb (before, the gun rode at ear height and crossed the chest). The support hand reaches the fore-end (it hung 10-20 cm below the barrel). Recoil pushes back into the shoulder instead of jerking up.
