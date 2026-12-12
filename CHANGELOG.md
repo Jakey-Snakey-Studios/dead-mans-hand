@@ -1,5 +1,10 @@
 # Dead Man's Hand Changelog
 
+## 0.1.5 (Dec 12, 2026)
+- Hit zones: head shots snap the head back, chest hits stagger and twist, gut shots double them over, leg shots buckle a knee (procedural spring jolts layered on the clips, after RDR2's physical reactions).
+- Gun feel on the receiving end: revolver twitch, rifle spin, shotgun throw-back; dynamite hits everything at once.
+- Deaths match the zone and gun; knock-back stops at walls and cover; bodies settle with dust when they land.
+
 ## 0.1.4 — 2026-12-12
 Jacob's playtest list:
 - **Gun holding:** revolvers holstered (the models' own holster) until drawn for a shot; rifles and shotguns always held in both hands, low ready when idle, crouched or running, shouldered to fire (arm IK every frame).

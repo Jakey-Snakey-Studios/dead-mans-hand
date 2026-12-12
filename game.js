@@ -6,8 +6,11 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 
-export const VERSION = '0.1.4';
+export const VERSION = '0.1.5';
 export const CHANGES = [
+  ['0.1.5', 'Hits land where the bullet does: head shots snap the head back, chest hits stagger and twist, gut shots double them over, leg shots buckle a knee.',
+    'Each gun hits differently: the revolver is a sharp twitch, the rifle spins them off line, the shotgun throws them back.',
+    'Deaths match the hit (head shots drop fast, gut shots crumple, shotgun kills fly back), bodies stop at walls and settle with a puff of dust when they land.'],
   ['0.1.4', 'Guns are held properly: revolvers stay holstered until the outlaw draws to aim; rifles and shotguns are carried at low ready in both hands and shouldered to fire.',
     'Dynamite works from any distance it can reach (11 tiles): tap a spot or a lawman, then tap again or press Throw. Too far tells you so.',
     'Hits and deaths have weight: flinch away from the shot, knock-back, deaths that match the direction of the shot, dropped guns and a blood pool.',
@@ -280,7 +283,7 @@ async function makeUnit(d) {
   const acts = {}; for (const c of gltf.animations) acts[c.name] = mixer.clipAction(c);
   const bones = {}; m.traverse(o => { if (o.isBone) bones[o.name] = o; });
   const hand = bones.RightHand;
-  const u = Object.assign({}, d, { g, m, mixer, acts, hand, bones, aimW: 0, aimGoal: 0, aimAt: new THREE.Vector3(), kick: 0, fl: 0, flV: 0, flAxis: new THREE.Vector3(1, 0, 0), i, j, max: d.hp, ap: 2, ammo: GUN[d.gun].ammo, alive: true, down: false, ow: false, hunker: false, cur: null, muzzle: null, tag: null });
+  const u = Object.assign({}, d, { g, m, mixer, acts, hand, bones, aimW: 0, aimGoal: 0, aimAt: new THREE.Vector3(), kick: 0, springs: [], i, j, max: d.hp, ap: 2, ammo: GUN[d.gun].ammo, alive: true, down: false, ow: false, hunker: false, cur: null, muzzle: null, tag: null });
   u.muzzle = await attachGun(hand, d.gun);
   units.push(u);
   setIdle(u, true);
@@ -358,26 +361,67 @@ function clipLike(u, ...names) {
   const found = names.map(n => keys.find(k => norm(k) === norm(n))).filter(Boolean);
   return found.length ? found[(Math.random() * found.length) | 0] : null;
 }
-// Procedural flinch: a damped spring that bends the spine and head away from the shot, layered on any clip
-function flinch(u, from, power = 1) {
-  const d = new THREE.Vector3(u.g.position.x - from.x, 0, u.g.position.z - from.z).normalize();
-  u.flAxis.crossVectors(new THREE.Vector3(0, 1, 0), d).normalize();
-  u.flV += 7.5 * power;
-}
+// Jolts: damped springs that rotate chosen bones about a world axis, layered on top of whatever clip is playing.
+// This is the cheap stand-in for RDR2-style physical reactions: each hit zone and each gun kicks different bones.
+const UP = new THREE.Vector3(0, 1, 0), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _va = new THREE.Vector3();
+function jolt(u, axis, bones, imp, k = 160, c = 13) { u.springs.push({ axis: axis.clone().normalize(), bones, x: 0, v: imp, k, c, age: 0 }); }
 function applyFlinch(u, dt) {
-  const k = 160, c = 13;
-  u.flV += (-k * u.fl - c * u.flV) * dt; u.fl += u.flV * dt;
-  if (Math.abs(u.fl) < 0.002 && Math.abs(u.flV) < 0.01) return;
-  for (const [name, share] of [['Spine01', 0.35], ['Spine02', 0.45], ['Head', 0.3]]) {
-    const b = u.bones[name]; if (!b) continue;
-    const pq = b.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
-    const ax = u.flAxis.clone().applyQuaternion(pq).normalize();
-    b.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(ax, u.fl * share));
+  const s = u.springs; if (!s.length) return;
+  for (let n = s.length - 1; n >= 0; n--) {
+    const p = s[n]; p.v += (-p.k * p.x - p.c * p.v) * dt; p.x += p.v * dt; p.age += dt;
+    if (p.age > 0.2 && Math.abs(p.x) < 0.002 && Math.abs(p.v) < 0.02) { s.splice(n, 1); continue; }
+    for (const [name, share] of p.bones) {
+      const b = u.bones[name]; if (!b) continue;
+      _va.copy(p.axis).applyQuaternion(b.parent.getWorldQuaternion(_qa).invert()).normalize();
+      b.quaternion.premultiply(_qb.setFromAxisAngle(_va, p.x * share));
+    }
   }
 }
+function axesFor(u, from) {
+  const away = new THREE.Vector3(u.g.position.x - from.x, 0, u.g.position.z - from.z).normalize();
+  const face = new THREE.Vector3(Math.sin(u.g.rotation.y), 0, Math.cos(u.g.rotation.y));
+  return { away, lean: new THREE.Vector3().crossVectors(UP, away), fold: new THREE.Vector3().crossVectors(UP, face) };
+}
+// Where the bullet lands (head shots are likelier on criticals)
+function hitZone(crit) {
+  const r = Math.random(), head = crit ? 0.35 : 0.1;
+  return r < head ? 'head' : r < head + 0.42 ? 'chest' : r < head + 0.67 ? 'gut' : 'leg';
+}
+const ZONE_Y = { head: 0.93, chest: 0.72, gut: 0.58, leg: 0.3 };
+// Revolver: a sharp twitch. Rifle: spun off line. Shotgun: thrown back. Explosion: everything at once.
+function hitReact(u, from, zone, gun) {
+  const { lean, fold } = axesFor(u, from);
+  const P = gun === 'shotgun' ? 1.6 : gun === 'lever_rifle' ? 1.25 : gun === 'blast' ? 1.8 : 1;
+  const k = gun === 'revolver' ? 220 : 150, c = gun === 'revolver' ? 15 : 12, tw = Math.random() < 0.5 ? -1 : 1;
+  if (zone === 'head') {
+    jolt(u, lean, [['Head', 0.9], ['neck', 0.5], ['Spine02', 0.2]], 18 * P, 230, 12);
+  } else if (zone === 'chest') {
+    jolt(u, lean, [['Spine01', 0.35], ['Spine02', 0.45], ['Head', 0.25]], 13 * P, k, c);
+    jolt(u, UP, [['Spine01', 0.3], ['Spine02', 0.4]], tw * (gun === 'lever_rifle' ? 15 : 8) * P, k, c);
+  } else if (zone === 'gut') {
+    jolt(u, fold, [['Spine', 0.35], ['Spine01', 0.45], ['Spine02', 0.3], ['Head', 0.2]], 14 * P, 100, 8);
+    jolt(u, lean, [['Spine', 0.15]], 4 * P, k, c);
+  } else {
+    const L = Math.random() < 0.5 ? 'Left' : 'Right';
+    jolt(u, fold, [[L + 'UpLeg', -0.6], [L + 'Leg', 1.1]], 14 * P, 100, 8);
+    jolt(u, fold, [['Spine01', 0.25], ['Spine02', 0.25]], 5 * P, 140, 11);
+    const y0 = u.g.position.y;
+    tweens.push({ t0: clock, dur: 0.55, f: q => { u.g.position.y = y0 - 0.18 * Math.sin(Math.PI * Math.min(1, q * 1.6)) * (1 - q * 0.4); }, r: () => { u.g.position.y = y0; } });
+  }
+  if (gun === 'shotgun' || gun === 'blast') jolt(u, lean, [['Spine', 0.3], ['Spine01', 0.3]], 6 * P, 120, 10);
+}
+// Kept for callers that only know where the shot came from
+function flinch(u, from, power = 1) { hitReact(u, from, 'chest', power > 1.5 ? 'blast' : power > 1.2 ? 'shotgun' : 'revolver'); }
+// Slide away from the shot, stopping short of anything solid
 function knockback(u, from, dist, dur) {
   const d = new THREE.Vector3(u.g.position.x - from.x, 0, u.g.position.z - from.z).normalize();
   const sx = u.g.position.x, sz = u.g.position.z;
+  let ok = 0;
+  for (let s = 0.1; s <= dist + 1e-6; s += 0.1) {
+    const i = ti(sx + d.x * (s + 0.25)), j = tj(sz + d.z * (s + 0.25));
+    if (!inGrid(i, j) || (blocked[K(i, j)] && !(i === u.i && j === u.j))) break; ok = s;
+  }
+  dist = ok;
   tweens.push({ t0: clock, dur, f: k => { const e = 1 - (1 - k) * (1 - k); u.g.position.x = sx + d.x * dist * e; u.g.position.z = sz + d.z * dist * e; } });
 }
 function dropGun(u) {
@@ -457,9 +501,9 @@ function hitChance(a, t) {
   return Math.round(clamp(p, 0, 95));
 }
 const flanked = (a, t) => coverAt(t.i, t.j, a.g.position.x, a.g.position.z) === 0;
-function damageRoll(a, t) {
-  const [lo, hi] = GUN[a.gun].dmg; let d = lo + Math.floor(Math.random() * (hi - lo + 1)); let crit = false;
-  if (flanked(a, t) && Math.random() < 0.5) { d += 2; crit = true; }
+function damageRoll(a, t, crit = flanked(a, t) && Math.random() < 0.5) {
+  const [lo, hi] = GUN[a.gun].dmg; let d = lo + Math.floor(Math.random() * (hi - lo + 1));
+  if (crit) d += 2;
   if (a.gun === 'shotgun') { const r = Math.hypot(t.g.position.x - a.g.position.x, t.g.position.z - a.g.position.z) / TS; if (r > 4) d = Math.max(1, d - Math.floor((r - 4) / 2)); }
   return { d, crit };
 }
@@ -519,23 +563,27 @@ async function shoot(a, t, mod = 0) {
   const hit = Math.random() * 100 < p;
   a.ammo = Math.max(0, a.ammo - 1);
   const from = a.muzzle.getWorldPosition(new THREE.Vector3());
-  const to = new THREE.Vector3(t.g.position.x, t.h * rnd(0.55, 0.8), t.g.position.z);
+  const crit0 = flanked(a, t) && Math.random() < 0.5, zone = hitZone(crit0);
+  const to = new THREE.Vector3(t.g.position.x, t.h * ZONE_Y[zone] * rnd(0.97, 1.03), t.g.position.z);
   if (!hit) { to.x += rnd(-1.2, 1.2); to.y += rnd(-0.4, 0.8); to.z += rnd(-1.2, 1.2); }
   muzzleFx(from, to, a.gun); GUNSFX[a.gun](); shake(a.gun === 'shotgun' ? 0.25 : 0.14);
   a.kick = a.gun === 'revolver' ? 1 : 0.7;
   await wait(70);
   let killed = false, result;
   if (hit) {
-    const { d, crit } = damageRoll(a, t);
+    const { d, crit } = damageRoll(a, t, crit0);
     t.hp = Math.max(0, t.hp - d);
     bloodFx(to);
     result = (crit ? 'Critical  ' : 'Hit  ') + '-' + d;
-    floatText(t, (crit ? 'Critical  ' : '') + '-' + d, crit ? '#ffcf6a' : '#ff8a70');
+    floatText(t, (zone === 'head' ? 'Head Shot  ' : crit ? 'Critical  ' : '') + '-' + d, crit ? '#ffcf6a' : '#ff8a70');
     if (a.side === 'o' && !deadEye.firing) deadEye.meter = Math.min(100, deadEye.meter + 22);
-    if (t.hp <= 0) { killed = true; result = 'Down'; hitStop(50); downUnit(t, a.g.position); }
+    if (t.hp <= 0) { killed = true; result = 'Down'; hitStop(zone === 'head' ? 80 : 50); downUnit(t, a.g.position, zone, a.gun); }
     else {
-      flinch(t, a.g.position, a.gun === 'shotgun' ? 1.4 : 1); knockback(t, a.g.position, a.gun === 'shotgun' ? 0.35 : 0.18, 0.25);
-      play(t, clipLike(t, 'Gunshot Reaction', 'Hit Reaction', 'Hit Reaction 1', 'Hit Reaction to Waist') || CLIP.hit, { loop: false, fade: 0.06, speed: rnd(0.95, 1.15) });
+      hitReact(t, a.g.position, zone, a.gun);
+      knockback(t, a.g.position, a.gun === 'shotgun' ? 0.4 : zone === 'leg' ? 0.05 : 0.15, 0.25);
+      // Body hits also play a recorded reaction; head and leg hits stay procedural so they read differently
+      if (zone === 'chest' || zone === 'gut' || a.gun === 'shotgun')
+        play(t, (zone === 'gut' ? clipLike(t, 'Hit Reaction to Waist') : clipLike(t, 'Gunshot Reaction', 'Hit Reaction', 'Hit Reaction 1')) || CLIP.hit, { loop: false, fade: 0.06, speed: rnd(0.95, 1.15) });
       wait(1300).then(() => { if (t.alive) { snapToTile(t); setIdle(t); } });
     }
   } else {
@@ -559,21 +607,35 @@ function snapToTile(u) {
   const x = tx(u.i), z = tz(u.j), sx = u.g.position.x, sz = u.g.position.z;
   tweens.push({ t0: clock, dur: 0.4, f: k => { u.g.position.x = sx + (x - sx) * k; u.g.position.z = sz + (z - sz) * k; } });
 }
-async function downUnit(t, from) {
+async function downUnit(t, from, zone = 'chest', gun = 'revolver') {
   t.alive = false; t.down = true; t.ow = false; t.aimGoal = 0;
   from = from || new THREE.Vector3(t.g.position.x, 0, t.g.position.z + 1);
-  // Fall the way the shot pushes: from the front, backward; from behind, forward; sometimes a gut-shot crumple
+  // The fall matches the shot: direction, where it hit and how hard the gun hits
   const toShooter = new THREE.Vector3(from.x - t.g.position.x, 0, from.z - t.g.position.z).normalize();
   const facing = new THREE.Vector3(Math.sin(t.g.rotation.y), 0, Math.cos(t.g.rotation.y));
-  const front = toShooter.dot(facing) > 0;
-  const clip = front
-    ? (Math.random() < 0.2 ? clipLike(t, 'Fall Dead from Abdominal Injury') : clipLike(t, 'dying backwards', 'Shot and Fall Backward', 'Shot and Slow Fall Backward'))
-    : clipLike(t, 'Shot in the Back and Fall', 'Shot and Fall Forward');
+  const front = toShooter.dot(facing) > 0, heavy = gun === 'shotgun' || gun === 'blast';
+  let clip, speed = rnd(0.95, 1.1), push = rnd(0.5, 0.9);
+  if (!front) clip = clipLike(t, 'Shot in the Back and Fall', 'Shot and Fall Forward');
+  else if (heavy) { clip = clipLike(t, 'Shot and Fall Backward', 'dying backwards'); push = rnd(1.3, 1.8); speed = 1.15; }
+  else if (zone === 'head') { clip = clipLike(t, 'Shot and Fall Backward'); speed = 1.3; push = 0.3; }
+  else if (zone === 'gut') { clip = clipLike(t, 'Fall Dead from Abdominal Injury'); push = 0.2; }
+  else if (zone === 'leg') { clip = clipLike(t, 'Shot and Slow Fall Backward', 'dying backwards'); push = 0.25; }
+  else clip = clipLike(t, 'dying backwards', 'Shot and Slow Fall Backward', 'Shot and Fall Backward');
+  clip = clip || CLIP.die;
   t.faceTo = undefined;
-  play(t, clip || CLIP.die, { loop: false, fade: 0.05, speed: rnd(0.95, 1.1) });
-  flinch(t, from, 1.6); knockback(t, from, rnd(0.5, 0.9), 0.45);
+  const act = play(t, clip, { loop: false, fade: 0.05, speed });
+  hitReact(t, from, zone, gun);
+  knockback(t, from, push, heavy ? 0.55 : 0.45);
   dropGun(t); bloodPool(t);
   if (t.tag) t.tag.style.display = 'none';
+  // Landing: a puff of dust and a settle through the spine and head, so the body lands instead of freezing in pose
+  const land = act ? act.getClip().duration / speed * (clip === 'Fall Dead from Abdominal Injury' ? 0.8 : 0.62) : 1;
+  wait(land * 1000).then(() => {
+    const { fold } = axesFor(t, from);
+    dustFx(new THREE.Vector3(t.g.position.x, 0, t.g.position.z)); sfx('wood', 0.25, rnd(0.55, 0.7), t.g.position);
+    jolt(t, fold, [['Spine01', 0.3], ['Spine02', 0.4], ['Head', 0.6]], rnd(-5, 5), 90, 7);
+    jolt(t, fold, [['LeftArm', 0.5], ['RightArm', 0.5], ['LeftForeArm', 0.4], ['RightForeArm', 0.4]], rnd(4, 7), 70, 6);
+  });
   await wait(400);
 }
 async function throwDynamite(u, i, j) {
@@ -594,7 +656,7 @@ async function explode(at, radius, dmg) {
   rebuildGrid();
   for (const o of units.filter(o => o.alive && Math.hypot(o.g.position.x - at.x, o.g.position.z - at.z) < radius * TS)) {
     o.hp = Math.max(0, o.hp - dmg); floatText(o, '-' + dmg, '#ffb070');
-    if (o.hp <= 0) downUnit(o, at); else { flinch(o, at, 1.8); knockback(o, at, 0.5, 0.3); play(o, CLIP.hit, { loop: false }); wait(1200).then(() => { if (o.alive) { snapToTile(o); setIdle(o); } }); }
+    if (o.hp <= 0) downUnit(o, at, 'chest', 'blast'); else { hitReact(o, at, 'chest', 'blast'); knockback(o, at, 0.6, 0.3); play(o, CLIP.hit, { loop: false }); wait(1200).then(() => { if (o.alive) { snapToTile(o); setIdle(o); } }); }
   }
   for (const o of units) if (o.alive) faceFoe(o);
   await wait(900);
@@ -1269,7 +1331,7 @@ function step(dt) {
   for (const u of units) {
     u.mixer.update(gdt);
     applyAim(u, gdt);
-    if (u.alive || u.fl) applyFlinch(u, gdt);
+    applyFlinch(u, gdt);
     if (u.faceTo !== undefined && u.alive) { let d = u.faceTo - u.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); u.g.rotation.y += d * Math.min(1, gdt * 8); }
   }
   for (let n = tweens.length - 1; n >= 0; n--) { const w = tweens[n]; const k = Math.min(1, (clock - w.t0) / w.dur); w.f(k); if (k >= 1) { tweens.splice(n, 1); w.r && w.r(); } }
@@ -1331,7 +1393,7 @@ requestAnimationFrame(frame);
 
 // Test hooks
 window.__dmh = {
-  ready: false, THREE, scene, camera, renderer, units, game, deadEye, GUN,
+  ready: false, THREE, scene, camera, renderer, units, game, deadEye, GUN, react: hitReact, down: downUnit,
   manual(on) { manual = on; }, tick(dt) { step(dt); hud.place(); }, render() { hud.place(); renderer.render(scene, camera); },
   start, select: id => select(units.find(u => u.id === id)), target: id => { game.tgt = units.find(u => u.id === id); hud.refresh(); },
   act, endTurn: () => endPlayerTurn(), skipIntro() { cam.intro = 0; introGoal = 0; }, look(y, p) { cam.yaw = y; cam.pitch = p; },
