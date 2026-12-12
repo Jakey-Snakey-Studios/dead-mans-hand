@@ -130,6 +130,8 @@ body.play #hud{opacity:1}
 #endBody{display:flex;gap:28px;text-align:left;justify-content:center;margin-bottom:18px}#endBody .col{min-width:12em}#endBody h4{margin:0 0 .4em;font:400 1.1em Rye,serif;color:#6b4a2c}
 #endBody p{margin:.2em 0;display:flex;justify-content:space-between;gap:1em;font-weight:600}#endBody p.w b{color:var(--red)}
 @media (max-height:430px){#job p:not(.cur){display:none}#job{min-width:0}#endTurn{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 12.4em)}#banner b{font-size:2em}}
+#squad,#actions,#selInfo,#endTurn,#de,#job{transition:opacity .3s ease-out}
+body.cine #squad,body.cine #actions,body.cine #selInfo,body.cine #endTurn,body.cine #de,body.cine #job,body.cine #tags .tag{opacity:0}
 </style></head>
 <body>
 <canvas id="c"></canvas><div id="look"></div><div id="grain"></div>

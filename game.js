@@ -6,8 +6,9 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.1.1';
 export const CHANGES = [
+  ['0.1.1', 'Shot cam: the camera swings over the outlaw\'s shoulder for Dead Eye shots and shots that can drop a lawman.'],
   ['0.1.0', 'Playable: the Dry Creek bank job.',
     'Turn-based shootout: two actions each, move between cover, shoot with real hit chances, half and full cover, flanking.',
     'Blow the vault with dynamite, grab the money, and hold the street when the Pinkertons ride in.',
@@ -378,6 +379,9 @@ async function shoot(a, t, mod = 0) {
   const p = clamp(hitChance(a, t) + mod, 0, 95);
   focusOn(a, t);
   a.faceTo = Math.atan2(t.g.position.x - a.g.position.x, t.g.position.z - a.g.position.z);
+  // Shot cam: over the shooter's shoulder for Dead Eye shots and shots that can kill
+  const lethal = t.hp <= GUN[a.gun].dmg[1] + (flanked(a, t) ? 2 : 0);
+  if (a.side === 'o' && (deadEye.firing || (lethal && p >= 35))) shotCam(a, t);
   play(a, CLIP.aim, { loop: false, from: AIM_FROM, fade: 0.12 });
   await wait((AIM_FIRE - AIM_FROM) * 1000);
   if (!a.alive) return false;
@@ -402,8 +406,9 @@ async function shoot(a, t, mod = 0) {
     if (c) { sfx('wood', 0.55, rnd(0.9, 1.2), to); splinterFx(to); } else { sfx('ricochet' + (1 + (Math.random() * 3 | 0)), 0.5, rnd(0.9, 1.1), to); dustFx(to); }
     floatText(t, 'Missed', '#e8e0d0');
   }
-  await wait(450);
+  await wait(killed ? 900 : 450);
   if (a.alive) setIdle(a);
+  camOverride = null; document.body.classList.remove('cine');
   hud.refresh();
   return killed;
 }
@@ -678,7 +683,7 @@ const hud = {
     for (const u of units) {
       if (!u.tag) continue;
       v.set(u.g.position.x, u.h + (u.side === 'o' ? 0.3 : 0.45), u.g.position.z).project(camera);
-      const vis = u.alive && v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05;
+      const vis = u.alive && camBlend < 0.3 && v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05;
       u.tag.style.display = vis ? '' : 'none';
       if (vis) u.tag.style.transform = `translate(${(v.x * 0.5 + 0.5) * W}px,${(-v.y * 0.5 + 0.5) * H}px) translate(-50%,-100%)`;
     }
@@ -942,6 +947,18 @@ $('#again').onclick = () => location.reload();
 // Camera
 // =====================================================================
 const cam = { yaw: 0, pitch: 0, t: 0, intro: 1, zoom: 0 };
+let camOverride = null, camBlend = 0;
+const _cp = new THREE.Vector3(), _cl = new THREE.Vector3(), _ml = new THREE.Vector3();
+function shotCam(a, t) {
+  const ax = a.g.position.x, az = a.g.position.z, dx = t.g.position.x - ax, dz = t.g.position.z - az, d = Math.hypot(dx, dz) || 1;
+  const fx = dx / d, fz = dz / d, rx = -fz, rz = fx;   // forward and right
+  const side = Math.random() < 0.5 ? 1 : -1;
+  camOverride = {
+    pos: new THREE.Vector3(ax - fx * 3.4 + rx * 1.15 * side, a.h * 1.3 + 0.55, az - fz * 3.4 + rz * 1.15 * side),
+    look: new THREE.Vector3(ax + dx * 0.7, 0.9, az + dz * 0.7),
+  };
+  document.body.classList.add('cine');
+}
 const focus = new THREE.Vector3(1.6, 0.6, -0.4); focus.target = focus.clone();
 function focusOn(a, b) {
   if (!a) return;
@@ -958,7 +975,11 @@ function placeCamera(dt) {
   const p = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(dist).add(focus);
   p.y += cam.intro * 10;
   if (shakeA > 0.001) { p.x += rnd(-1, 1) * shakeA * 0.3; p.y += rnd(-1, 1) * shakeA * 0.3; shakeA *= Math.pow(0.02, dt); }
-  camera.position.copy(p); camera.lookAt(focus.x, focus.y - cam.intro * 2, focus.z - (asp > 1.9 ? 2.6 : asp > 1.6 ? 1.2 : 0)); camera.updateProjectionMatrix();
+  _cl.set(focus.x, focus.y - cam.intro * 2, focus.z - (asp > 1.9 ? 2.6 : asp > 1.6 ? 1.2 : 0));
+  camBlend += ((camOverride ? 1 : 0) - camBlend) * Math.min(1, dt * (camOverride ? 3.5 : 2.5));
+  if (camBlend > 0.001 && camOverride) { _cp.copy(camOverride.pos); _ml.copy(camOverride.look); }
+  if (camBlend > 0.001) { p.lerp(_cp, camBlend); _cl.lerp(_ml, camBlend); camera.fov = THREE.MathUtils.lerp(camera.fov, 50, camBlend); }
+  camera.position.copy(p); camera.lookAt(_cl); camera.updateProjectionMatrix();
 }
 {
   let down = null, pinch = null; const pts = new Map();

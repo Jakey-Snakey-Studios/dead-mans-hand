@@ -1,5 +1,8 @@
 # Dead Man's Hand Changelog
 
+## 0.1.1 — 2026-12-12
+- Shot cam: over-the-shoulder camera for Dead Eye shots and shots that can drop a lawman; the HUD steps aside for the shot.
+
 ## 0.1.0 — 2026-12-12
 - Playable vertical slice: the Dry Creek bank job, turn-based on a 1.6 m grid with two actions per outlaw.
 - Half and full cover with flanking; hit chance shown on every lawman; tap a lawman twice to fire.
