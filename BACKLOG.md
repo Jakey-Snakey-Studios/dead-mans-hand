@@ -1,6 +1,6 @@
 # Dead Man's Hand Backlog
 
-Stage: Vertical Slice → Alpha   Current version: 0.6.0
+Stage: Vertical Slice → Alpha   Current version: 0.6.1
 
 Jacob's verdict after a full round (Dec 12, 2026): "I liked it. We can really do something here."
 
@@ -12,6 +12,7 @@ Polish means (Jacob, Dec 12 15:52): check textures for breaks and lighting; chec
 - [ ] Jacob's iPad mini sign-off of 0.2.0: free camera feel (drag/pinch/twist), shot and kill cameras, new sounds — Dec 12, QA
 
 ## P2 (Jacob Asked)
+- [ ] Revolver clips: download Mixamo's pistol pack (aim, shoot, reload) into Game Assets/Mixamo (needs Jacob's Adobe sign-in), then retarget with tools/retarget like the rifle clips in 0.6.1 — Dec 12
 - [ ] Guns held and fired 2: retarget recorded aim, fire and reload clips onto the Meshy bodies (Mixamo pistol and Pro Rifle packs in Game Assets/Mixamo, as Major Invasion did) so the revolver arm and the long-gun holds come from real motion, not IK on top of crouch clips; check Fan Hammer, Both Barrels and reload in shot-camera close-ups — Dec 12, Jacob ("guns still look weird when held and fired")
 - [ ] Blender pass on the Meshy assets (normals and smoothing, lumpy geometry, gun grip pivots, re-UV and 2048 re-bakes for the high-end target, proper roughness/metalness, LODs) via the jss-studio Blender MCP on Jacob's laptop — Dec 12, Jacob ("the assets seem to need some work in Blender")
 - [ ] Graphics polish 2: 2048 texture re-bakes for the high-end target (needs the Blender pass), true full-screen bloom limited to the sun and lanterns, peeling-paint texture (the library's Paint sets are flat colour), per-facade trim colours — Dec 12, Jacob ("polish up the graphics")
@@ -67,6 +68,7 @@ Jacob asked "let's add more". Pick any; each is a MINOR version.
   - Dusk and night jobs (lantern light, muzzle flashes light the street), rain and mud (slower moves, quieter footsteps), dust storms (shorter sight lines).
 
 ## Done
+- [x] Long guns use recorded Pro Rifle Pack motion (idle, aim, crouch, walk, run) on every rifle and shotgun carrier — 0.6.1
 - [x] Graphics polish pass 1: weathered wood and tin detail, contact shadows, boardwalk, debris, edge-faded street wear, warm/cool light, dust haze, sun and lantern glow, film grade, hanging smoke, footfall dust, aged-paper posters and shot card; high/low device settings — 0.6.0
 - [x] Flow quick wins: action camera only on key shots, off-screen lawmen at double speed, hold to fast-forward — 0.5.4
 - [x] Performance: shader/effect warm-up removes first-shot and first-blast hitches; static town matrices — 0.5.2

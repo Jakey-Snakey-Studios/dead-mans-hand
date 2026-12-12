@@ -1,0 +1,5 @@
+<!DOCTYPE html><html><body><script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three'; import { FBXLoader } from 'three/addons/loaders/FBXLoader.js'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+window.THREE = THREE; window.fbx = p => new FBXLoader().loadAsync(p); const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); window.glb = p => gl.loadAsync(p); window.__ready = true;
+</script></body></html>

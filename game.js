@@ -6,8 +6,9 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 
-export const VERSION = '0.6.0';
+export const VERSION = '0.6.1';
 export const CHANGES = [
+  ['0.6.1', 'Rifles and shotguns are now carried, shouldered and aimed with recorded rifle motion (idle, aim, crouch, walk and run), not posed arms: the stock sits in the shoulder, the cheek on the stock and both hands on the gun.'],
   ['0.6.0', 'Graphics: weathered wood grain and grime on every building, tin roofs, dirt splashed up the walls, deeper signs, a boardwalk, loose boards along the walls, soft contact shadows under every man, a street with no hard edges, warm sun and cool shade, dust haze, a soft glow round the sun and the lanterns, a mild western grade.', 'Muzzle smoke hangs in the air; boots kick up dust when men run; the Wanted posters and the shot card are on aged paper with Rye lettering.', 'Sharper on high-end iPads and iPhones (bigger shadows, higher resolution); older devices get a lighter setting automatically.'],
   ['0.5.4', 'Flow: the action camera is kept for the shots that matter (likely kills, Dead Eye, quickdraws, Fan Hammer, Both Barrels, a lawman with a real chance on you); everyday shots stay overhead.', 'Lawmen who move off screen move at double speed. Hold a finger down (or Space) to fast-forward the lawmen turn or any cinematic; tap to skip the camera.'],
   ['0.5.3', 'Rifles and shotguns sit in the shoulder pocket with the cheek on the stock (they were up at ear height) and the off hand is on the fore-end; long guns push back into the shoulder on recoil.', 'Revolvers: the arm reaches out at eye line with the elbow down, and the muzzle rises on recoil.'],
@@ -518,9 +519,16 @@ async function makeUnit(d) {
   const g = place(m, tx(i), tz(j), d.side === 'o' ? Math.PI : 0);
   const mixer = new THREE.AnimationMixer(m);
   const acts = {}; for (const c of gltf.animations) acts[c.name] = mixer.clipAction(c);
+  // Long guns: recorded rifle idle, aim, crouch, walk and run (Mixamo Pro Rifle Pack retargeted onto this Meshy rig,
+  // tools/retarget) so the gun is carried and shouldered by real motion, not IK on top of pistol-hand clips
+  let C = { ...CLIP, sneak: 'Cautious Crouch Walk Forward', aim: CLIP.alert };
+  if (d.gun !== 'revolver') {
+    const rc = await rifleClips(d.file);
+    if (rc) { for (const c of rc) acts[c.name] = mixer.clipAction(c); C = { ...C, idle: 'R Idle', alert: 'R Idle', cover: 'R Idle Crouching', walk: 'R Walk Forward', run: 'R Run Forward', sneak: 'R Walk Crouching Forward', aim: 'R Idle Aiming', rifle: true }; }
+  }
   const bones = {}; m.traverse(o => { if (o.isBone) bones[o.name] = o; });
   const hand = bones.RightHand;
-  const u = Object.assign({}, d, { g, m, mixer, acts, hand, bones, aimW: 0, aimGoal: 0, aimAt: new THREE.Vector3(), kick: 0, springs: [], jl: new Map(), i, j, max: d.hp, ap: 2, ammo: GUN[d.gun].ammo, alive: true, down: false, ow: false, hunker: false, cur: null, muzzle: null, tag: null });
+  const u = Object.assign({}, d, { C, g, m, mixer, acts, hand, bones, aimW: 0, aimGoal: 0, aimAt: new THREE.Vector3(), kick: 0, springs: [], jl: new Map(), i, j, max: d.hp, ap: 2, ammo: GUN[d.gun].ammo, alive: true, down: false, ow: false, hunker: false, cur: null, muzzle: null, tag: null });
   u.muzzle = await attachGun(hand, d.gun);
   u.disc = new THREE.Mesh(DISC_GEO, d.side === 'o' ? DISC_O : DISC_L); u.disc.rotation.x = -Math.PI / 2; u.disc.renderOrder = 3; scene.add(u.disc);
   u.contact = new THREE.Mesh(DISC_GEO, CONTACT); u.contact.rotation.x = -Math.PI / 2; u.contact.scale.setScalar(0.62); u.contact.renderOrder = 3; scene.add(u.contact);
@@ -529,6 +537,8 @@ async function makeUnit(d) {
   mixer.update(Math.random() * 3);
   return u;
 }
+const rcCache = {};
+function rifleClips(file) { return (rcCache[file] ||= fetch(`assets/anim/${file}_rifle.json`).then(r => r.ok ? r.json() : null).then(j => j && j.clips.map(c => THREE.AnimationClip.parse(c))).catch(() => null)); }
 async function attachGun(hand, kind) {
   const fit = GUN[kind];
   const gun = (await load(kind)).scene.clone(true); prep(gun);
@@ -557,27 +567,27 @@ function play(u, name, { loop = true, fade = 0.25, from = 0, speed = 1 } = {}) {
 function setIdle(u, instant) {
   if (!u.alive) return;
   const c = hasCover(u.i, u.j);
-  play(u, c ? CLIP.cover : (u.side === 'o' ? CLIP.idle : CLIP.alert), { fade: instant ? 0 : 0.35 });
+  play(u, c ? u.C.cover : (u.side === 'o' ? u.C.idle : u.C.alert), { fade: instant ? 0 : 0.35 });
   faceFoe(u);
 }
 // Idle life while waiting: every so often each man shifts his weight, checks his gun, glances down the street.
 // Each character gets his own timing and clip speed so no two move in step.
 function idleLife(u, dt) {
   if (!u.alive) return;
-  const n = u.cur && u.cur.getClip().name, idle = n === CLIP.idle || n === CLIP.alert || n === CLIP.cover;
+  const n = u.cur && u.cur.getClip().name, idle = n === u.C.idle || n === u.C.alert || n === u.C.cover;
   if (!idle || u.aimGoal || game.busy && game.sel === u) { u.idleT = rnd(2.5, 6); return; }
   u.idleT = (u.idleT ?? rnd(1, 7)) - dt; if (u.idleT > 0) return;
   u.idleT = rnd(3.5, 8.5);
   const r = Math.random(), look = (s = 1) => jolt(u, UP, [['Head', 0.7], ['neck', 0.3], ['Spine02', 0.2]], rnd(1.6, 3) * s * (Math.random() < 0.5 ? -1 : 1), 10, 6.5);
-  if (n === CLIP.cover) {
+  if (n === u.C.cover) {
     if (r < 0.55) look(); else { u.cur.timeScale = rnd(0.75, 1.2); jolt(u, new THREE.Vector3(Math.cos(u.g.rotation.y), 0, -Math.sin(u.g.rotation.y)), [['Spine01', 0.3], ['Spine02', 0.3]], rnd(-1.5, 1.5), 12, 7); }
     return;
   }
-  if (r < 0.3 && u.acts['Gesture with Hand on Gun']) {
+  if (r < 0.3 && !u.C.rifle && u.acts['Gesture with Hand on Gun']) {
     const a = play(u, 'Gesture with Hand on Gun', { loop: false, fade: 0.4, speed: rnd(0.85, 1.1) });
     if (a) wait((a.getClip().duration / a.timeScale - 0.45) * 1000).then(() => { if (u.cur === a && u.alive) setIdle(u); });
   } else if (r < 0.55) {
-    play(u, n === CLIP.idle ? CLIP.alert : CLIP.idle, { fade: 0.7, speed: rnd(0.85, 1.12) });
+    play(u, n === u.C.idle && u.C.alert !== u.C.idle ? u.C.alert : u.C.idle, { fade: 0.7, speed: rnd(0.85, 1.12) });
   } else if (r < 0.8) look(1.3);
   else { u.cur.timeScale = rnd(0.8, 1.2); look(0.6); }
 }
@@ -734,7 +744,7 @@ function applyAim(u, dt) {
   // Recoil: revolvers kick back and the muzzle rises; long guns push back into the shoulder
   handT.addScaledVector(aim, (long ? -0.09 : -0.05) * u.kick).addScaledVector(up, (long ? 0.02 : 0.05) * u.kick);
   const poleR = sh.clone().addScaledVector(up, long ? -0.6 : -1.2).addScaledVector(right, long ? 0.45 : 0.15).addScaledVector(aim, -0.3);   // elbow hangs down, never up
-  twoBoneIK(B.RightArm, B.RightForeArm, B.RightHand, handT, poleR, w);
+  if (!u.C.rifle) twoBoneIK(B.RightArm, B.RightForeArm, B.RightHand, handT, poleR, w);
   // Turn the hand so the barrel lines up with the target
   const hp = B.RightHand.getWorldPosition(new THREE.Vector3()), mz = u.muzzle.getWorldPosition(new THREE.Vector3());
   const tgt = aimPt.clone().addScaledVector(up, 0.35 * u.kick);
@@ -842,7 +852,7 @@ async function moveUnit(u, path) {
   const sneak = !run && intoCover && u.acts['Cautious Crouch Walk Forward'];
   let speed = run ? 4.2 : sneak ? 1.7 : 2.0;   // 0.1.7 pace (0.2.0 was too quick)
   if (u.side === 'l') { const v = new THREE.Vector3(u.g.position.x, 1, u.g.position.z).project(camera); if (Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) speed *= 2; }   // off screen: don't make the player wait
-  play(u, run ? CLIP.run : sneak ? 'Cautious Crouch Walk Forward' : CLIP.walk, { fade: 0.25 });
+  play(u, run ? u.C.run : sneak ? u.C.sneak : u.C.walk, { fade: 0.25 });
   const pts = path.map(([i, j], n) => n ? new THREE.Vector3(tx(i), 0, tz(j)) : new THREE.Vector3(u.g.position.x, 0, u.g.position.z));
   // a man standing exactly on the next tile centre makes a zero-length segment (NaN curve): nudge his start point back
   if (pts[0].distanceTo(pts[1]) < 0.05) { const dir = pts[2] ? pts[2].clone().sub(pts[1]).normalize() : new THREE.Vector3(1, 0, 0); pts[0] = pts[1].clone().addScaledVector(dir, -0.12); }
@@ -856,7 +866,7 @@ async function moveUnit(u, path) {
     const s1 = lens[Math.min(lens.length - 1, Math.round(s / segs * (lens.length - 1)))];
     const last = s === path.length - 1, dur = Math.max(0.05, (s1 - s0) / speed * (last && run ? 1.5 : 1));
     const a0 = s0;
-    if (last && run) wait(dur * 450).then(() => { if (u.alive && intoCover) play(u, CLIP.cover, { fade: 0.35 }); });
+    if (last && run) wait(dur * 450).then(() => { if (u.alive && intoCover) play(u, u.C.cover, { fade: 0.35 }); });
     await new Promise(r => tweens.push({ t0: clock, dur, f: k => {
       const kk = last && run ? 1 - (1 - k) * (1 - k) : k;            // ease out on the last tile
       let tt = curve.getUtoTmapping(0, a0 + (s1 - a0) * kk); if (!Number.isFinite(tt)) tt = clamp(kk, 0, 1);
@@ -897,7 +907,7 @@ async function shoot(a, t, mod = 0, opt = {}) {
   // XCOM-style: the action camera is for moments that matter (a likely kill, Dead Eye, a quickdraw, a lawman with a real
   // chance on one of yours); everyday shots stay on the overhead view so turns keep moving
   if (key && (a.side === 'o' || p >= 40)) shotCam(a, t, true); else if (a.side === 'o' && Math.random() < 0.3) shotCam(a, t, false);
-  play(a, CLIP.alert, { fade: 0.25 });   // rise out of cover into a steady stance; the arms are posed on top
+  play(a, a.C.aim, { fade: 0.3 });   // rise out of cover into a steady stance (long guns: a recorded rifle aim)
   a.aimAt.set(t.g.position.x, t.h * 0.68, t.g.position.z); a.aimGoal = 1;
   wait(260).then(() => COCKSFX[a.gun](a.g.position));   // hammer back / lever / pump as the gun comes up
   await wait(opt.quick ? 380 : 750);
@@ -940,7 +950,7 @@ async function shoot(a, t, mod = 0, opt = {}) {
         hitReact(t, a.g.position, zone, a.gun);
         knockback(t, a.g.position, a.gun === 'shotgun' ? (opt.both ? 0.7 : 0.4) : zone === 'leg' ? 0.05 : 0.15, 0.25);
         // Body hits also play a recorded reaction; head and leg hits stay procedural so they read differently
-        const crouchedT = t.cur && t.cur.getClip().name === CLIP.cover;   // a recorded hit would stand him up out of cover
+        const crouchedT = t.cur && t.cur.getClip().name === t.C.cover;   // a recorded hit would stand him up out of cover
         if (!crouchedT && (zone === 'chest' || zone === 'gut' || a.gun === 'shotgun'))
           play(t, (zone === 'gut' ? clipLike(t, 'Hit Reaction to Waist') : clipLike(t, 'Gunshot Reaction', 'Hit Reaction', 'Hit Reaction 1')) || CLIP.hit, { loop: false, fade: 0.06, speed: rnd(0.95, 1.15) });
         wait(1300).then(() => { if (t.alive) { snapToTile(t); setIdle(t); } });
@@ -1041,7 +1051,7 @@ async function downUnit(t, from, zone = 'chest', gun = 'revolver') {
   else if (zone === 'gut' || zone === 'leg') { clip = clipLike(t, 'Fall Dead from Abdominal Injury'); push = 0.2; }
   else clip = clipLike(t, 'dying backwards', 'Shot and Slow Fall Backward');
   // From a crouch, start each fall where the body is already low, so nobody stands up to die
-  const crouched = t.cur && t.cur.getClip().name === CLIP.cover;
+  const crouched = t.cur && t.cur.getClip().name === t.C.cover;
   const from0 = !crouched ? 0 : clip === 'Fall Dead from Abdominal Injury' ? 0.85 : clip === 'Shot in the Back and Fall' ? 0.75 : heavy ? 0.7 : 0.55;
   clip = clip || CLIP.die;
   t.faceTo = undefined;
@@ -1079,7 +1089,7 @@ async function explode(at, radius, dmg) {
   rebuildGrid();
   for (const o of units.filter(o => o.alive && Math.hypot(o.g.position.x - at.x, o.g.position.z - at.z) < radius * TS)) {
     o.hp = Math.max(0, o.hp - dmg); floatText(o, '-' + dmg, '#ffb070');
-    if (o.hp <= 0) downUnit(o, at, 'chest', 'blast'); else { hitReact(o, at, 'chest', 'blast'); knockback(o, at, 0.6, 0.3); if (!(o.cur && o.cur.getClip().name === CLIP.cover)) play(o, CLIP.hit, { loop: false }); wait(1200).then(() => { if (o.alive) { snapToTile(o); setIdle(o); } }); }
+    if (o.hp <= 0) downUnit(o, at, 'chest', 'blast'); else { hitReact(o, at, 'chest', 'blast'); knockback(o, at, 0.6, 0.3); if (!(o.cur && o.cur.getClip().name === o.C.cover)) play(o, CLIP.hit, { loop: false }); wait(1200).then(() => { if (o.alive) { snapToTile(o); setIdle(o); } }); }
   }
   for (const o of units) if (o.alive) faceFoe(o);
   await wait(900);
@@ -1669,7 +1679,7 @@ async function reinforcements() {
     hud.addTag(u); u.ap = 0;
     const ex = u.g.position.x, sx = ex + 9;
     u.g.position.x = sx; u.faceTo = -Math.PI / 2; u.g.rotation.y = -Math.PI / 2;
-    play(u, CLIP.run);
+    play(u, u.C.run);
     await new Promise(r => tweens.push({ t0: clock, dur: 2.0, f: k => { u.g.position.x = sx + (ex - sx) * k; }, r }));
     setIdle(u);
   }

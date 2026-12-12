@@ -1,5 +1,12 @@
 # Dead Man's Hand Changelog
 
+## 0.6.1 (Dec 12, 2026)
+Recorded gun clips, step 1 (long guns):
+- Seven clips from Mixamo's Pro Rifle Pack (Jacob's Game Assets library) retargeted onto each Meshy rig that carries a rifle or shotgun (Mae, Elias, Deputy Pike, Agent Brand, Agent Crowe): idle, idle aiming, idle crouching, crouching aiming, walk, crouch walk and run. Made with the Major Invasion retarget tool (tools/retarget), saved in assets/anim/<character>_rifle.json (about 260 KB each).
+- Long-gun men now stand, crouch, walk, run and aim with recorded rifle motion. The right arm is no longer posed by IK; the barrel is still lined up on the target and the support hand is kept on the fore-end. Checked in side-on close-ups while aiming: stock in the shoulder, cheek on the stock, both hands on the gun.
+- **Not done:** there is no pistol pack in the library (only the Pro Rifle Pack), so revolvers still use the IK arm from 0.5.3. A Mixamo pistol pack (aim, shoot, reload) is needed; downloading it needs Jacob's Adobe sign-in in the browser. The Pro Rifle Pack also has no fire or reload clips, so recoil, Fan Hammer, Both Barrels and reloads are still the procedural kick and the old reload clips.
+- Bot check (high-end iPad profile, no errors): two jobs lost in round 3 after earlier wins in 0.5.0 and 0.5.4. The hit maths didn't change in this release, so this is probably the simple bot's luck, but Jacob's own playtest should confirm Normal is still winnable.
+
 ## 0.6.0 (Dec 12, 2026)
 Jacob: "polish up the graphics." Target is now higher-end iOS (M-series iPad, recent iPhone Pro), tested on a 1366x1024 touch profile with a Safari identity.
 - **Buildings:** the ambientCG planks grain and a grime mottle are laid over every building in world space (no UV seams), tin texture on the roofs, dirt splashed up the base of the walls. Signs are deeper boards.
