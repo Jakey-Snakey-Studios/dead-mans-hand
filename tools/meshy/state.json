@@ -1,0 +1,611 @@
+{
+ "dead-mans-hand/hitching_post": {
+  "img": "01a26a15-7f67-744d-aaf9-1667cf4b7389",
+  "img_done": true,
+  "model": "01a26a15-bd44-766a-b102-33fc020bbcf1",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a15-bd44-766a-b102-33fc020bbcf1"
+  ],
+  "status": "done"
+ },
+ "dead-mans-hand/deputy": {
+  "img": "01a26a16-8aeb-7299-8437-de814fbb4ffe",
+  "img_done": true,
+  "model": "01a26a16-d436-71d1-b413-7e536d079095",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a16-d436-71d1-b413-7e536d079095"
+  ],
+  "rig": "01a26a17-7d39-75ab-aa20-458c9ca4c7a4",
+  "rig_done": true,
+  "status": "done"
+ },
+ "dead-mans-hand/pinkerton_heavy": {
+  "img": "01a26a16-8ad2-76c4-a13b-9d3e97fdc549",
+  "img_done": true,
+  "model": "01a26a16-d401-7610-a41c-3c86e12d4932",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a16-d401-7610-a41c-3c86e12d4932"
+  ],
+  "rig": "01a26a17-7c84-7123-93de-89255f0d4bab",
+  "rig_done": true,
+  "status": "done"
+ },
+ "dead-mans-hand/old_gunslinger": {
+  "img": "01a26a16-8a60-73bb-92fa-6530c5642a0f",
+  "img_done": true,
+  "model": "01a26a16-cba0-7795-8cd0-4692d4648d07",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a16-cba0-7795-8cd0-4692d4648d07"
+  ],
+  "rig": "01a26a17-75e2-7725-ab7d-58fcb18a2b57",
+  "rig_done": true,
+  "status": "done"
+ },
+ "dead-mans-hand/young_outlaw": {
+  "img": "01a26a16-8a46-7158-991a-6359a657287c",
+  "img_done": true,
+  "model": "01a26a16-d4c4-74d3-b575-47da29fed817",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a16-d4c4-74d3-b575-47da29fed817"
+  ],
+  "rig": "01a26a17-cdb4-7548-b8f3-b528247da728",
+  "rig_done": true,
+  "status": "done"
+ },
+ "dead-mans-hand/gang_boss": {
+  "img": "01a26a16-8ab6-739e-af80-c07d32412a49",
+  "img_done": true,
+  "model": "01a26a16-d47a-740c-93f4-d50c555e5140",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a16-d47a-740c-93f4-d50c555e5140"
+  ],
+  "rig": "01a26a17-cc27-726f-8901-94fdf3278972",
+  "rig_done": true,
+  "status": "done"
+ },
+ "dead-mans-hand/horse": {
+  "img": "01a26a16-8a65-77cc-9379-4f9058a04400",
+  "img_done": true,
+  "model": "01a26a16-c7c0-7703-8c1e-bcf05b40ec45",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a16-c7c0-7703-8c1e-bcf05b40ec45"
+  ],
+  "status": "done"
+ },
+ "dead-mans-hand/stagecoach": {
+  "img": "01a26a16-cb40-70b7-872f-4ef382ac4577",
+  "img_done": true,
+  "model": "01a26a17-37fc-71ae-b7b4-3a4ffff2bc43",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a17-37fc-71ae-b7b4-3a4ffff2bc43"
+  ],
+  "status": "done"
+ },
+ "dead-mans-hand/covered_wagon": {
+  "img": "01a26a16-d0b9-7241-9e29-0bb2af23949e",
+  "img_done": true,
+  "model": "01a26a17-12b6-70cf-808d-cea1f5c5b76d",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a17-12b6-70cf-808d-cea1f5c5b76d"
+  ],
+  "status": "done"
+ },
+ "dead-mans-hand/water_trough": {
+  "img": "01a26a16-d335-7332-bb6e-97bb75aa2113",
+  "img_done": true,
+  "model": "01a26a17-1410-71cb-8a1f-606c505b7d25",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a17-1410-71cb-8a1f-606c505b7d25"
+  ],
+  "status": "done"
+ },
+ "dead-mans-hand/crates": {
+  "img": "01a26a16-d3cc-7075-b67a-1a50f14011e1",
+  "img_done": true,
+  "model": "01a26a17-1417-74de-8a8a-f55a37b71129",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a17-1417-74de-8a8a-f55a37b71129"
+  ],
+  "status": "done"
+ },
+ "dead-mans-hand/barrels": {
+  "img": "01a26a17-7016-7167-afed-2d9c3236b7e7",
+  "img_done": true,
+  "model": "01a26a17-ade4-776d-b66a-4180a79eeb44",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a17-ade4-776d-b66a-4180a79eeb44"
+  ],
+  "status": "done"
+ },
+ "dead-mans-hand/hay_bales": {
+  "img": "01a26a17-b7f9-73ca-9e87-969150c6ee79",
+  "img_done": true,
+  "model": "01a26a17-f561-74b6-b552-943e3004fefb",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a17-f561-74b6-b552-943e3004fefb"
+  ],
+  "status": "done"
+ },
+ "dead-mans-hand/vault_door": {
+  "img": "01a26a17-c3ad-7514-9d89-576cea68b61c",
+  "img_done": true,
+  "model": "01a26a18-2a31-739f-bd57-b0c4b1d9bd61",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a18-2a31-739f-bd57-b0c4b1d9bd61"
+  ],
+  "status": "done"
+ },
+ "dead-mans-hand/bar_counter": {
+  "img": "01a26a17-c993-74e7-82a9-f977b3de7822",
+  "img_done": true,
+  "model": "01a26a18-312c-7553-8033-81e2dfa9298b",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a18-312c-7553-8033-81e2dfa9298b"
+  ],
+  "status": "done"
+ },
+ "dead-mans-hand/poker_table": {
+  "img": "01a26a17-ca39-7440-bb36-2bd7105961f5",
+  "img_done": true,
+  "model": "01a26a18-09f6-768f-bc32-faf155a12b06",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a18-09f6-768f-bc32-faf155a12b06"
+  ],
+  "status": "done"
+ },
+ "dead-mans-hand/gunsmith_bench": {
+  "img": "01a26a17-dd18-775f-b1f3-c3eca8f27c2f",
+  "img_done": true,
+  "model": "01a26a18-42ed-7346-bca6-5a2580da4953",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a18-42ed-7346-bca6-5a2580da4953"
+  ],
+  "status": "done"
+ },
+ "dead-mans-hand/wanted_board": {
+  "img": "01a26a18-07bd-72c8-af2e-a7703858e206",
+  "img_done": true,
+  "model": "01a26a18-46ed-7267-8fc0-f75f60de0da3",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a18-46ed-7267-8fc0-f75f60de0da3"
+  ],
+  "status": "done"
+ },
+ "dead-mans-hand/lantern": {
+  "img": "01a26a18-080d-75c8-81b6-20b05bfd02ce",
+  "img_done": true,
+  "model": "01a26a18-46f0-74ab-b23c-a2121865e675",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a18-46f0-74ab-b23c-a2121865e675"
+  ],
+  "status": "done"
+ },
+ "dead-mans-hand/cactus": {
+  "img": "01a26a18-22e8-7485-972f-5a49209c37c4",
+  "img_done": true,
+  "model": "01a26a18-895a-74fa-be29-3d8f3bed984e",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a18-895a-74fa-be29-3d8f3bed984e"
+  ],
+  "status": "done"
+ },
+ "dead-mans-hand/outhouse": {
+  "img": "01a26a18-2627-7791-aaae-24d9aba229b7",
+  "img_done": true,
+  "model": "01a26a18-64ca-77e7-8f06-010dd7670ede",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a18-64ca-77e7-8f06-010dd7670ede"
+  ],
+  "status": "done"
+ },
+ "major-invasion/resistance_rifleman": {
+  "img": "01a26a18-5174-7286-a857-77d2bb6177fd",
+  "img_done": true,
+  "model": "01a26a18-92bf-75b2-9c73-c2e97e3d0c1f",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a18-92bf-75b2-9c73-c2e97e3d0c1f"
+  ],
+  "rig": "01a26a19-39e7-72c2-9d1d-920836af1eae",
+  "rig_done": true,
+  "status": "done"
+ },
+ "major-invasion/resistance_medic": {
+  "img": "01a26a18-d4fe-722c-8092-56a6114670f0",
+  "img_done": true,
+  "model": "01a26a19-159d-71d8-89b7-7fcc687dcbc8",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a19-159d-71d8-89b7-7fcc687dcbc8"
+  ],
+  "rig": "01a26a19-bc51-76d6-ada2-eded13d5da01",
+  "rig_done": true,
+  "status": "done"
+ },
+ "major-invasion/resistance_heavy": {
+  "img": "01a26a18-e89c-7764-bbb8-7817733c54ea",
+  "img_done": true,
+  "model": "01a26a19-5237-7156-8e90-c02e836ef496",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a19-5237-7156-8e90-c02e836ef496"
+  ],
+  "rig": "01a26a1a-487e-76ad-b9dd-5a5ff21880f9",
+  "rig_done": true,
+  "status": "done"
+ },
+ "major-invasion/alien_trooper": {
+  "img": "01a26a18-ea93-7773-8424-80cf9d02bf6a",
+  "img_done": true,
+  "model": "01a26a19-2c31-761d-9266-1cb10456d38f",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a19-2c31-761d-9266-1cb10456d38f"
+  ],
+  "rig": "01a26a19-d51e-75b6-b46c-c5e82fbd86a1",
+  "rig_done": true,
+  "status": "done"
+ },
+ "major-invasion/alien_brute": {
+  "img": "01a26a18-eb11-7149-a591-9663fdd4d5e1",
+  "img_done": true,
+  "model": "01a26a19-2d5e-727e-910f-24677aad03f2",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a19-2d5e-727e-910f-24677aad03f2"
+  ],
+  "status": "done"
+ },
+ "major-invasion/zombie_worker": {
+  "img": "01a26a18-fd3e-727f-bb48-e2fca554b2ec",
+  "img_done": true,
+  "model": "01a26a19-65a5-76c0-9729-e4a1404ecd83",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a19-65a5-76c0-9729-e4a1404ecd83"
+  ],
+  "rig": "01a26a1a-5cc7-749d-8a00-fffcc7f3f70c",
+  "rig_done": true,
+  "status": "done"
+ },
+ "major-invasion/zombie_officer": {
+  "img": "01a26a19-0848-7345-806e-a647bfcab49e",
+  "img_done": true,
+  "model": "01a26a19-4871-7278-a640-63f5e6f8a9c7",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a19-4871-7278-a640-63f5e6f8a9c7"
+  ],
+  "rig": "01a26a1a-3db4-7612-aceb-b78cc0092bbc",
+  "rig_done": true,
+  "status": "done"
+ },
+ "major-invasion/zombie_runner": {
+  "img": "01a26a19-1d07-74a8-a332-b40c7d87f92f",
+  "img_done": true,
+  "model": "01a26a19-87d1-74a4-99a3-4a07d8917035",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a19-87d1-74a4-99a3-4a07d8917035"
+  ],
+  "rig": "01a26a1a-2e93-75ef-9067-249d31a56f93",
+  "rig_done": true,
+  "status": "done"
+ },
+ "major-invasion/alien_drone": {
+  "img": "01a26a19-2d7a-72a4-a8c7-73169f6c96e5",
+  "img_done": true,
+  "model": "01a26a19-6bcf-7285-8f68-b8bdefcc5d7f",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a19-6bcf-7285-8f68-b8bdefcc5d7f"
+  ],
+  "status": "done"
+ },
+ "major-invasion/barricade": {
+  "img": "01a26a19-3723-7758-ad04-185ffdabb882",
+  "img_done": true,
+  "model": "01a26a19-7536-74ab-8d5f-f345d669c945",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a19-7536-74ab-8d5f-f345d669c945"
+  ],
+  "status": "done"
+ },
+ "slam-squad/baller_tall": {
+  "img": "01a26a19-8770-7508-8b17-3f9325791559",
+  "img_done": true,
+  "model": "01a26a19-f1b9-710e-9d1c-9daf3f94ae00",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a19-f1b9-710e-9d1c-9daf3f94ae00"
+  ],
+  "rig": "01a26a1a-9797-73bd-a7dd-e6b1de77802f",
+  "rig_done": true,
+  "status": "done"
+ },
+ "slam-squad/baller_guard": {
+  "img": "01a26a1a-0999-76ed-b6b9-d75ebe323a79",
+  "img_done": true,
+  "model": "01a26a1a-7370-72d0-b49f-304b458a642a",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a1a-7370-72d0-b49f-304b458a642a"
+  ],
+  "rig": "01a26a1b-1a99-75d9-9040-2dcb198072eb",
+  "rig_done": true,
+  "status": "done"
+ },
+ "slam-squad/baller_rival_big": {
+  "img": "01a26a1a-104b-779b-a78f-49cfe7bd2c38",
+  "img_done": true,
+  "model": "01a26a1a-50ea-7286-965f-02f21baa6730",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a1a-50ea-7286-965f-02f21baa6730"
+  ],
+  "rig": "01a26a1b-4b0a-7262-8723-fe48e2d485d3",
+  "rig_done": true,
+  "status": "done"
+ },
+ "slam-squad/baller_rival_wing": {
+  "img": "01a26a1a-18e2-714c-b892-740bb86559a5",
+  "img_done": true,
+  "model": "01a26a1a-816f-757a-91ba-b9839c5febf4",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a1a-816f-757a-91ba-b9839c5febf4"
+  ],
+  "rig": "01a26a1b-27f9-72c1-ae90-35af2a7c2f20",
+  "rig_done": true,
+  "status": "done"
+ },
+ "storm-talon/tank": {
+  "img": "01a26a1a-23c3-7241-afd8-d26484c17028",
+  "img_done": true,
+  "model": "01a26a1a-8a5b-72bf-a2dc-b6b6f64bbfee",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a1a-8a5b-72bf-a2dc-b6b6f64bbfee"
+  ],
+  "status": "done"
+ },
+ "storm-talon/sam_launcher": {
+  "img": "01a26a1a-23d3-7589-aceb-c4be2d103383",
+  "img_done": true,
+  "model": "01a26a1a-624b-724d-9f65-134942e03cc7",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a1a-624b-724d-9f65-134942e03cc7"
+  ],
+  "status": "done"
+ },
+ "storm-talon/fuel_silo": {
+  "img": "01a26a1a-7bfe-7400-a287-d0ce3fc6dfbd",
+  "img_done": true,
+  "model": "01a26a1a-ba11-7178-8f1a-f57ecfba6755",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a1a-ba11-7178-8f1a-f57ecfba6755"
+  ],
+  "status": "done"
+ },
+ "storm-talon/bunker": {
+  "img": "01a26a1a-8c8a-75ce-8115-eb26181fdd9f",
+  "img_done": true,
+  "model": "01a26a1a-f273-7356-aa30-ccb6babe4ee3",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a1a-f273-7356-aa30-ccb6babe4ee3"
+  ],
+  "status": "done"
+ },
+ "storm-talon/patrol_boat": {
+  "img": "01a26a1a-96d2-7241-a298-3c2f5fd54a28",
+  "img_done": true,
+  "model": "01a26a1a-fc28-73de-82c9-b3019ce18be2",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a1a-fc28-73de-82c9-b3019ce18be2"
+  ],
+  "status": "done"
+ },
+ "void-ace/pirate_fighter": {
+  "img": "01a26a1a-a9f7-7431-8c02-0849b05eb4b5",
+  "img_done": true,
+  "model": "01a26a1a-e763-7133-b943-c7e7baecb3d4",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a1a-e763-7133-b943-c7e7baecb3d4"
+  ],
+  "status": "done"
+ },
+ "void-ace/capital_cruiser": {
+  "img": "01a26a1a-e554-739b-9fd1-7cb0643c71d8",
+  "img_done": true,
+  "model": "01a26a1b-2339-77be-8cef-9bfbcbfd1811",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a1b-2339-77be-8cef-9bfbcbfd1811"
+  ],
+  "status": "done"
+ },
+ "void-ace/station_module": {
+  "img": "01a26a1b-06ca-7629-b66d-91139092d9b9",
+  "img_done": true,
+  "model": "01a26a1b-4498-751f-a04d-c7c3bfeee11e",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a1b-4498-751f-a04d-c7c3bfeee11e"
+  ],
+  "status": "done"
+ },
+ "scrap-dome/wreck_pile": {
+  "img": "01a26a1b-2f1b-7556-b5b5-36c96a97ae75",
+  "img_done": true,
+  "model": "01a26a1b-6d14-7069-af61-afdb9bdda0fb",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a1b-6d14-7069-af61-afdb9bdda0fb"
+  ],
+  "status": "done"
+ },
+ "scrap-dome/tire_stack": {
+  "img": "01a26a1b-5d68-750e-ac72-330339f0161e",
+  "img_done": true,
+  "model": "01a26a1b-9b04-7033-ae63-26ecca340240",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a1b-9b04-7033-ae63-26ecca340240"
+  ],
+  "status": "done"
+ },
+ "scrap-dome/oil_drums": {
+  "img": "01a26a1b-68de-7446-8221-acba500410cf",
+  "img_done": true,
+  "model": "01a26a1b-a6a3-744d-ac09-4b5e9c680cc9",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a1b-a6a3-744d-ac09-4b5e9c680cc9"
+  ],
+  "status": "done"
+ },
+ "scrap-dome/scrap_ramp": {
+  "img": "01a26a1b-748b-71ff-a4ce-8e2c0f1d49db",
+  "img_done": true,
+  "model": "01a26a1b-b35f-76a8-a562-f898b2bad17c",
+  "model_done": true,
+  "final": [
+   "image-to-3d",
+   "01a26a1b-b35f-76a8-a562-f898b2bad17c"
+  ],
+  "status": "done"
+ },
+ "dead-mans-hand/outlaw": {
+  "img": "01a26a1e-b919-72f7-ae0f-d0dcd65c9f38",
+  "img_done": true,
+  "model": "01a26a1e-ebd4-77cb-998c-74a369afe465",
+  "model_done": true,
+  "remesh": "01a26a1f-eb06-73c5-a811-4e01302bd702",
+  "remesh_done": true,
+  "final": [
+   "remesh",
+   "01a26a1f-eb06-73c5-a811-4e01302bd702"
+  ],
+  "rig": "01a26a20-53ca-700a-ab52-e8e40d2f17f2",
+  "rig_done": true,
+  "status": "done"
+ },
+ "dead-mans-hand/sheriff": {
+  "img": "01a26a1e-b96c-7771-ae70-9c254038c5d4",
+  "img_done": true,
+  "model": "01a26a1f-061f-73be-a0b6-7bcdf966c49b",
+  "model_done": true,
+  "remesh": "01a26a1f-fd7a-7194-8a6d-11fe2c592af5",
+  "remesh_done": true,
+  "final": [
+   "remesh",
+   "01a26a1f-fd7a-7194-8a6d-11fe2c592af5"
+  ],
+  "rig": "01a26a21-3c16-77da-9c50-0789cc267ece",
+  "rig_done": true,
+  "status": "done"
+ },
+ "dead-mans-hand/pinkerton": {
+  "img": "01a26a1e-b91c-755f-b206-6a6d2d0c40e2",
+  "img_done": true,
+  "model": "01a26a1e-e93c-73e6-9ffa-b9104eee1b38",
+  "model_done": true,
+  "remesh": "01a26a1f-e4df-7160-b461-524172ebfe41",
+  "remesh_done": true,
+  "final": [
+   "remesh",
+   "01a26a1f-e4df-7160-b461-524172ebfe41"
+  ],
+  "rig": "01a26a20-4d22-7085-ad1c-9d6396fd2b2a",
+  "rig_done": true,
+  "status": "done"
+ },
+ "dead-mans-hand/sharpshooter": {
+  "img": "01a26a1e-b96a-739c-bff6-cdcdc983d036",
+  "img_done": true,
+  "model": "01a26a1e-f04c-706d-bc47-5963e54e83de",
+  "model_done": true,
+  "remesh": "01a26a1f-ee4b-72ef-b931-1756c8426ce4",
+  "remesh_done": true,
+  "final": [
+   "remesh",
+   "01a26a1f-ee4b-72ef-b931-1756c8426ce4"
+  ],
+  "rig": "01a26a20-56bc-764d-9f0c-0314ed39fd7f",
+  "rig_done": true,
+  "status": "done"
+ }
+}
