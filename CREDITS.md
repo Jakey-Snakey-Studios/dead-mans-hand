@@ -13,3 +13,7 @@ Assets are added here as they are picked (CC0 or CC BY only).
 - Sound effects: Sonniss GDC Game Audio Bundle (royalty-free, no attribution required) — Pole Position (Desert Eagle .44), Dramatic Cat (SVD Dragunov, Saiga-12), Justsoundeffects (Steampunk Gadgets ricochets), DavidDumais (Explosion SFX Pack), UberDuo (Horsin' Around), Rescopic Sound (Distinct Whooshes), Mechanical Wave (Cardboard and Paper).
 - Particle textures: Kenney Particle Pack (CC0), see assets/fx/KENNEY-LICENSE.txt.
 - Animations: Meshy animation library on Jacob's account.
+
+## 0.2.0
+- More Sonniss GDC sounds (royalty-free, no attribution required): Pole Position (Desert Eagle .44 close and 65 m, Lynx .50 distant and shell drops, SPAS-12, magazine clicks), Dramatic Cat (SVD Dragunov, Saiga-12), Jake Fielding (Squeaky Gates), 344 Audio (Dog Vocalisations), UberDuo (Horsin' Around), Justsoundeffects (Forest Ambiences), BluezoneCorp (Tiny Gears, Industrial Lever Switch).
+- Ground: ambientCG Ground037 and Grass005 (CC0).

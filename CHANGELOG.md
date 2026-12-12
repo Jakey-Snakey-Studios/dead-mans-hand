@@ -1,5 +1,16 @@
 # Dead Man's Hand Changelog
 
+## 0.2.0 (Dec 12, 2026)
+Jacob's notes after his first full round:
+- **Moves:** outlaws run along a smooth curve instead of stopping at every tile, quicker; short hops into cover use a crouch-walk; runs ease into the cover crouch. The dynamite throw is quicker, with a smoking fuse you can follow.
+- **Sound:** every gun has its own recorded shot (close take plus a distant take) with a long echo off the buildings; the hammer cocks, the lever works and the shotgun pumps before each shot; reloads have recorded clicks and falling brass. Town ambience: gusting wind, birds, creaking signs and shutters, horses at the rails, dogs out past town (all from the Sonniss library).
+- **Camera:** rides along with whoever moves; every shot gets a different angle (over the shoulder pushing in, side-on, low hero angle); kills cut to a close slow-motion shot of the man going down; tap to hurry any cinematic.
+- **Free camera, Dead Eye too:** drag to pan, pinch to zoom, twist two fingers to turn, two-finger drag to tilt; mouse drag, right-drag and wheel; WASD/QE keys; gamepad sticks and triggers (A marks the lawman in the middle of the screen, X fires, B cancels).
+- **Idle life:** while waiting each man shifts his weight, glances down the street or checks his gun, each on his own timing.
+- **Graphics:** stronger sun and shadow, richer colour on buildings and props, dry cracked earth and burnt grass in the street, wagon ruts, hoofprints and straw, grass tufts; the tall orange glow at the bank is gone; lawman tags are clear white-on-dark (names only on the one you target); a soft gold or red light under every man so he stands out; closer camera.
+- **Flow:** quicker turn changes and banners, the lawmen turn runs faster, shorter holds on shots; on desktop the move path shows as you hover and one click moves; the move preview says Move or Dash, the cover there and how many lawmen could see you; the move area is drawn as clean borders with blue cover bars.
+- **Town:** the street runs on at both ends (assay office, livery, hotel, barber), more horses at the rails, lanterns, a poker table, a wagon, cacti and a telegraph line.
+
 ## 0.1.7 (Dec 12, 2026)
 Jacob's Review 2 notes:
 - "Gun not held right", "Elbows and gun", "Hand messed up?": new low-ready carry angled across the body (clears the knees in a crouch); the gun is rolled upright about the barrel every frame so the wrist can't twist.

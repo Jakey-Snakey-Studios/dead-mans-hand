@@ -49,7 +49,7 @@ body.play #hud{opacity:1}
 #turn{position:absolute;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);padding:.35em 2.2em .45em;text-align:center}
 #turn b{display:block;font-family:Rye,serif;font-weight:400;font-size:1.65em;color:#e6c27a;letter-spacing:.03em;line-height:1.1}
 #turn span{font-size:.8em;letter-spacing:.2em;text-transform:uppercase;color:var(--sand)}
-#job{position:absolute;top:max(8px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));padding:.55em .9em .6em;min-width:13em;background:#e9dcbf;color:#2a1a0e;border:2px solid #6b4a2c;border-radius:3px;box-shadow:0 6px 18px rgba(0,0,0,.45);transform:rotate(-1deg)}
+#job{position:absolute;z-index:2;top:max(8px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));padding:.55em .9em .6em;min-width:13em;background:#e9dcbf;color:#2a1a0e;border:2px solid #6b4a2c;border-radius:3px;box-shadow:0 6px 18px rgba(0,0,0,.45);transform:rotate(-1deg)}
 #job h2{margin:0;font-family:Rye,serif;font-weight:400;font-size:1.15em;color:var(--red)}
 #job p{margin:.25em 0 0;font-weight:600;font-size:.9em;display:flex;gap:.45em;align-items:center}
 #job p i{width:.9em;height:.9em;border:2px solid #2a1a0e;border-radius:2px;display:inline-block}
@@ -69,7 +69,8 @@ body.play #hud{opacity:1}
 .poster .ap{position:absolute;top:-.55em;right:-.4em;display:flex;gap:2px}.poster .ap u{width:.7em;height:.7em;border-radius:50%;background:var(--gold);border:1px solid #5b3e17;display:block}
 .poster{position:relative}
 .poster.on{transform:rotate(0) translateY(-.5em) scale(1.08);box-shadow:0 0 0 3px var(--gold),0 10px 22px rgba(0,0,0,.6)}
-#selInfo{position:absolute;left:50%;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 5.2em);transform:translateX(-50%);text-align:center;text-shadow:0 2px 6px #000,0 0 2px #000}
+#selInfo{position:absolute;left:50%;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 5.3em);transform:translateX(-50%);text-align:center;text-shadow:0 1px 3px #000;background:rgba(22,12,6,.82);border:1px solid rgba(201,168,120,.55);border-radius:5px;padding:.15em .9em .25em;white-space:nowrap}
+#selRole.bad{color:#ffb08a}
 #selName{font-family:Rye,serif;font-size:1.35em;color:#f0d6a0}#selRole{display:block;font-size:.8em;letter-spacing:.16em;text-transform:uppercase;color:var(--bone)}
 #actions{position:absolute;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:.45em;padding:.45em .55em}
 #actions button{width:3.9em;height:4.2em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.15em;background:linear-gradient(#4a3524,#2c1f15);border:1px solid #8b6a44;border-radius:4px;color:var(--bone);font-size:1em;padding:0;transition:transform .2s ease-out}
@@ -89,8 +90,10 @@ body.play #hud{opacity:1}
 .tag.o{font-size:.75em;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#dfe7f2}
 .tag.o img{width:1.5em;height:1.5em;filter:drop-shadow(0 1px 2px #000) brightness(1.05) sepia(.2) hue-rotate(170deg) saturate(2)}
 .tag.l{pointer-events:auto;cursor:pointer;flex-direction:column;gap:0;color:#f1d0c6}
-.tag.l .pct{font:700 1em Zilla,serif;background:rgba(40,12,8,.7);border:1px solid rgba(232,102,46,.5);border-radius:3px;padding:.05em .4em}
-.tag.l .nm{font-size:.7em;letter-spacing:.1em;text-transform:uppercase;opacity:.85}
+.tag.l .pct{font:700 1.05em Zilla,serif;color:#fff;background:rgba(22,10,6,.86);border:1.5px solid #e8662e;border-radius:4px;padding:.08em .5em;box-shadow:0 2px 6px rgba(0,0,0,.6)}
+.tag.l .pct:empty{display:none}
+.tag.l .nm{display:none;margin-top:.15em;font:700 .78em Zilla,serif;letter-spacing:.08em;text-transform:uppercase;color:#fff;background:rgba(22,10,6,.8);border-radius:3px;padding:.05em .45em}
+.tag.l.on .nm,.tag.l.marked .nm{display:block}
 .tag.l.on .pct{font-size:1.35em;background:var(--danger);color:#fff;border-color:#ffd2b0;box-shadow:0 0 14px rgba(232,102,46,.8)}
 @media (max-height:430px){#hud{--u:11px}#selInfo{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 5.7em)}#squad .poster{width:5.4em}#job{min-width:11em}}
 @media (max-width:900px) and (max-height:430px){#squad{transform-origin:left bottom;transform:scale(.88)}#de{height:7em}}
@@ -106,11 +109,11 @@ body.play #hud{opacity:1}
 #mute{position:absolute;right:max(10px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 3.6em);width:2.4em;height:2.4em;pointer-events:auto;background-image:url(assets/ui/heart-beats.svg);background-size:60%;background-repeat:no-repeat;background-position:center}
 #mute.off{opacity:.4}
 #turn.law b{color:#e98b74}
-#banner{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%) scale(.9);text-align:center;opacity:0;transition:all .3s ease-out;pointer-events:none;text-shadow:0 3px 10px #000,0 0 2px #000}
+#banner{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%) scale(.94);text-align:center;opacity:0;transition:opacity .18s ease-out,transform .18s ease-out;padding:.35em 2.4em .45em;background:linear-gradient(90deg,transparent,rgba(20,10,5,.78) 18%,rgba(20,10,5,.78) 82%,transparent);pointer-events:none;text-shadow:0 3px 10px #000,0 0 2px #000}
 #banner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
 #banner b{display:block;font-family:Rye,serif;font-weight:400;font-size:2.6em;color:#f0cf86}#banner.law b{color:#f08a70}
 #banner span{font-size:1em;letter-spacing:.18em;text-transform:uppercase}
-.tag .pips{display:flex;gap:2px;justify-content:center;margin-top:2px}.tag .pips em{width:.5em;height:.35em;background:#d34a35;border-radius:1px;box-shadow:0 0 2px #000}.tag .pips em.x{background:rgba(0,0,0,.45)}
+.tag .pips{display:flex;gap:2px;justify-content:center;margin-top:3px;padding:2px 3px;background:rgba(0,0,0,.55);border-radius:2px}.tag .pips em{width:.6em;height:.45em;background:#ff5a3c;border-radius:1px}.tag .pips em.x{background:rgba(0,0,0,.45)}
 .tag.o{flex-direction:column}.tag.o .row{display:flex;align-items:center;gap:.25em}.tag.o .pips em{background:#e6c27a}
 .tag.o.exposed .cv{color:#ffb08a}
 .tag.l.noshot .pct{opacity:.6;font-size:.8em}
@@ -178,7 +181,7 @@ body.cine .dtag{opacity:0}
 <div id="loading"><div id="loadFill"></div></div>
 <div id="changes"></div>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
-<script type="module" src="game.js?v=0.1.7"></script>
+<script type="module" src="game.js?v=0.2.0"></script>
 <script>window.JSS_CFG={slug:'dead-mans-hand',title:'#title:not(.gone)',orient:'landscape',uiSfx:true};</script>
 <!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
      1) Showcase chip: always top-right, title screen only, studio site only.
