@@ -6,8 +6,11 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 
-export const VERSION = '0.1.1';
+export const VERSION = '0.1.2';
 export const CHANGES = [
+  ['0.1.2', 'Gun handling: revolvers come up one-handed at eye line, rifles and shotguns to the shoulder with both hands, aimed at the target before every shot, with recoil.',
+    'Before a shot the camera shows the target with a status card (hit chance and cover), holds for the shot and result, then returns to your outlaw.',
+    'The bank door objective is now a labelled ring instead of a dashed square.'],
   ['0.1.1', 'Shot cam: the camera swings over the outlaw\'s shoulder for Dead Eye shots and shots that can drop a lawman.'],
   ['0.1.0', 'Playable: the Dry Creek bank job.',
     'Turn-based shootout: two actions each, move between cover, shoot with real hit chances, half and full cover, flanking.',
@@ -268,8 +271,9 @@ async function makeUnit(d) {
   const g = place(m, tx(i), tz(j), d.side === 'o' ? Math.PI : 0);
   const mixer = new THREE.AnimationMixer(m);
   const acts = {}; for (const c of gltf.animations) acts[c.name] = mixer.clipAction(c);
-  let hand = null; m.traverse(o => { if (o.isBone && o.name === 'RightHand') hand = o; });
-  const u = Object.assign({}, d, { g, m, mixer, acts, hand, i, j, max: d.hp, ap: 2, ammo: GUN[d.gun].ammo, alive: true, down: false, ow: false, hunker: false, cur: null, muzzle: null, tag: null });
+  const bones = {}; m.traverse(o => { if (o.isBone) bones[o.name] = o; });
+  const hand = bones.RightHand;
+  const u = Object.assign({}, d, { g, m, mixer, acts, hand, bones, aimW: 0, aimGoal: 0, aimAt: new THREE.Vector3(), kick: 0, i, j, max: d.hp, ap: 2, ammo: GUN[d.gun].ammo, alive: true, down: false, ow: false, hunker: false, cur: null, muzzle: null, tag: null });
   u.muzzle = await attachGun(hand, d.gun);
   units.push(u);
   setIdle(u, true);
@@ -311,6 +315,69 @@ function faceFoe(u) {
   u.faceTo = Math.atan2(best.g.position.x - u.g.position.x, best.g.position.z - u.g.position.z);
 }
 let timers = [], tweens = [], clock = 0;
+
+// ---------------------------------------------------------------------
+// Aiming: the arms are posed toward the target after the animation runs.
+// Revolver: one hand, arm out at eye line. Long guns: shouldered, left hand on the fore-end.
+// ---------------------------------------------------------------------
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3();
+const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
+function pointBone(bone, child, target, w) {
+  const bp = bone.getWorldPosition(_a), cp = child.getWorldPosition(_b);
+  const d0 = cp.sub(bp).normalize(), d1 = _c.copy(target).sub(bp).normalize();
+  _q1.setFromUnitVectors(d0, d1);
+  bone.getWorldQuaternion(_q2); _q1.multiply(_q2);
+  bone.parent.getWorldQuaternion(_q3).invert(); _q3.multiply(_q1);
+  bone.quaternion.slerp(_q3, w); bone.updateMatrixWorld(true);
+}
+function twoBoneIK(root, mid, end, target, pole, w) {
+  const rp = root.getWorldPosition(new THREE.Vector3()), mp = mid.getWorldPosition(new THREE.Vector3()), ep = end.getWorldPosition(new THREE.Vector3());
+  const la = rp.distanceTo(mp), lb = mp.distanceTo(ep);
+  const toT = target.clone().sub(rp); const c = clamp(toT.length(), Math.abs(la - lb) + 1e-3, la + lb - 1e-3); toT.normalize();
+  const cosA = clamp((la * la + c * c - lb * lb) / (2 * la * c), -1, 1), A = Math.acos(cosA);
+  const n = new THREE.Vector3().crossVectors(toT, pole.clone().sub(rp)).normalize();
+  if (n.lengthSq() < 1e-6) n.set(0, 1, 0);
+  const elbowDir = toT.clone().applyAxisAngle(n, -A);
+  let elbow = rp.clone().addScaledVector(elbowDir, la);
+  if (elbow.clone().sub(rp).dot(pole.clone().sub(rp)) < 0) elbow = rp.clone().addScaledVector(toT.clone().applyAxisAngle(n, A), la);
+  pointBone(root, mid, elbow, w);
+  pointBone(mid, end, rp.clone().addScaledVector(toT, c), w);
+}
+function applyAim(u, dt) {
+  u.aimW += (u.aimGoal - u.aimW) * Math.min(1, dt * (u.aimGoal ? 7 : 5));
+  u.kick *= Math.pow(0.0004, dt);
+  if (u.aimW < 0.01 || !u.alive || !u.bones.RightArm) return;
+  const B = u.bones, w = u.aimW;
+  u.m.updateMatrixWorld(true);
+  const sh = B.RightArm.getWorldPosition(new THREE.Vector3());
+  const chest = (B.Spine02 || B.Spine).getWorldPosition(new THREE.Vector3());
+  const aim = u.aimAt.clone().sub(sh).normalize();
+  const up = new THREE.Vector3(0, 1, 0), right = new THREE.Vector3().crossVectors(aim, up).normalize();
+  // Turn the chest a little toward the target
+  if (B.Spine02) { const sp = B.Spine02; const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(sp.getWorldQuaternion(new THREE.Quaternion())); }
+  const long = u.gun !== 'revolver';
+  let handT;
+  if (!long) handT = sh.clone().addScaledVector(aim, 0.56).addScaledVector(up, 0.04);
+  else handT = sh.clone().addScaledVector(aim, 0.22).addScaledVector(right, -0.17).addScaledVector(up, 0.03);
+  // Recoil: the hand kicks back and up
+  handT.addScaledVector(aim, -0.06 * u.kick).addScaledVector(up, 0.05 * u.kick);
+  const poleR = sh.clone().addScaledVector(up, -0.6).addScaledVector(right, long ? 0.45 : 0.25).addScaledVector(aim, -0.3);
+  twoBoneIK(B.RightArm, B.RightForeArm, B.RightHand, handT, poleR, w);
+  // Turn the hand so the barrel lines up with the target
+  const hp = B.RightHand.getWorldPosition(new THREE.Vector3()), mz = u.muzzle.getWorldPosition(new THREE.Vector3());
+  const tgt = u.aimAt.clone().addScaledVector(up, 0.35 * u.kick);
+  const d0 = mz.sub(hp).normalize(), d1 = tgt.sub(hp).normalize();
+  const q = new THREE.Quaternion().setFromUnitVectors(d0, d1).multiply(B.RightHand.getWorldQuaternion(new THREE.Quaternion()));
+  const lq = B.RightHand.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q);
+  B.RightHand.quaternion.slerp(lq, w); B.RightHand.updateMatrixWorld(true);
+  // Left hand on the fore-end of a long gun
+  if (long && B.LeftArm) {
+    const hp2 = B.RightHand.getWorldPosition(new THREE.Vector3()), mz2 = u.muzzle.getWorldPosition(new THREE.Vector3());
+    const fore = hp2.clone().lerp(mz2, 0.42).addScaledVector(up, -0.04);
+    const poleL = B.LeftArm.getWorldPosition(new THREE.Vector3()).addScaledVector(up, -0.6).addScaledVector(right, -0.4);
+    twoBoneIK(B.LeftArm, B.LeftForeArm, B.LeftHand, fore, poleL, w);
+  }
+}
 const wait = ms => new Promise(r => timers.push({ t: clock + ms / 1000, r }));
 
 // =====================================================================
@@ -377,38 +444,52 @@ async function reactionFire(mover) {
 async function shoot(a, t, mod = 0) {
   if (!a.alive || !t.alive) return false;
   const p = clamp(hitChance(a, t) + mod, 0, 95);
+  // 1) Show the target and its status before anything happens
+  focusOn(t); focusSpeed = 4.5;
+  callout(t, a, p);
+  await wait(deadEye.firing ? 450 : 850);
+  // 2) The shooter rises, turns and brings the gun up on the target
   focusOn(a, t);
   a.faceTo = Math.atan2(t.g.position.x - a.g.position.x, t.g.position.z - a.g.position.z);
-  // Shot cam: over the shooter's shoulder for Dead Eye shots and shots that can kill
   const lethal = t.hp <= GUN[a.gun].dmg[1] + (flanked(a, t) ? 2 : 0);
   if (a.side === 'o' && (deadEye.firing || (lethal && p >= 35))) shotCam(a, t);
-  play(a, CLIP.aim, { loop: false, from: AIM_FROM, fade: 0.12 });
-  await wait((AIM_FIRE - AIM_FROM) * 1000);
-  if (!a.alive) return false;
+  play(a, CLIP.alert, { fade: 0.25 });   // rise out of cover into a steady stance; the arms are posed on top
+  a.aimAt.set(t.g.position.x, t.h * 0.68, t.g.position.z); a.aimGoal = 1;
+  await wait(650);
+  if (!a.alive) { a.aimGoal = 0; return false; }
+  // 3) Fire
   const hit = Math.random() * 100 < p;
   a.ammo = Math.max(0, a.ammo - 1);
   const from = a.muzzle.getWorldPosition(new THREE.Vector3());
   const to = new THREE.Vector3(t.g.position.x, t.h * rnd(0.55, 0.8), t.g.position.z);
   if (!hit) { to.x += rnd(-1.2, 1.2); to.y += rnd(-0.4, 0.8); to.z += rnd(-1.2, 1.2); }
   muzzleFx(from, to, a.gun); GUNSFX[a.gun](); shake(a.gun === 'shotgun' ? 0.25 : 0.14);
+  a.kick = a.gun === 'revolver' ? 1 : 0.7;
   await wait(70);
-  let killed = false;
+  let killed = false, result;
   if (hit) {
     const { d, crit } = damageRoll(a, t);
     t.hp = Math.max(0, t.hp - d);
     bloodFx(to);
+    result = (crit ? 'Critical  ' : 'Hit  ') + '-' + d;
     floatText(t, (crit ? 'Critical  ' : '') + '-' + d, crit ? '#ffcf6a' : '#ff8a70');
     if (a.side === 'o' && !deadEye.firing) deadEye.meter = Math.min(100, deadEye.meter + 22);
-    if (t.hp <= 0) { killed = true; hitStop(50); await downUnit(t); }
+    if (t.hp <= 0) { killed = true; result = 'Down'; hitStop(50); downUnit(t); }
     else { play(t, CLIP.hit, { loop: false, fade: 0.08 }); wait(1300).then(() => setIdle(t)); }
   } else {
     const c = coverAt(t.i, t.j, a.g.position.x, a.g.position.z);
     if (c) { sfx('wood', 0.55, rnd(0.9, 1.2), to); splinterFx(to); } else { sfx('ricochet' + (1 + (Math.random() * 3 | 0)), 0.5, rnd(0.9, 1.1), to); dustFx(to); }
-    floatText(t, 'Missed', '#e8e0d0');
+    floatText(t, 'Missed', '#e8e0d0'); result = 'Missed';
   }
-  await wait(killed ? 900 : 450);
+  callout(t, a, p, result);
+  // 4) Hold on the result, lower the gun, then hand the camera back
+  await wait(killed ? 1000 : 650);
+  a.aimGoal = 0;
+  await wait(300);
   if (a.alive) setIdle(a);
-  camOverride = null; document.body.classList.remove('cine');
+  camOverride = null; document.body.classList.remove('cine'); callout(null);
+  focusSpeed = 2.2;
+  if (game.side === 'o' && game.sel && game.sel.alive) focusOn(game.sel);
   hud.refresh();
   return killed;
 }
@@ -532,6 +613,16 @@ let shakeA = 0, hitStopT = 0;
 const shake = a => { shakeA = Math.max(shakeA, a); };
 const hitStop = ms => { hitStopT = ms / 1000; };
 const floats = [];
+// Status card over the target of a shot: hit chance, cover, then the result
+let calloutOn = null;
+function callout(t, a, p, result) {
+  const el = document.getElementById('callout');
+  calloutOn = t;
+  if (!t) { el.classList.remove('on'); return; }
+  const c = coverAt(t.i, t.j, a.g.position.x, a.g.position.z);
+  el.className = 'on ' + (t.side === 'o' ? 'mine' : 'law') + (result ? ' res' : '');
+  el.innerHTML = `<b>${t.name}</b><span class="pc">${result || p + '%'}</span><span class="cv">${result ? `${t.hp}/${t.max} Health` : (c === 2 ? 'Full Cover' : c ? 'Half Cover' : 'Flanked · No Cover') + (t.hunker ? ' · Hunkered' : '')}</span><i>${a.name}</i>`;
+}
 function floatText(u, text, color) {
   const d = document.createElement('div'); d.className = 'ftxt'; d.textContent = text; d.style.color = color;
   $('#tags').appendChild(d);
@@ -576,9 +667,6 @@ function drawTiles() {
     preview.path.forEach(([i, j], n) => n ? g.lineTo(i * 32 + 16, j * 32 + 16) : g.moveTo(i * 32 + 16, j * 32 + 16)); g.stroke();
     const [i, j] = preview.path[preview.path.length - 1]; g.lineWidth = 3; g.strokeRect(i * 32 + 3, j * 32 + 3, 26, 26);
   }
-  if (game.vault < 3 && doorTile) {
-    const [i, j] = doorTile; g.strokeStyle = game.vault === 2 ? '#7fe07f' : '#e8662e'; g.lineWidth = 3; g.setLineDash([6, 4]); g.strokeRect(i * 32 + 3, j * 32 + 3, 26, 26); g.setLineDash([]);
-  }
   tileTex.needsUpdate = true;
 }
 const ringMat = new THREE.MeshBasicMaterial({ color: 0xd4a940, transparent: true, opacity: 0.95, depthWrite: false });
@@ -589,6 +677,8 @@ aimLine.renderOrder = 5; scene.add(aimLine);
 // Objective marker over the bank door
 const doorMark = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.6, 4), new THREE.MeshBasicMaterial({ color: 0xe8662e }));
 doorMark.rotation.x = Math.PI; scene.add(doorMark);
+const doorRing = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.05, 48), new THREE.MeshBasicMaterial({ color: 0xe8662e, transparent: true, depthWrite: false }));
+doorRing.rotation.x = -Math.PI / 2; doorRing.position.y = 0.035; scene.add(doorRing);
 
 // =====================================================================
 // HUD
@@ -687,6 +777,19 @@ const hud = {
       u.tag.style.display = vis ? '' : 'none';
       if (vis) u.tag.style.transform = `translate(${(v.x * 0.5 + 0.5) * W}px,${(-v.y * 0.5 + 0.5) * H}px) translate(-50%,-100%)`;
     }
+    if (doorTile) {
+      const dl = document.getElementById('doorTag');
+      v.set(tx(doorTile[0]), 2.6, tz(doorTile[1])).project(camera);
+      const vis = doorMark.visible && camBlend < 0.3 && v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1;
+      dl.style.display = vis ? '' : 'none';
+      if (vis) dl.style.transform = `translate(${(v.x * 0.5 + 0.5) * W}px,${(-v.y * 0.5 + 0.5) * H}px) translate(-50%,-100%)`;
+    }
+    if (calloutOn) {
+      const el = document.getElementById('callout');
+      v.set(calloutOn.g.position.x, calloutOn.h + 0.55, calloutOn.g.position.z).project(camera);
+      const x = clamp((v.x * 0.5 + 0.5) * W, 90, W - 90), y = clamp((-v.y * 0.5 + 0.5) * H, 110, H - 60);
+      el.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
+    }
     for (let n = floats.length - 1; n >= 0; n--) {
       const f = floats[n]; f.t += 1 / 60; v.copy(f.p); v.y += f.t * 0.9; v.project(camera);
       f.d.style.transform = `translate(${(v.x * 0.5 + 0.5) * W}px,${(-v.y * 0.5 + 0.5) * H}px) translate(-50%,-100%)`;
@@ -704,8 +807,12 @@ function updateAim() {
     aimGeo.setFromPoints([new THREE.Vector3(s.g.position.x, s.h * 0.72, s.g.position.z), new THREE.Vector3(t.g.position.x, t.h * 0.72, t.g.position.z)]);
     aimLine.computeLineDistances();
   }
-  doorMark.visible = !!doorTile && game.vault !== 1 && game.vault < 3;
-  if (doorTile) { doorMark.position.set(tx(doorTile[0]), 2.1, tz(doorTile[1])); doorMark.material.color.set(game.vault === 2 ? 0x7fe07f : 0xe8662e); }
+  doorMark.visible = doorRing.visible = !!doorTile && game.vault !== 1 && game.vault < 3;
+  if (doorTile) {
+    doorMark.position.set(tx(doorTile[0]), 2.1, tz(doorTile[1])); doorRing.position.x = tx(doorTile[0]); doorRing.position.z = tz(doorTile[1]);
+    const col = game.vault === 2 ? 0x7fe07f : 0xe8662e; doorMark.material.color.set(col); doorRing.material.color.set(col);
+    const dl = document.getElementById('doorTag'); dl.textContent = game.vault === 2 ? 'Vault Open · Grab The Money' : 'Bank Door · Plant Charge'; dl.classList.toggle('open', game.vault === 2);
+  }
 }
 function banner(text, sub, cls = '') {
   const b = $('#banner'); b.className = 'show ' + cls; b.querySelector('b').textContent = text; b.querySelector('span').textContent = sub || '';
@@ -960,14 +1067,15 @@ function shotCam(a, t) {
   document.body.classList.add('cine');
 }
 const focus = new THREE.Vector3(1.6, 0.6, -0.4); focus.target = focus.clone();
+let focusSpeed = 2.2;
 function focusOn(a, b) {
   if (!a) return;
-  const p = a.g.position.clone(); if (b) p.lerp(b.g.position, 0.4);
+  const p = a.g.position.clone(); if (b) p.lerp(b.g.position, 0.45);
   focus.target.set(clamp(p.x * 0.7 + 1, -12, 14), 0.6, clamp(p.z * 0.5 - 0.6, -4, 3));
 }
 function placeCamera(dt) {
   cam.t += dt;
-  focus.lerp(focus.target, Math.min(1, dt * 2.2));
+  focus.lerp(focus.target, Math.min(1, dt * focusSpeed));
   const asp = innerWidth / innerHeight;
   camera.fov = asp < 1 ? 62 : asp < 1.5 ? 46 : 38;
   const yaw = 0.2 + cam.yaw + Math.sin(cam.t * 0.12) * 0.04, pitch = 0.7 + cam.pitch;
@@ -1024,6 +1132,7 @@ function step(dt) {
   clock += gdt;
   for (const u of units) {
     u.mixer.update(gdt);
+    applyAim(u, gdt);
     if (u.faceTo !== undefined && u.alive) { let d = u.faceTo - u.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); u.g.rotation.y += d * Math.min(1, gdt * 8); }
   }
   for (let n = tweens.length - 1; n >= 0; n--) { const w = tweens[n]; const k = Math.min(1, (clock - w.t0) / w.dur); w.f(k); if (k >= 1) { tweens.splice(n, 1); w.r && w.r(); } }
@@ -1034,6 +1143,7 @@ function step(dt) {
   placeCamera(dt);
   ringMat.opacity = 0.7 + 0.25 * Math.sin(cam.t * 4);
   doorMark.position.y = 2.1 + Math.sin(cam.t * 3) * 0.15; doorMark.rotation.y += dt;
+  doorRing.material.opacity = 0.55 + 0.4 * Math.sin(cam.t * 3);
 }
 function frame(now) {
   requestAnimationFrame(frame);
@@ -1092,6 +1202,7 @@ window.__dmh = {
   tapTile(i, j) { const v = new THREE.Vector3(tx(i), 0, tz(j)).project(camera); tapGround((v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight); },
   auto(on) { game.auto = on; if (on && game.side === 'o' && !game.busy) autoOutlaws(); },
   deadEyeFire, toggleDeadEye, tapEnemy: id => tapEnemy(units.find(u => u.id === id)),
+  shoot: (a, t) => shoot(units.find(u => u.id === a), units.find(u => u.id === t)),
 };
 window.__mi = {
   G: { get manual() { return manual; }, set manual(v) { manual = v; }, get state() { return game.over ? 'end' : game.state; } },

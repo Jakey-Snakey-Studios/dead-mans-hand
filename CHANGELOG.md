@@ -1,5 +1,10 @@
 # Dead Man's Hand Changelog
 
+## 0.1.2 — 2026-12-12
+- Gun handling (Jacob's playtest): shooters rise into a steady stance and aim before firing. Revolvers come up one-handed at eye line, rifles and shotguns to the shoulder with the left hand on the fore-end, all lined up on the target, with recoil.
+- Shot camera flow: the camera shows the target first with a status card (hit chance, cover, flanked), holds for the shot and the result (hit, damage, health left), then returns to your outlaw.
+- The bank door objective is a pulsing labelled ring ("Bank Door · Plant Charge") instead of a dashed square.
+
 ## 0.1.1 — 2026-12-12
 - Shot cam: over-the-shoulder camera for Dead Eye shots and shots that can drop a lawman; the HUD steps aside for the shot.
 
