@@ -1,6 +1,6 @@
 # Dead Man's Hand Backlog
 
-Stage: Vertical Slice → Alpha   Current version: 0.6.1
+Stage: Vertical Slice → Alpha   Current version: 0.6.2
 
 Jacob's verdict after a full round (Dec 12, 2026): "I liked it. We can really do something here."
 
@@ -9,6 +9,8 @@ Target devices (Jacob, Dec 12 15:14): higher-end iOS (iPad Pro / iPad Air M-seri
 Polish means (Jacob, Dec 12 15:52): check textures for breaks and lighting; check models for disconnected parts and accessories; smooth motion and gameplay; camera work and shaders consistent throughout. Ask "does it look like it's supposed to, and what is it supposed to look like?", compare with RDR2, Hard West, Desperados III and XCOM. Polished = finished and release-ready; say so when it isn't.
 
 ## P1 (Fix Now)
+- [ ] Revolver hold: in the aim pose the revolver can float clear of an open hand (IK on top of the Meshy 'Alert' clip). Fix with a retargeted Mixamo pistol aim and shoot clip (no pistol pack in Game Assets yet; needs Jacob's Adobe sign-in to download) — Dec 12, QA
+- [ ] Bloom: built in (`?bloom`), but it greyed the move-grid overlay; keep the overlay out of the bloomed pass (or render it after OutputPass) before turning it on — Dec 12, QA
 - [ ] Jacob's iPad mini sign-off of 0.2.0: free camera feel (drag/pinch/twist), shot and kill cameras, new sounds — Dec 12, QA
 
 ## P2 (Jacob Asked)
@@ -68,6 +70,7 @@ Jacob asked "let's add more". Pick any; each is a MINOR version.
   - Dusk and night jobs (lantern light, muzzle flashes light the street), rain and mud (slower moves, quieter footsteps), dust storms (shorter sight lines).
 
 ## Done
+- [x] 1024 px textures on the characters and guns (from the Meshy masters) — 0.6.2
 - [x] Long guns use recorded Pro Rifle Pack motion (idle, aim, crouch, walk, run) on every rifle and shotgun carrier — 0.6.1
 - [x] Graphics polish pass 1: weathered wood and tin detail, contact shadows, boardwalk, debris, edge-faded street wear, warm/cool light, dust haze, sun and lantern glow, film grade, hanging smoke, footfall dust, aged-paper posters and shot card; high/low device settings — 0.6.0
 - [x] Flow quick wins: action camera only on key shots, off-screen lawmen at double speed, hold to fast-forward — 0.5.4

@@ -1,5 +1,12 @@
 # Dead Man's Hand Changelog
 
+## 0.6.2 (Dec 12, 2026)
+Asset pass, step 1:
+- The eight characters and three guns now carry 1024 px textures (colour, normal, roughness/metal) instead of 512. They are taken from the Meshy masters in Game Assets and fitted onto the same game meshes (same UVs). Checked in close-up: no seams or shifts.
+- Bloom (UnrealBloomPass, threshold 0.92, high-end devices only) is built in but **off by default**: in testing it greyed the move-grid overlay. Try it with `?bloom` on the address.
+- **Not done:** the Blender pass (normals and smoothing, lumpy geometry, gun grip pivots, 2048 re-bakes, LODs). Jacob's Blender has a work file open (an SSB Vaughan machine model), and the pass would mean importing models into that unsaved file, so I held off. It's best done with a fresh Blender window.
+- **Not done:** the revolver hold is still wrong: the gun can float off an open hand in the aim pose. The Meshy "Cowboy Quick Draw" clip isn't usable as an aim pose, and the library has no pistol pack (see BACKLOG.md).
+
 ## 0.6.1 (Dec 12, 2026)
 Recorded gun clips, step 1 (long guns):
 - Seven clips from Mixamo's Pro Rifle Pack (Jacob's Game Assets library) retargeted onto each Meshy rig that carries a rifle or shotgun (Mae, Elias, Deputy Pike, Agent Brand, Agent Crowe): idle, idle aiming, idle crouching, crouching aiming, walk, crouch walk and run. Made with the Major Invasion retarget tool (tools/retarget), saved in assets/anim/<character>_rifle.json (about 260 KB each).

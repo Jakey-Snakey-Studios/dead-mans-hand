@@ -5,9 +5,14 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.6.1';
+export const VERSION = '0.6.2';
 export const CHANGES = [
+  ['0.6.2', 'Sharper characters and guns: the outlaws, lawmen and the three guns now use 1024 px textures (were 512).'],
   ['0.6.1', 'Rifles and shotguns are now carried, shouldered and aimed with recorded rifle motion (idle, aim, crouch, walk and run), not posed arms: the stock sits in the shoulder, the cheek on the stock and both hands on the gun.'],
   ['0.6.0', 'Graphics: weathered wood grain and grime on every building, tin roofs, dirt splashed up the walls, deeper signs, a boardwalk, loose boards along the walls, soft contact shadows under every man, a street with no hard edges, warm sun and cool shade, dust haze, a soft glow round the sun and the lanterns, a mild western grade.', 'Muzzle smoke hangs in the air; boots kick up dust when men run; the Wanted posters and the shot card are on aged paper with Rye lettering.', 'Sharper on high-end iPads and iPhones (bigger shadows, higher resolution); older devices get a lighter setting automatically.'],
   ['0.5.4', 'Flow: the action camera is kept for the shots that matter (likely kills, Dead Eye, quickdraws, Fan Hammer, Both Barrels, a lawman with a real chance on you); everyday shots stay overhead.', 'Lawmen who move off screen move at double speed. Hold a finger down (or Space) to fast-forward the lawmen turn or any cinematic; tap to skip the camera.'],
@@ -1982,7 +1987,16 @@ function pick(x, y) {
 // =====================================================================
 // Main loop
 // =====================================================================
-function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+// Bloom (high-end devices only): a high threshold, so only the sun, lanterns, muzzle flashes and dynamite glow
+let composer = null;
+if (HIGH && /bloom/.test(location.search + location.hash)) {   // off by default: it greyed the move grid; try with ?bloom
+  composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.42, 0.55, 0.92); composer.addPass(bloom);
+  composer.addPass(new OutputPass());
+}
+const draw = () => composer ? composer.render() : renderer.render(scene, camera);
+function resize() { renderer.setSize(innerWidth, innerHeight, false); if (composer) composer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 let manual = false, last = performance.now(), introGoal = 1;
 function step(dt) {
@@ -2017,7 +2031,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   if (manual) return;
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  step(dt); hud.place(); renderer.render(scene, camera);
+  step(dt); hud.place(); draw();
 }
 function start() {
   if (game.state === 'play') return;
@@ -2175,7 +2189,7 @@ requestAnimationFrame(frame);
 // Test hooks
 window.__dmh = {
   ready: false, THREE, scene, camera, renderer, units, game, deadEye, GUN, react: hitReact, down: downUnit,
-  manual(on) { manual = on; }, tick(dt) { step(dt); hud.place(); }, render() { hud.place(); renderer.render(scene, camera); },
+  manual(on) { manual = on; }, tick(dt) { step(dt); hud.place(); }, render() { hud.place(); draw(); },
   start, select: id => select(units.find(u => u.id === id)), target: id => { game.tgt = units.find(u => u.id === id); hud.refresh(); },
   act, endTurn: () => endPlayerTurn(), skipIntro() { cam.intro = 0; introGoal = 0; }, look(y, p) { cam.yaw = y; cam.pitch = p; },
   setCam(p, l) { manual = true; camera.position.set(...p); camera.lookAt(...l); }, hitChance,
@@ -2196,5 +2210,5 @@ window.__mi = {
   get P() { const u = game.sel || units[0]; return { x: u ? u.g.position.x : 0, z: u ? u.g.position.z : 0 }; },
   get EN() { return units.filter(u => u.side === 'l' && u.alive); },
   R: renderer,
-  tick(dt) { step(dt); hud.place(); renderer.render(scene, camera); },
+  tick(dt) { step(dt); hud.place(); draw(); },
 };
