@@ -1,5 +1,11 @@
 # Dead Man's Hand Changelog
 
+## 0.1.7 (Dec 12, 2026)
+Jacob's Review 2 notes:
+- "Gun not held right", "Elbows and gun", "Hand messed up?": new low-ready carry angled across the body (clears the knees in a crouch); the gun is rolled upright about the barrel every frame so the wrist can't twist.
+- "Stop it from going into the T pose before falling": dropped 'Shot and Fall Backward' (arms out in a T) and the broken 'Shot and Fall Forward'.
+- Deaths and hits from cover: falls start from the low part of each clip with a longer blend; recorded hit clips are skipped in cover so nobody stands up.
+
 ## 0.1.6 (Dec 12, 2026)
 - Fix: hit jolts on bones the current clip doesn't animate (Spine, legs in cover) piled up each frame and left bodies folded. Offsets are now undone every frame.
 

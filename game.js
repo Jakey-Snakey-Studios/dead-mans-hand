@@ -6,8 +6,11 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 
-export const VERSION = '0.1.6';
+export const VERSION = '0.1.7';
 export const CHANGES = [
+  ['0.1.7', 'Long guns held properly in cover and on the move: low ready across the body, both hands on the gun, the gun kept upright (no twisted wrists).',
+    'No more standing up to die: lawmen shot in cover fall from the crouch, and hits in cover stay in cover.',
+    'Removed the arms-out "T" death fall; head shots now drop backward clutching.'],
   ['0.1.6', 'Fix: a gut or leg hit no longer leaves the body stuck bent over; every hit now springs back.'],
   ['0.1.5', 'Hits land where the bullet does: head shots snap the head back, chest hits stagger and twist, gut shots double them over, leg shots buckle a knee.',
     'Each gun hits differently: the revolver is a sharp twitch, the rifle spins them off line, the shotgun throws them back.',
@@ -455,14 +458,16 @@ function applyAim(u, dt) {
   u.m.updateMatrixWorld(true);
   const sh = B.RightArm.getWorldPosition(new THREE.Vector3());
   const ry = u.g.rotation.y, fwd = new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry));
-  const carry = sh.clone().addScaledVector(fwd, 2.2); carry.y = sh.y - 1.6;
+  const rightW = new THREE.Vector3().crossVectors(fwd, UP).normalize();
+  // Low ready: muzzle forward, about 30 degrees down and angled across the body, so it clears the knees in a crouch
+  const carry = sh.clone().addScaledVector(fwd, 1.5).addScaledVector(rightW, -0.75); carry.y = sh.y - 0.8;
   const aimPt = carry.lerp(u.aimAt, u.aimW);
   const aim = aimPt.clone().sub(sh).normalize();
   const up = new THREE.Vector3(0, 1, 0), right = new THREE.Vector3().crossVectors(aim, up).normalize();
   let handT;
   if (!long) handT = sh.clone().addScaledVector(aim, 0.56).addScaledVector(up, 0.04);
   else {
-    const ready = sh.clone().addScaledVector(fwd, 0.18).addScaledVector(right, 0.02).addScaledVector(up, -0.42);   // low ready, at the hip
+    const ready = sh.clone().addScaledVector(fwd, 0.24).addScaledVector(rightW, -0.02).addScaledVector(up, -0.36);   // low ready, by the hip
     const shoulder = sh.clone().addScaledVector(aim, 0.22).addScaledVector(right, -0.17).addScaledVector(up, 0.03);
     handT = ready.lerp(shoulder, u.aimW);
   }
@@ -477,6 +482,19 @@ function applyAim(u, dt) {
   const q = new THREE.Quaternion().setFromUnitVectors(d0, d1).multiply(B.RightHand.getWorldQuaternion(new THREE.Quaternion()));
   const lq = B.RightHand.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q);
   B.RightHand.quaternion.slerp(lq, w); B.RightHand.updateMatrixWorld(true);
+  // Keep the gun upright: roll it about the barrel so its top faces up (stops the wrist twisting)
+  {
+    const piv = u.muzzle.parent, hp3 = B.RightHand.getWorldPosition(new THREE.Vector3());
+    const bar = u.muzzle.getWorldPosition(new THREE.Vector3()).sub(hp3).normalize();
+    const gUp = new THREE.Vector3(0, 1, 0).applyQuaternion(piv.getWorldQuaternion(new THREE.Quaternion()));
+    const want = UP.clone().addScaledVector(bar, -UP.dot(bar)).normalize();
+    gUp.addScaledVector(bar, -gUp.dot(bar)).normalize();
+    let ang = Math.acos(clamp(gUp.dot(want), -1, 1)); if (new THREE.Vector3().crossVectors(gUp, want).dot(bar) < 0) ang = -ang;
+    if (Number.isFinite(ang)) {
+      const rq = new THREE.Quaternion().setFromAxisAngle(bar, ang * w).multiply(B.RightHand.getWorldQuaternion(new THREE.Quaternion()));
+      B.RightHand.quaternion.copy(B.RightHand.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(rq)); B.RightHand.updateMatrixWorld(true);
+    }
+  }
   // Left hand on the fore-end of a long gun
   if (long && B.LeftArm) {
     const hp2 = B.RightHand.getWorldPosition(new THREE.Vector3()), mz2 = u.muzzle.getWorldPosition(new THREE.Vector3());
@@ -587,7 +605,8 @@ async function shoot(a, t, mod = 0) {
       hitReact(t, a.g.position, zone, a.gun);
       knockback(t, a.g.position, a.gun === 'shotgun' ? 0.4 : zone === 'leg' ? 0.05 : 0.15, 0.25);
       // Body hits also play a recorded reaction; head and leg hits stay procedural so they read differently
-      if (zone === 'chest' || zone === 'gut' || a.gun === 'shotgun')
+      const crouchedT = t.cur && t.cur.getClip().name === CLIP.cover;   // a recorded hit would stand him up out of cover
+      if (!crouchedT && (zone === 'chest' || zone === 'gut' || a.gun === 'shotgun'))
         play(t, (zone === 'gut' ? clipLike(t, 'Hit Reaction to Waist') : clipLike(t, 'Gunshot Reaction', 'Hit Reaction', 'Hit Reaction 1')) || CLIP.hit, { loop: false, fade: 0.06, speed: rnd(0.95, 1.15) });
       wait(1300).then(() => { if (t.alive) { snapToTile(t); setIdle(t); } });
     }
@@ -620,21 +639,24 @@ async function downUnit(t, from, zone = 'chest', gun = 'revolver') {
   const facing = new THREE.Vector3(Math.sin(t.g.rotation.y), 0, Math.cos(t.g.rotation.y));
   const front = toShooter.dot(facing) > 0, heavy = gun === 'shotgun' || gun === 'blast';
   let clip, speed = rnd(0.95, 1.1), push = rnd(0.5, 0.9);
-  if (!front) clip = clipLike(t, 'Shot in the Back and Fall', 'Shot and Fall Forward');
-  else if (heavy) { clip = clipLike(t, 'Shot and Fall Backward', 'dying backwards'); push = rnd(1.3, 1.8); speed = 1.15; }
-  else if (zone === 'head') { clip = clipLike(t, 'Shot and Fall Backward'); speed = 1.3; push = 0.3; }
-  else if (zone === 'gut') { clip = clipLike(t, 'Fall Dead from Abdominal Injury'); push = 0.2; }
-  else if (zone === 'leg') { clip = clipLike(t, 'Shot and Slow Fall Backward', 'dying backwards'); push = 0.25; }
-  else clip = clipLike(t, 'dying backwards', 'Shot and Slow Fall Backward', 'Shot and Fall Backward');
+  // Never 'Shot and Fall Backward' (arms fly out in a T) or 'Shot and Fall Forward' (starts on the ground)
+  if (!front) clip = clipLike(t, 'Shot in the Back and Fall');
+  else if (heavy) { clip = clipLike(t, 'dying backwards'); push = rnd(1.3, 1.8); speed = 1.15; }
+  else if (zone === 'head') { clip = clipLike(t, 'dying backwards'); speed = 1.3; push = 0.3; }
+  else if (zone === 'gut' || zone === 'leg') { clip = clipLike(t, 'Fall Dead from Abdominal Injury'); push = 0.2; }
+  else clip = clipLike(t, 'dying backwards', 'Shot and Slow Fall Backward');
+  // From a crouch, start each fall where the body is already low, so nobody stands up to die
+  const crouched = t.cur && t.cur.getClip().name === CLIP.cover;
+  const from0 = !crouched ? 0 : clip === 'Fall Dead from Abdominal Injury' ? 0.85 : clip === 'Shot in the Back and Fall' ? 0.75 : heavy ? 0.7 : 0.55;
   clip = clip || CLIP.die;
   t.faceTo = undefined;
-  const act = play(t, clip, { loop: false, fade: 0.05, speed });
+  const act = play(t, clip, { loop: false, fade: crouched ? 0.22 : 0.08, speed, from: from0 });
   hitReact(t, from, zone, gun);
   knockback(t, from, push, heavy ? 0.55 : 0.45);
   dropGun(t); bloodPool(t);
   if (t.tag) t.tag.style.display = 'none';
   // Landing: a puff of dust and a settle through the spine and head, so the body lands instead of freezing in pose
-  const land = act ? act.getClip().duration / speed * (clip === 'Fall Dead from Abdominal Injury' ? 0.8 : 0.62) : 1;
+  const land = act ? (act.getClip().duration * (clip === 'Fall Dead from Abdominal Injury' ? 0.8 : 0.62) - from0) / speed : 1;
   wait(land * 1000).then(() => {
     const { fold } = axesFor(t, from);
     dustFx(new THREE.Vector3(t.g.position.x, 0, t.g.position.z)); sfx('wood', 0.25, rnd(0.55, 0.7), t.g.position);
@@ -661,7 +683,7 @@ async function explode(at, radius, dmg) {
   rebuildGrid();
   for (const o of units.filter(o => o.alive && Math.hypot(o.g.position.x - at.x, o.g.position.z - at.z) < radius * TS)) {
     o.hp = Math.max(0, o.hp - dmg); floatText(o, '-' + dmg, '#ffb070');
-    if (o.hp <= 0) downUnit(o, at, 'chest', 'blast'); else { hitReact(o, at, 'chest', 'blast'); knockback(o, at, 0.6, 0.3); play(o, CLIP.hit, { loop: false }); wait(1200).then(() => { if (o.alive) { snapToTile(o); setIdle(o); } }); }
+    if (o.hp <= 0) downUnit(o, at, 'chest', 'blast'); else { hitReact(o, at, 'chest', 'blast'); knockback(o, at, 0.6, 0.3); if (!(o.cur && o.cur.getClip().name === CLIP.cover)) play(o, CLIP.hit, { loop: false }); wait(1200).then(() => { if (o.alive) { snapToTile(o); setIdle(o); } }); }
   }
   for (const o of units) if (o.alive) faceFoe(o);
   await wait(900);
