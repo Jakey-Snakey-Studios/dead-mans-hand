@@ -6,8 +6,9 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 
-export const VERSION = '0.5.2';
+export const VERSION = '0.5.3';
 export const CHANGES = [
+  ['0.5.3', 'Rifles and shotguns sit in the shoulder pocket with the cheek on the stock (they were up at ear height) and the off hand is on the fore-end; long guns push back into the shoulder on recoil.', 'Revolvers: the arm reaches out at eye line with the elbow down, and the muzzle rises on recoil.'],
   ['0.5.2', 'Smoother: shaders and effects are prepared while loading, so the first shot and the first dynamite no longer stutter; the town no longer recalculates itself every frame.'],
   ['0.5.1', 'The aim line is always a straight line from your outlaw to the target.', 'Ricochets are never chosen for you: when one is possible, a Ricochet button under your outlaw lets you switch it on, and the line then bends through a marked iron point.'],
   ['0.5.0', 'Dead Eye Showdown: mark targets for several outlaws (tap another Wanted poster while in Dead Eye) and they all fire together.',
@@ -689,15 +690,19 @@ function applyAim(u, dt) {
   const aim = aimPt.clone().sub(sh).normalize();
   const up = new THREE.Vector3(0, 1, 0), right = new THREE.Vector3().crossVectors(aim, up).normalize();
   let handT;
-  if (!long) handT = sh.clone().addScaledVector(aim, 0.56).addScaledVector(up, 0.04);
+  // Each character's own arm length, so the revolver arm is straight (not bent back toward the chest)
+  if (!u.armLen) u.armLen = B.RightArm.getWorldPosition(_d).distanceTo(B.RightForeArm.getWorldPosition(_e)) + B.RightForeArm.getWorldPosition(_d).distanceTo(B.RightHand.getWorldPosition(_e));
+  if (!long) handT = sh.clone().addScaledVector(aim, u.armLen * 0.9).addScaledVector(up, 0.08);   // arm out, gun at eye line
   else {
     const ready = sh.clone().addScaledVector(fwd, 0.24).addScaledVector(rightW, -0.02).addScaledVector(up, -0.36);   // low ready, by the hip
-    const shoulder = sh.clone().addScaledVector(aim, 0.22).addScaledVector(right, -0.17).addScaledVector(up, 0.03);
+    // shouldered: trigger hand in front of and below the shoulder joint, so the stock sits in the shoulder pocket and
+    // the cheek is on the comb (0.5.x had it at ear height)
+    const shoulder = sh.clone().addScaledVector(aim, 0.25).addScaledVector(right, -0.07).addScaledVector(up, -0.1);
     handT = ready.lerp(shoulder, u.aimW);
   }
-  // Recoil: the hand kicks back and up
-  handT.addScaledVector(aim, -0.06 * u.kick).addScaledVector(up, 0.05 * u.kick);
-  const poleR = sh.clone().addScaledVector(up, -0.6).addScaledVector(right, long ? 0.45 : 0.25).addScaledVector(aim, -0.3);
+  // Recoil: revolvers kick back and the muzzle rises; long guns push back into the shoulder
+  handT.addScaledVector(aim, (long ? -0.09 : -0.05) * u.kick).addScaledVector(up, (long ? 0.02 : 0.05) * u.kick);
+  const poleR = sh.clone().addScaledVector(up, long ? -0.6 : -1.2).addScaledVector(right, long ? 0.45 : 0.15).addScaledVector(aim, -0.3);   // elbow hangs down, never up
   twoBoneIK(B.RightArm, B.RightForeArm, B.RightHand, handT, poleR, w);
   // Turn the hand so the barrel lines up with the target
   const hp = B.RightHand.getWorldPosition(new THREE.Vector3()), mz = u.muzzle.getWorldPosition(new THREE.Vector3());
@@ -722,7 +727,7 @@ function applyAim(u, dt) {
   // Left hand on the fore-end of a long gun
   if (long && B.LeftArm) {
     const hp2 = B.RightHand.getWorldPosition(new THREE.Vector3()), mz2 = u.muzzle.getWorldPosition(new THREE.Vector3());
-    const fore = hp2.clone().lerp(mz2, 0.42).addScaledVector(up, -0.04);
+    const fore = hp2.clone().lerp(mz2, 0.3).addScaledVector(up, 0.035);   // support hand under the fore-end
     const poleL = B.LeftArm.getWorldPosition(new THREE.Vector3()).addScaledVector(up, -0.6).addScaledVector(right, -0.4);
     twoBoneIK(B.LeftArm, B.LeftForeArm, B.LeftHand, fore, poleL, w);
   }
@@ -2109,6 +2114,7 @@ window.__dmh = {
   preview: (i, j) => { const u = game.sel; hud.refresh(); showMovePreview(u, i, j); hud.refresh(); },
   move: (id, i, j) => { const u = units.find(x => x.id === id); const r = reach(u, 12); return moveUnit(u, pathTo(r, i, j)); },
   throwAt: (id, i, j) => throwDynamite(units.find(x => x.id === id), i, j), get clock() { return clock; },
+  aimW: id => units.find(u => u.id === id).aimW,
   dbg: () => ({ clock, timers: timers.map(t => +(t.t - clock).toFixed(2)), tweens: tweens.length, cam: !!camOverride, follow: !!camFollow, callout: calloutOn && calloutOn.name, slowT, hit: hitStopT, fast: game.fast }),
   shoot: (a, t) => shoot(units.find(u => u.id === a), units.find(u => u.id === t)),
 };

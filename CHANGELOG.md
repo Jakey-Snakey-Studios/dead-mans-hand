@@ -1,5 +1,11 @@
 # Dead Man's Hand Changelog
 
+## 0.5.3 (Dec 12, 2026)
+Jacob: "guns still look weird when held and fired." Checked in close-up frames of each gun while aiming:
+- Rifle and shotgun: the trigger hand now sits in front of and below the shoulder joint, so the stock is in the shoulder pocket and the cheek on the comb (before, the gun rode at ear height and crossed the chest). The support hand reaches the fore-end (it hung 10-20 cm below the barrel). Recoil pushes back into the shoulder instead of jerking up.
+- Revolver: the arm extends to each character's own arm length at eye line (it was bent back toward the chest), with the elbow kept low; the muzzle rises on recoil.
+- Not finished: the revolver arm still reads stiff from some angles. The proper fix is recorded pistol aim and fire clips (Mixamo pistol set) retargeted onto the Meshy bodies; that is in BACKLOG.md.
+
 ## 0.5.2 (Dec 12, 2026)
 Jacob: "feels like this game is not performing as well as it should be." Profiled on the high-end iPad profile (1366x1024, touch, Safari identity; software GPU here, so GPU timings are not device-true):
 - Game logic per frame is small: median 0.2-0.3 ms, 95th percentile 0.3-1.8 ms, during a lawmen turn, a Dead Eye showdown and a dynamite blast. 46-62 draw calls and 125k-206k triangles in the main view.
