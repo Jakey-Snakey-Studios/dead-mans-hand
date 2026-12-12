@@ -1,6 +1,6 @@
 # Dead Man's Hand Backlog
 
-Stage: Vertical Slice → Alpha   Current version: 0.4.0
+Stage: Vertical Slice → Alpha   Current version: 0.5.0
 
 Jacob's verdict after a full round (Dec 12, 2026): "I liked it. We can really do something here."
 
@@ -52,6 +52,7 @@ Jacob asked "let's add more". Pick any; each is a MINOR version.
   - Dusk and night jobs (lantern light, muzzle flashes light the street), rain and mud (slower moves, quieter footsteps), dust storms (shorter sight lines).
 
 ## Done
+- [x] Proposals batch 3: Dead Eye Showdown (posse marks), wounds and surrender, half cover chips away, ricochet shots — 0.5.0
 - [x] Proposals batch 2: chambers on the posters, Fan Hammer, Both Barrels, Quickdraw Overwatch, Gun Sound 2 (distance blend, tight/open echoes, late far shots) — 0.4.0 (sheriff duel moved to the sheriff boss proposal; three-round reloads left out: slower without better choices)
 - [x] Proposals batch 1: near misses (whiz, impacts, Rattled), itemised hit chance and streak breaker, dynamite arc and blast count — 0.3.0 (cooking the fuse left out: no gameplay gain on touch)
 - [x] Pale glow on characters removed (rim light off, metal maps turned down, softer team light); copied buildings' signs cover the old SHERIFF board — 0.2.2

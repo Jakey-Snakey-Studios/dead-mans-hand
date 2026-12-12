@@ -1,5 +1,15 @@
 # Dead Man's Hand Changelog
 
+## 0.5.0 (Dec 12, 2026)
+Gun and combat proposals, batch 3:
+- **Dead Eye Showdown:** in Dead Eye, each mark belongs to the outlaw selected when you made it; tap another Wanted poster to mark for him too (up to 3 marks). Fire, and they all shoot in turn in slow time; every outlaw who fired has used his turn.
+- **Wounds And Surrender:** leg hits leave a man −2 move for the job, shoulder hits (about a third of chest hits) −15 aim; both show in the hit breakdown. From round 2, once the sheriff is down or the outlaws outnumber the law two to one, hurt lawmen (half health or the last one standing) may throw down their guns: no kill, +$300 loot, listed on the job report.
+- **Cover That Chips Away:** misses into half cover (barrels, crates, troughs, hitching rails) splinter it; three and it's gone. Full cover only falls to dynamite.
+- **Ricochet Shots:** revolvers and rifles can bounce a shot off iron (lantern brackets, hitching rails, trough bands, telegraph fittings, the wanted board frame) onto a man behind full cover or out of sight: −40 aim, capped at 60%, used only when it beats the straight shot. The aim arc bends through the iron, with a metal ping and sparks.
+- First-time tips for each new rule.
+- Dead Eye's slow motion runs a little quicker while the shots play out, so a three-man showdown doesn't drag.
+- Fix (since 0.2.0): a man knocked back onto the exact centre of his next tile could freeze the game when he moved. Bot check: a full job played to "Job Done" in round 4 (one lawman surrendered, two outlaws wounded).
+
 ## 0.4.0 (Dec 12, 2026)
 Gun and combat proposals, batch 2:
 - **Six-shooter economy:** each Wanted poster shows the rounds left as brass chambers. Revolvers get **Fan Hammer**: every round left, fired fast, each at −20 aim, ends the outlaw's turn (Bravado still refunds an action on a kill). The shotgun gets **Both Barrels**: one blast for +3 damage and bigger knock-back, uses both shells and the turn. Reload stays one action for a full gun (loading three rounds per action made turns slower without better choices).

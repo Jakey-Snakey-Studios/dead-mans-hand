@@ -6,8 +6,12 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';
 export const CHANGES = [
+  ['0.5.0', 'Dead Eye Showdown: mark targets for several outlaws (tap another Wanted poster while in Dead Eye) and they all fire together.',
+    'Wounds last the job: leg hits cost 2 moves, shoulder hits cost 15 aim. With the sheriff down or the law outnumbered, hurt lawmen may surrender for extra loot.',
+    'Half cover breaks under fire: three missed shots and it is gone.',
+    'Ricochet shots: revolvers and rifles can bounce a shot off iron (lantern brackets, rails, trough bands) onto a man behind full cover, when it beats the straight shot.'],
   ['0.4.0', 'Six-shooters: the Wanted posters show the rounds in each gun. Revolvers can Fan The Hammer (every round left, fast, each at −20 aim); the shotgun can fire Both Barrels (+3 damage, bigger knock-back).',
     'Overwatch is now a Quickdraw for your outlaws: he fires first, with no penalty, at the first lawman who moves in sight, on a duel camera.',
     'Gun Sound 2: each shot blends a close and a distant recording by distance, echoes tight between buildings or rolls away in the open street, and far shots arrive a beat late.'],
@@ -731,9 +735,10 @@ function hitParts(a, t) {
   if (!t || !a || !t.alive || !a.alive) return { p: 0, parts: [] };
   const ax = a.g.position.x, az = a.g.position.z, bx = t.g.position.x, bz = t.g.position.z;
   const d = Math.hypot(bx - ax, bz - az) / TS;
-  if (!los(ax, az, bx, bz)) return { p: 0, parts: [['No Line Of Sight', 0]] };
-  const g = GUN[a.gun], parts = [['Aim', a.aim]];
   const c = coverAt(t.i, t.j, ax, az);
+  const rico = (!los(ax, az, bx, bz) || c === 2) ? ricochet(a, t) : null;
+  if (!los(ax, az, bx, bz)) return rico || { p: 0, parts: [['No Line Of Sight', 0]] };
+  const g = GUN[a.gun], parts = [['Aim', a.aim]];
   if (c) parts.push([c === 2 ? 'Full Cover' : 'Half Cover', c === 2 ? -40 : -20]); else parts.push(['Flanked', 0]);
   if (t.hunker && c) parts.push(['Hunkered', c === 2 ? -20 : -15]);
   if (d < 4) parts.push(['Close', 15]); else if (d > g.range) parts.push(['Long Range', -Math.round((d - g.range) * 6)]);
@@ -742,9 +747,30 @@ function hitParts(a, t) {
   if (a.wound === 'arm') parts.push(['Wounded Arm', -15]);
   if (deadEye.firing && a.side === 'o') parts.push(['Dead Eye', 35]);
   const p = Math.round(clamp(parts.reduce((s, x) => s + x[1], 0), 0, 95));
-  return { p, parts };
+  return rico && rico.p > p ? rico : { p, parts };   // a ricochet only when it beats the straight shot
 }
 function hitChance(a, t) { return hitParts(a, t).p; }
+// 6: Ricochet shots (after Hard West 2). Revolvers and rifles can bank a shot off iron (lantern brackets, hitching
+// rails, trough bands, the telegraph poles' fittings) onto a man the cover hides from the shooter.
+const RICO = [];
+function ricochet(a, t) {
+  if (a.side !== 'o' || a.gun === 'shotgun' || !RICO.length) return null;
+  const ax = a.g.position.x, az = a.g.position.z, tp = t.g.position;
+  let best = null;
+  for (const m of RICO) {
+    const d1 = Math.hypot(m.x - ax, m.z - az) / TS, d2 = Math.hypot(tp.x - m.x, tp.z - m.z) / TS;
+    if (d1 > 14 || d2 > 7 || d2 < 1) continue;
+    if (!los(ax, az, m.x, m.z) || !los(m.x, m.z, tp.x, tp.z)) continue;
+    const c2 = coverAt(t.i, t.j, m.x, m.z); if (c2 === 2) continue;
+    const parts = [['Aim', a.aim], ['Ricochet Off ' + m.name, -40]];
+    if (c2 === 1) parts.push(['Half Cover', -20]);
+    if (a.rattled) parts.push(['Rattled', -10]); if (a.wound === 'arm') parts.push(['Wounded Arm', -15]);
+    if (deadEye.firing) parts.push(['Dead Eye', 35]);
+    const p = Math.round(clamp(parts.reduce((s, x) => s + x[1], 0), 0, 60));
+    if (p >= 10 && (!best || p > best.p)) best = { p, parts, via: new THREE.Vector3(m.x, m.y, m.z), viaName: m.name };
+  }
+  return best;
+}
 const oddsText = (a, t) => hitParts(a, t).parts.filter(x => x[1] || x[0] === 'Flanked').map(([k, v]) => k + (k === 'Aim' ? ' ' + v : v ? ` ${v > 0 ? '+' : '−'}${Math.abs(v)}` : '')).join(' · ');
 // First-time tips: a short plate the first time a new rule shows up
 function tip(key, text) {
@@ -764,7 +790,7 @@ const game = {
   vault: 0,     // 0 untouched, 1 charge planted, 2 blown, 3 looted
   dyn: 2, loot: 0, reinf: false, over: false, auto: SHOWCASE,
 };
-const deadEye = { meter: 40, on: false, marks: [], firing: false };
+const deadEye = { meter: 40, on: false, marks: [], by: new Map(), firing: false };
 const enemiesOf = u => units.filter(o => o.alive && o.side !== u.side);
 const alive = side => units.filter(o => o.alive && o.side === side);
 
@@ -777,6 +803,8 @@ async function moveUnit(u, path) {
   const speed = run ? 4.2 : sneak ? 1.7 : 2.0;   // 0.1.7 pace (0.2.0 was too quick)
   play(u, run ? CLIP.run : sneak ? 'Cautious Crouch Walk Forward' : CLIP.walk, { fade: 0.25 });
   const pts = path.map(([i, j], n) => n ? new THREE.Vector3(tx(i), 0, tz(j)) : new THREE.Vector3(u.g.position.x, 0, u.g.position.z));
+  // a man standing exactly on the next tile centre makes a zero-length segment (NaN curve): nudge his start point back
+  if (pts[0].distanceTo(pts[1]) < 0.05) { const dir = pts[2] ? pts[2].clone().sub(pts[1]).normalize() : new THREE.Vector3(1, 0, 0); pts[0] = pts[1].clone().addScaledVector(dir, -0.12); }
   const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.5);
   const L = curve.getLength(), lens = curve.getLengths(path.length * 12), segs = path.length - 1;
   camFollow = u; camChase = run && (u.side === 'o' || Math.random() < 0.5) ? 1 : 0.4;
@@ -790,7 +818,7 @@ async function moveUnit(u, path) {
     if (last && run) wait(dur * 450).then(() => { if (u.alive && intoCover) play(u, CLIP.cover, { fade: 0.35 }); });
     await new Promise(r => tweens.push({ t0: clock, dur, f: k => {
       const kk = last && run ? 1 - (1 - k) * (1 - k) : k;            // ease out on the last tile
-      const tt = curve.getUtoTmapping(0, a0 + (s1 - a0) * kk);
+      let tt = curve.getUtoTmapping(0, a0 + (s1 - a0) * kk); if (!Number.isFinite(tt)) tt = clamp(kk, 0, 1);
       const p = curve.getPoint(tt); u.g.position.x = p.x; u.g.position.z = p.z;
       const d = curve.getTangent(tt); if (d.lengthSq() > 1e-6) u.faceTo = Math.atan2(d.x, d.z);
     }, r }));
@@ -843,7 +871,10 @@ async function shoot(a, t, mod = 0, opt = {}) {
     const crit0 = flanked(a, t) && Math.random() < 0.5, zone = hitZone(crit0);
     const to = new THREE.Vector3(t.g.position.x, t.h * ZONE_Y[zone] * rnd(0.97, 1.03), t.g.position.z);
     if (!hit) { to.x += rnd(-1.2, 1.2); to.y += rnd(-0.4, 0.8); to.z += rnd(-1.2, 1.2); }
-    muzzleFx(from, to, a.gun); if (opt.both) muzzleFx(from, to, a.gun);
+    const via = hitParts(a, t).via;
+    if (via) { muzzleFx(from, via, a.gun); tracer(via, to); sfx(oneOf(['metal1', 'metal2']), 0.6, rnd(1.1, 1.4), via, { delay: 0.04 }); sfx('ricochet' + (1 + (Math.random() * 3 | 0)), 0.5, rnd(1, 1.2), via, { delay: 0.05 }); sprite(TX.spark, via, { size: 0.6, life: 0.15, add: true, color: 0xffd090 }); if (n === 0) tip('rico', 'Ricochet: Bounce A Shot Off Iron To Hit A Man Behind Full Cover'); }
+    else muzzleFx(from, to, a.gun);
+    if (opt.both) muzzleFx(from, to, a.gun);
     GUNSFX[a.gun](from, a.side === 'l', opt.both ? 1.25 : 1);
     if (opt.both) wait(25).then(() => GUNSFX.shotgun(from, a.side === 'l', 1));
     if (opt.fan && n) sfx('click1', 0.4, rnd(1.1, 1.3), from);
@@ -901,9 +932,50 @@ function missImpact(a, t, to, c) {
     const pr = coverProp(t, a.g.position); if (pr) chipCover(pr, to);
   } else { sfx('ricochet' + (1 + (Math.random() * 3 | 0)), 0.5, rnd(0.9, 1.1), to, { delay: 0.06 }); dustFx(to); }
 }
-function coverProp(t, from) { return null; }
-function chipCover() {}
-function onWound() {}
+// Wounds that last the job: a leg hit slows him (−2 move), a shoulder hit shakes his aim (−15)
+function onWound(t, zone, a) {
+  if (t.hp <= 0 || t.wound) return;
+  if (zone === 'leg') { t.wound = 'leg'; t.move = (t.move || 6) - 2; wait(500).then(() => t.alive && floatText(t, 'Leg Wound · −2 Move', '#ffb08a')); }
+  else if (zone === 'chest' && Math.random() < 0.35) { t.wound = 'arm'; wait(500).then(() => t.alive && floatText(t, 'Shoulder Wound · −15 Aim', '#ffb08a')); }
+  else return;
+  tip('wound', 'Wounds Last The Job: Leg Hits Slow A Man, Shoulder Hits Shake His Aim');
+}
+// Surrender: once the sheriff is down or the law is outnumbered two to one, hurt lawmen may throw down their guns
+async function checkSurrender() {
+  if (game.round < 2) return;
+  const law = alive('l'), out = alive('o'); if (!law.length) return;
+  const sheriffDown = !units.find(u => u.id === 'sheriff' && u.alive);
+  if (!(sheriffDown || out.length >= law.length * 2)) return;
+  for (const u of law) {
+    if (u.id === 'sheriff' || !(u.hp <= u.max / 2 || law.length === 1) || Math.random() > 0.45) continue;
+    u.alive = false; u.surrendered = true; u.ow = false; u.aimGoal = 0;
+    dropGun(u); if (u.tag) u.tag.style.display = 'none';
+    play(u, CLIP.idle, { fade: 0.4 }); jolt(u, axesFor(u, alive('o')[0] ? alive('o')[0].g.position : u.g.position).fold, [['Spine01', 0.3], ['Head', 0.4]], 3, 40, 10);
+    floatText(u, 'Surrenders · +$300', '#9fe28a'); game.loot += 300; sfx('paper', 0.4);
+    tip('surrender', 'With The Sheriff Down Or The Law Outnumbered, Hurt Lawmen May Give Up: No Kill, Extra Loot');
+    await wait(900);
+  }
+  hud.refresh();
+}
+// 10: half cover chips away under fire (three misses and it's gone); full cover only falls to dynamite
+function coverProp(t, from) {
+  const dx = from.x - t.g.position.x, dz = from.z - t.g.position.z, dl = Math.hypot(dx, dz) || 1;
+  let best = null, bd = 1e9;
+  for (const p of props) {
+    if (!p.alive || p.o.cover !== 'half') continue;
+    const c = p.box.getCenter(new THREE.Vector3()), vx = c.x - t.g.position.x, vz = c.z - t.g.position.z, d = Math.hypot(vx, vz);
+    if (d < 3.2 && (vx * dx + vz * dz) / (d * dl || 1) > 0.2 && d < bd) { bd = d; best = p; }
+  }
+  return best;
+}
+function chipCover(p, at) {
+  p.hits = (p.hits || 0) + 1;
+  for (let n = 0; n < 5; n++) chunk(at, 0x6b4a2c, 0.07, 2.2);
+  const g = p.g, s0 = g.scale.y; tweens.push({ t0: clock, dur: 0.25, f: k => { g.rotation.z = Math.sin(k * Math.PI * 3) * 0.03 * (1 - k); } });
+  g.scale.y = s0 * 0.9;
+  if (p.hits >= 3) { p.alive = false; debrisFx(p); rebuildGrid(); floatText({ g: { position: p.box.getCenter(new THREE.Vector3()) }, h: 0.5 }, 'Cover Shot Away', '#ffcf6a'); for (const o of units) if (o.alive) setIdle(o); }
+  else if (p.hits === 1) tip('chip', 'Half Cover Breaks Under Fire: Three Misses And It Is Gone');
+}
 function snapToTile(u) {
   const x = tx(u.i), z = tz(u.j), sx = u.g.position.x, sz = u.g.position.z;
   tweens.push({ t0: clock, dur: 0.4, f: k => { u.g.position.x = sx + (x - sx) * k; u.g.position.z = sz + (z - sz) * k; } });
@@ -1009,6 +1081,12 @@ function muzzleFx(from, to, gun) {
   const tr = new THREE.Mesh(new THREE.PlaneGeometry(0.05, len), new THREE.MeshBasicMaterial({ map: TX.trace, color: 0xffe2b0, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
   tr.position.copy(from).lerp(to, 0.5); tr.lookAt(to); tr.rotateX(Math.PI / 2); scene.add(tr);
   tweens.push({ t0: clock, dur: 0.12, f: k => { tr.material.opacity = 0.85 * (1 - k); }, r: () => { scene.remove(tr); tr.geometry.dispose(); tr.material.dispose(); } });
+}
+function tracer(from, to) {
+  const len = from.distanceTo(to);
+  const tr = new THREE.Mesh(new THREE.PlaneGeometry(0.05, len), new THREE.MeshBasicMaterial({ map: TX.trace, color: 0xffe2b0, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  tr.position.copy(from).lerp(to, 0.5); tr.lookAt(to); tr.rotateX(Math.PI / 2); scene.add(tr);
+  tweens.push({ t0: clock, dur: 0.16, f: k => { tr.material.opacity = 0.85 * (1 - k); }, r: () => { scene.remove(tr); tr.geometry.dispose(); tr.material.dispose(); } });
 }
 function bloodFx(at) { for (let n = 0; n < 5; n++) sprite(TX.smoke, at.clone().add(new THREE.Vector3(rnd(-.15, .15), rnd(-.1, .2), rnd(-.15, .15))), { size: rnd(0.15, 0.3), grow: 2.2, life: 0.5, color: 0x6e120c, opacity: 0.9, rise: -0.6 }); }
 function dustFx(at) { const p = at.clone(); p.y = 0.1; for (let n = 0; n < 4; n++) sprite(TX.smoke, p.clone().add(new THREE.Vector3(rnd(-.3, .3), 0, rnd(-.3, .3))), { size: 0.4, grow: 3, life: 1.2, rise: 0.4, color: 0xc49a6c, opacity: 0.8 }); sprite(TX.spark, at, { size: 0.5, life: 0.12, add: true, color: 0xffc070 }); }
@@ -1336,7 +1414,8 @@ function updateAim() {
       // Leave the shooter above the head, peak over everyone, land on the reticle in front of the target's feet
       const dir = b.clone().sub(a).setY(0).normalize(); b.addScaledVector(dir, -0.7);
       const mid = a.clone().lerp(b, 0.5); mid.y = Math.max(a.y, 2.2) + 0.9 + d * 0.06;
-      const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+      const via = hitParts(s, t).via;
+      const curve = via ? new THREE.CatmullRomCurve3([a, via.clone().setY(via.y + 0.3), b]) : new THREE.QuadraticBezierCurve3(a, mid, b);
       aimLine.geometry.dispose(); aimLine.geometry = new THREE.TubeGeometry(curve, 48, 0.055, 8, false);
       aimMat.uniforms.uLen.value = curve.getLength();
     }
@@ -1367,9 +1446,12 @@ function bestTarget(u) { let b = null, bp = 0; for (const e of enemiesOf(u)) { c
 function tapEnemy(e) {
   if (game.side !== 'o' || game.busy || !e.alive || !game.sel) return;
   if (deadEye.on) {
-    if (deadEye.marks.includes(e)) deadEye.marks = deadEye.marks.filter(x => x !== e);
-    else if (deadEye.marks.length < 3 && hitChance(game.sel, e) > 0) deadEye.marks.push(e);
-    $('#deHint').textContent = deadEye.marks.length ? `${deadEye.marks.length} Marked · Tap Fire` : 'Tap Up To 3 Lawmen';
+    // Posse showdown: each mark belongs to the outlaw selected when it was made; tap a poster to switch shooter
+    if (deadEye.marks.includes(e)) { deadEye.marks = deadEye.marks.filter(x => x !== e); deadEye.by.delete(e); }
+    else if (deadEye.marks.length < 3 && game.sel.ap > 0 && hitChance(game.sel, e) > 0) { deadEye.marks.push(e); deadEye.by.set(e, game.sel); }
+    const shooters = new Set(deadEye.by.values()).size;
+    $('#deHint').textContent = deadEye.marks.length ? `${deadEye.marks.length} Marked${shooters > 1 ? ` By ${shooters} Outlaws` : ''} · Tap Fire` : 'Tap Up To 3 Lawmen';
+    if (deadEye.marks.length === 1) tip('showdown', 'Showdown: Tap Another Wanted Poster To Mark Targets For That Outlaw Too; They All Fire Together');
     $('#deFire').disabled = !deadEye.marks.length;
     hud.refresh(); return;
   }
@@ -1415,12 +1497,13 @@ async function act(what) {
     else if (what === 'objective') {
       const o = objectiveAction(u);
       if (o && o.id === 'plant') { u.ap--; u.faceTo = Math.PI; play(u, CLIP.throw, { loop: false }); await wait(1400); game.vault = 1; floatText(u, 'Charge Lit · Blows Next Turn', '#ffb070'); setIdle(u); }
-      else if (o && o.id === 'loot') { u.ap--; game.vault = 3; game.loot = 2350; floatText(u, '+$2,350', '#9fe28a'); sfx('paper', 0.8); }
+      else if (o && o.id === 'loot') { u.ap--; game.vault = 3; game.loot += 2350; floatText(u, '+$2,350', '#9fe28a'); sfx('paper', 0.8); }
     }
   } finally { game.busy = false; }
   await afterAction();
 }
 async function afterAction() {
+  await checkSurrender();
   if (await checkEnd()) return;
   hud.refresh();
   const s = game.sel;
@@ -1432,15 +1515,16 @@ async function afterAction() {
 function toggleDeadEye() {
   if (deadEye.on) { deadEye.on = false; deadEye.marks = []; document.body.classList.remove('deadeye'); $('#dePanel').classList.remove('on'); hud.refresh(); return; }
   if (deadEye.meter < 100 || !game.sel || game.sel.ap <= 0) return;
-  deadEye.on = true; deadEye.marks = []; document.body.classList.add('deadeye'); $('#dePanel').classList.add('on');
+  deadEye.on = true; deadEye.marks = []; deadEye.by.clear(); document.body.classList.add('deadeye'); $('#dePanel').classList.add('on');
   $('#deHint').textContent = TOUCH ? 'Drag, Pinch, Twist To Look · Tap Up To 3 Lawmen' : 'Drag To Look · Right-Drag To Turn · Click Up To 3 Lawmen'; $('#deFire').disabled = true; hud.refresh();
 }
 async function deadEyeFire() {
-  const u = game.sel; if (!deadEye.on || !deadEye.marks.length || game.busy) return;
+  if (!deadEye.on || !deadEye.marks.length || game.busy) return;
   game.busy = true; deadEye.firing = true; deadEye.meter = 0; $('#dePanel').classList.remove('on'); hud.refresh();
-  for (const t of deadEye.marks.slice()) if (t.alive && u.alive) { if (u.ammo === 0) u.ammo = 1; await shoot(u, t); }
-  deadEye.firing = false; deadEye.on = false; deadEye.marks = []; document.body.classList.remove('deadeye');
-  u.ap = 0; game.busy = false; await afterAction();
+  const used = new Set();
+  for (const t of deadEye.marks.slice()) { const u = deadEye.by.get(t) || game.sel; if (t.alive && u.alive) { used.add(u); if (u.ammo === 0) u.ammo = 1; await shoot(u, t); } }
+  deadEye.firing = false; deadEye.on = false; deadEye.marks = []; deadEye.by.clear(); document.body.classList.remove('deadeye');
+  for (const u of used) u.ap = 0; game.busy = false; await afterAction();
 }
 $('#deFire').onclick = deadEyeFire;
 $('#deCancel').onclick = () => toggleDeadEye();
@@ -1514,6 +1598,7 @@ async function startPlayerTurn() {
     await reinforcements();
   }
   for (const u of alive('o')) u.ow = false;
+  await checkSurrender();
   if (await checkEnd()) return;
   banner('Outlaw Turn', `Round ${game.round}`);
   select(alive('o').find(o => o.ap > 0));
@@ -1603,12 +1688,12 @@ async function checkEnd() {
 function finish(won) {
   game.over = true; game.side = 'x'; hud.refresh();
   const wounded = units.filter(u => u.side === 'o' && !u.alive);
-  const lawDown = units.filter(u => u.side === 'l' && !u.alive).length;
+  const lawDown = units.filter(u => u.side === 'l' && !u.alive && !u.surrendered).length;
   const loot = [['Banknotes', '$' + game.loot.toLocaleString()], ['Gold Pocket Watch', '$120'], ['Schofield Revolver', '+8 Aim'], ['Box Of .44 Rounds', 'Ammo']];
   $('#endT').textContent = won ? 'Job Done' : 'Run Out Of Town';
   $('#endS').textContent = won ? 'The Dry Creek bank is cleaned out.' : 'The law holds Dry Creek. The gang scatters back to camp.';
   $('#endBody').innerHTML =
-    `<div class="col"><h4>Report</h4><p>Lawmen Down <b>${lawDown}</b></p><p>Rounds <b>${game.round}</b></p>` +
+    `<div class="col"><h4>Report</h4><p>Lawmen Down <b>${lawDown}</b></p>${units.some(u => u.surrendered) ? `<p>Surrendered <b>${units.filter(u => u.surrendered).length}</b></p>` : ''}<p>Rounds <b>${game.round}</b></p>` +
     (wounded.length ? wounded.map(w => `<p class="w">${w.name} <b>Wounded · Sits Out 2 Jobs</b></p>`).join('') : '<p>No Outlaws Hurt <b>✓</b></p>') + '</div>' +
     (won ? `<div class="col"><h4>Loot</h4>${loot.map(l => `<p>${l[0]} <b>${l[1]}</b></p>`).join('')}</div>` : '');
   setTimeout(() => $('#end').classList.add('on'), 900);
@@ -1834,7 +1919,7 @@ function step(dt) {
   if (slowT > 0) { slowT -= dt; dt *= slowK; }
   if (!game.busy && game.side === 'o') game.fast = 1;
   // the lawmen turn runs a little quicker (XCOM 2 "zip" pacing); a tap during any cinematic hurries it more
-  const gdt = dt * (deadEye.on || deadEye.firing ? 0.35 : 1) * (game.fast || 1) * 1;   // (0.2.1: no fast-forward on the lawmen turn)
+  const gdt = dt * (deadEye.firing ? 0.55 : deadEye.on ? 0.35 : 1) * (game.fast || 1) * 1;   // (0.2.1: no fast-forward on the lawmen turn)
   clock += gdt;
   for (const u of units) {
     u.mixer.update(gdt);
@@ -1965,6 +2050,8 @@ async function build() {
   }
   rebuildGrid();
   await dressTown();
+  const IRON = { lantern: 'Lantern Bracket', hitching_post: 'Hitching Rail', water_trough: 'Trough Band', telegraph_pole: 'Telegraph Fitting', wanted_board: 'Sign Frame' };
+  for (const p of props) if (IRON[p.name]) { const c = p.box.getCenter(new THREE.Vector3()); RICO.push({ x: c.x, z: c.z, y: Math.min(p.box.max.y, 2.4), name: IRON[p.name] }); }
   for (const d of ROSTER) await makeUnit(d);
   for (const u of units) faceFoe(u);
   hud.init(); hud.refresh();
@@ -1986,7 +2073,7 @@ window.__dmh = {
   tiles: { tx, tz, ti, tj, K, blocked, coverOf, NX, NZ, hasCover, door: () => doorTile },
   tapTile(i, j) { const v = new THREE.Vector3(tx(i), 0, tz(j)).project(camera); tapGround((v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight); },
   auto(on) { game.auto = on; if (on && game.side === 'o' && !game.busy) autoOutlaws(); },
-  deadEyeFire, toggleDeadEye, tapEnemy: id => tapEnemy(units.find(u => u.id === id)), cam, panBy, turnBy, zoomBy, skipCine,
+  hitParts, deadEyeFire, toggleDeadEye, tapEnemy: id => tapEnemy(units.find(u => u.id === id)), cam, panBy, turnBy, zoomBy, skipCine,
   preview: (i, j) => { const u = game.sel; hud.refresh(); showMovePreview(u, i, j); hud.refresh(); },
   move: (id, i, j) => { const u = units.find(x => x.id === id); const r = reach(u, 12); return moveUnit(u, pathTo(r, i, j)); },
   throwAt: (id, i, j) => throwDynamite(units.find(x => x.id === id), i, j), get clock() { return clock; },
