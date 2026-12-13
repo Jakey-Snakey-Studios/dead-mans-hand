@@ -1,5 +1,13 @@
 # Dead Man's Hand Changelog
 
+## 0.6.8 (Dec 12, 2026)
+Camera and combat flow (Jacob: "camera timing is off, the pace needs to be a little tiny bit better, and more fluid camera work on kill cams"):
+- **Eased camera moves.** The dive into the action camera (0.7 s) and back out (0.9 s) now ease in and out on real time, so they no longer speed up or stall with slow motion or hit-stop (XCOM 2's action cam).
+- **Shots wait for the camera.** The trigger is pulled a beat after the action camera settles, never while it's still moving.
+- **Kill cam swings, never cuts.** It swings from the shot camera round to the falling man in an eased 0.7 s arc, keeps his body framed as the ragdoll falls, and slowly circles him (Hard West 2, Red Dead Redemption 2). It picks the circling direction that keeps posts and walls out of the shot.
+- **Slow motion ramps** in over 0.12 s and back out over 0.45 s instead of switching on and off.
+- **Pace.** About 0.5 s less dead time per shot: a shorter look at the target before the shooter rises, a shorter aim, and a shorter hold after a miss.
+
 ## 0.6.7 (Dec 12, 2026)
 Ragdoll fixes (Jacob: "the ragdoll broke the body when it fell and it clipped all together"):
 - **No limbs through the body.** Elbows, hands, knees and feet are kept outside the torso and head, and the legs are kept apart (they folded into the chest and face before).

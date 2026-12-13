@@ -10,8 +10,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.6.7';
+export const VERSION = '0.6.8';
 export const CHANGES = [
+  ['0.6.8', 'Smoother camera: eased dives into and out of the action camera, the kill cam swings round to the falling man instead of cutting and slowly circles him, slow motion ramps in and out, and shots wait for the camera to land. Snappier turns.'],
   ['0.6.7', 'Ragdolls fixed: arms and legs no longer fold through the body, a shot man goes over instead of sitting up, and he lands sprawled instead of in a heap.'],
   ['0.6.6', 'Sound is back (0.6.4 and 0.6.5 played nothing).'],
   ['0.6.5', 'Real ragdoll deaths: a man who is shot goes limp under physics, pushed away from the shot (harder for rifles, buckshot and dynamite), knees buckling, landing against whatever is there.'],
@@ -976,7 +977,7 @@ async function shoot(a, t, mod = 0, opt = {}) {
   // 1) Show the target and its status before anything happens
   focusOn(t); focusSpeed = 3.5;
   callout(t, a, p);
-  await wait(opt.quick ? 250 : deadEye.firing ? 500 : 900);
+  await wait(opt.quick ? 250 : deadEye.firing ? 450 : 700);
   // 2) The shooter rises, turns and brings the gun up on the target
   focusOn(a, t);
   a.faceTo = Math.atan2(t.g.position.x - a.g.position.x, t.g.position.z - a.g.position.z);
@@ -988,7 +989,10 @@ async function shoot(a, t, mod = 0, opt = {}) {
   play(a, a.C.aim, { fade: 0.3 });   // rise out of cover into a steady stance (long guns: a recorded rifle aim)
   a.aimAt.set(t.g.position.x, t.h * 0.68, t.g.position.z); a.aimGoal = 1;
   wait(260).then(() => COCKSFX[a.gun](a.g.position));   // hammer back / lever / pump as the gun comes up
-  await wait(opt.quick ? 380 : 750);
+  await wait(opt.quick ? 380 : 650);
+  // the action camera has to land before the trigger is pulled: a short beat after it settles
+  for (let n = 0; n < 30 && camOverride && cam.bk < 1; n++) await wait(30);
+  if (camOverride && !opt.quick) await wait(120);
   if (!a.alive) { a.aimGoal = 0; return false; }
   // 3) Fire. Fanning the hammer fires every round left, fast, each one wilder; both barrels is one big blast.
   const shots = opt.fan ? Math.max(1, a.ammo) : 1;
@@ -1050,9 +1054,9 @@ async function shoot(a, t, mod = 0, opt = {}) {
   }
   callout(t, a, p, result);
   // 4) Hold on the result, lower the gun, then hand the camera back
-  await wait(killed ? 1500 : 850);
+  await wait(killed ? 1400 : 650);
   a.aimGoal = 0;
-  await wait(350);
+  await wait(250);
   if (a.alive) setIdle(a);
   camOverride = null; document.body.classList.remove('cine'); callout(null);
   focusSpeed = 2.2;
@@ -1998,7 +2002,7 @@ $('#again').onclick = () => location.reload();
 // Camera
 // =====================================================================
 const cam = { yaw: 0, pitch: 0, t: 0, intro: 1, zoom: 0, pan: new THREE.Vector3() };
-let camOverride = null, camBlend = 0, camFollow = null, camChase = 0, chaseK = 0, slowT = 0, slowK = 1;
+let camOverride = null, camBlend = 0, camFollow = null, camChase = 0, chaseK = 0, slowT = 0, slowK = 1, slowAge = 0, realDt = 1 / 60;
 const _cp = new THREE.Vector3(), _cl = new THREE.Vector3(), _ml = new THREE.Vector3(), _camP = new THREE.Vector3();
 // Shot cameras: a different angle each time so it never looks the same. Big moments (kills, Dead Eye) get the
 // close over-the-shoulder push-in; ordinary shots get a wider side or low angle that keeps both men in frame.
@@ -2017,7 +2021,11 @@ function camClear(pos, look) {
 function setShotCam(o) {
   // try the asked side, then the other side, then pulled back and higher, so the camera never ends up in a wall
   const end = o.pos.clone().add(o.dolly);
-  if (camClear(o.pos, o.look) && camClear(end, o.look)) { camOverride = o; return true; }
+  if (camClear(o.pos, o.look) && camClear(end, o.look)) {
+    if (!cam.ovP || (cam.bk || 0) < 0.02) cam.ovFresh = true;
+    else cam.tr = { t: 0, p: cam.ovP.clone(), l: cam.ovLook.clone(), fov: cam.ovFov, arc: Math.min(1.2, cam.ovP.distanceTo(o.pos) * 0.12) };
+    camOverride = o; return true;
+  }
   return false;
 }
 function shotCam(a, t, big) {
@@ -2044,22 +2052,27 @@ function shotCamTry(a, t, big, attempt) {
   const o = camOverride; camOverride = null;
   return setShotCam(o);
 }
-// Kill cut: snap to a close angle on the man going down, in slow motion
+// Kill cam: glide (no cut) to a close angle on the man going down, slowly circle him as he falls (Hard West 2,
+// RDR2), keep his body in frame, and ease time down to a crawl and back
 function killCam(a, t) {
   const dx = t.g.position.x - a.g.position.x, dz = t.g.position.z - a.g.position.z, d = Math.hypot(dx, dz) || 1;
   const fx = dx / d, fz = dz / d, side = Math.random() < 0.5 ? 1 : -1;
-  const look = new THREE.Vector3(t.g.position.x + fx * 0.6, 0.8, t.g.position.z + fz * 0.6);
+  const look = new THREE.Vector3(t.g.position.x + fx * 0.6, 0.75, t.g.position.z + fz * 0.6);
   let ok = false;
-  for (const [sd, back, h] of [[side, 3.2, 1.25], [-side, 3.2, 1.25], [side, 2.2, 2.4], [-side, 2.2, 2.4], [0, -4, 2.2]]) {
-    const p = new THREE.Vector3(t.g.position.x - fz * 3.2 * sd - fx * (sd ? -1.2 : -back), h, t.g.position.z + fx * 3.2 * sd - fz * (sd ? -1.2 : -back));
-    if (sd) p.set(t.g.position.x - fz * back * sd + fx * 1.2, h, t.g.position.z + fx * back * sd + fz * 1.2);
-    if (setShotCam({ pos: p, look, dolly: new THREE.Vector3(fx * 0.5, 0.25, fz * 0.5), t0: clock, dur: 1.4, fov: 44, cut: true })) { ok = true; break; }
+  for (const [sd, back, h] of [[side, 3.4, 1.3], [-side, 3.4, 1.3], [side, 2.6, 2.4], [-side, 2.6, 2.4]]) {
+    const p = new THREE.Vector3(t.g.position.x - fz * back * sd + fx * 1.2, h, t.g.position.z + fx * back * sd + fz * 1.2);
+    // pick a circling direction that keeps posts and walls out of the shot for the whole hold
+    const dol = new THREE.Vector3(fx * 0.4, -0.35, fz * 0.4), end = p.clone().add(dol);
+    const orb = [0.22 * sd, -0.22 * sd, 0].find(w => { for (const tt of [1, 2, 3]) { const a = w * tt, c = Math.cos(a), sn = Math.sin(a), rx = end.x - look.x, rz = end.z - look.z;
+      if (!camClear(_tv.set(look.x + rx * c - rz * sn, end.y, look.z + rx * sn + rz * c), look)) return false; } return true; });
+    if (orb === undefined) continue;
+    if (setShotCam({ pos: p, look, dolly: dol, t0: clock, dur: 2.2, fov: 42, track: t, orbit: orb })) { ok = true; break; }
   }
   if (!ok) return;          // keep the shot camera already up
-  camBlend = 1; document.body.classList.add('cine');
-  slowmo(0.3, 1.1);
+  document.body.classList.add('cine');
+  slowmo(0.28, 1.0);
 }
-function slowmo(k, sec) { slowK = k; slowT = sec; }
+function slowmo(k, sec) { slowK = k; slowT = sec; slowAge = 0; }
 const focus = new THREE.Vector3(1.6, 0.6, -0.4); focus.target = focus.clone();
 let focusSpeed = 2.2;
 function focusOn(a, b) {
@@ -2068,6 +2081,7 @@ function focusOn(a, b) {
   focus.target.set(clamp(p.x * 0.8 + 0.6, -16, 18), 0.6, clamp(p.z * 0.6 - 0.4, -5, 4));
   if (!deadEye.on) cam.panGoal = 0;    // game moments bring the view home; Dead Eye leaves it where the player put it
 }
+const _ovL = new THREE.Vector3(), _tv = new THREE.Vector3();
 function placeCamera(dt) {
   cam.t += dt;
   // ride along with whoever (or whatever) is moving
@@ -2087,12 +2101,24 @@ function placeCamera(dt) {
   if (shakeA > 0.001) { p.x += rnd(-1, 1) * shakeA * 0.3; p.y += rnd(-1, 1) * shakeA * 0.3; shakeA *= Math.pow(0.02, dt); }
   const off = asp > 1.9 ? 3.4 : 2.6;   // look a little short of the focus so the man sits above the bottom HUD
   _cl.set(_ml.x + Math.sin(yaw) * off, _ml.y - cam.intro * 2, _ml.z + Math.cos(yaw) * off);
-  camBlend += ((camOverride ? 1 : 0) - camBlend) * Math.min(1, dt * (camOverride ? 2.6 : 2));
+  // Into a shot camera in 0.7 s, back out in 0.9 s, both eased (XCOM 2's action cam settles before the shot);
+  // between two shot cameras (shot -> kill) the camera glides on a spring instead of cutting
+  const rdt = realDt;
+  const goal = camOverride ? 1 : 0; cam.bk = clamp((cam.bk || 0) + (goal ? rdt / 0.7 : -rdt / 0.9), 0, 1);
+  camBlend = cam.bk * cam.bk * (3 - 2 * cam.bk);
   if (camOverride) {
     const o = camOverride, k = clamp((clock - o.t0) / o.dur, 0, 1), e = 1 - Math.pow(1 - k, 2);
-    _cp.copy(o.pos).addScaledVector(o.dolly, e); cam.ovLook = (cam.ovLook || new THREE.Vector3()).copy(o.look); cam.ovFov = o.fov || 50;
+    _cp.copy(o.pos).addScaledVector(o.dolly, e); _ovL.copy(o.look);
+    if (o.track && o.track.rag) { const hp = o.track.rag.P[RAGI.Hips].x; _ovL.lerp(_tv.set(hp.x, Math.max(0.35, hp.y + 0.15), hp.z), 0.85); }  // keep the falling body framed
+    if (o.orbit) { const a = o.orbit * (clock - o.t0), c = Math.cos(a), sn = Math.sin(a), rx = _cp.x - _ovL.x, rz = _cp.z - _ovL.z; _cp.x = _ovL.x + rx * c - rz * sn; _cp.z = _ovL.z + rx * sn + rz * c; }
+    if (!cam.ovP || cam.bk < 0.02 || cam.ovFresh) { cam.ovP = (cam.ovP || new THREE.Vector3()).copy(_cp); cam.ovLook = (cam.ovLook || new THREE.Vector3()).copy(_ovL); cam.ovFov = o.fov || 50; cam.ovFresh = false; cam.tr = null; }
+    else if (cam.tr) {   // swing from one set-up to the next: an eased 0.7 s move that arcs up over the action, never a whip
+      const tr = cam.tr; tr.t += rdt; const k = clamp(tr.t / 0.7, 0, 1), e = k * k * (3 - 2 * k);
+      cam.ovP.lerpVectors(tr.p, _cp, e); cam.ovP.y += Math.sin(Math.PI * e) * tr.arc; cam.ovLook.lerpVectors(tr.l, _ovL, e); cam.ovFov = THREE.MathUtils.lerp(tr.fov, o.fov || 50, e);
+      if (k >= 1) cam.tr = null;
+    } else { const sk = 1 - Math.exp(-rdt / 0.12); cam.ovP.lerp(_cp, sk); cam.ovLook.lerp(_ovL, sk); cam.ovFov += ((o.fov || 50) - cam.ovFov) * sk; }
   }
-  if (camBlend > 0.001 && cam.ovLook) { p.lerp(_cp, camBlend); _cl.lerp(cam.ovLook, camBlend); camera.fov = THREE.MathUtils.lerp(camera.fov, cam.ovFov, camBlend); }
+  if (camBlend > 0.001 && cam.ovLook) { p.lerp(cam.ovP, camBlend); _cl.lerp(cam.ovLook, camBlend); camera.fov = THREE.MathUtils.lerp(camera.fov, cam.ovFov, camBlend); }
   camera.position.copy(p); camera.lookAt(_cl); camera.updateProjectionMatrix();
 }
 // Free camera, any time (and the whole point of Dead Eye: look round the street for every lawman):
@@ -2262,7 +2288,10 @@ addEventListener('resize', resize); resize();
 let manual = false, last = performance.now(), introGoal = 1;
 function step(dt) {
   if (hitStopT > 0) { hitStopT -= dt; dt *= 0.05; }
-  if (slowT > 0) { slowT -= dt; dt *= slowK; }
+  realDt = dt;
+  // slow motion eases in (0.12 s) and back out (0.45 s) like a film ramp, never a jump (RDR2 / Max Payne)
+  if (slowT > 0) { slowAge += dt; slowT -= dt; const sm = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+    const f = Math.min(sm(slowAge / 0.12), sm(slowT / 0.45)); dt *= 1 - (1 - slowK) * f; }
   if (!game.busy && game.side === 'o') game.fast = 1;
   // the lawmen turn runs a little quicker (XCOM 2 "zip" pacing); a tap during any cinematic hurries it more
   const gdt = dt * (deadEye.firing ? 0.55 : deadEye.on ? 0.35 : 1) * Math.max(game.fast || 1, holdFast ? 2.5 : 1);   // (0.2.1: no fast-forward on the lawmen turn)
