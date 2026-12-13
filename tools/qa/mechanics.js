@@ -38,6 +38,10 @@ export async function run() {
     ok('Full cover facing the shooter: −40', part(cole, sher, 'Full Cover') === -40, D.hitParts(cole, sher).parts);
     place(cole, fc[0] - 6, fc[1]);
     ok('Shooter behind him: Flanked, no cover', part(cole, sher, 'Flanked') !== undefined && part(cole, sher, 'Full Cover') === undefined, D.hitParts(cole, sher).parts);
+    { D.game.side = 'o'; D.game.busy = false; cole.ap = 2; D.select(cole.id); sher.hp = 99; D.target(sher.id); const t1 = document.querySelector('#selOdds').textContent;
+      sher.hp = 5; D.target(sher.id); const t2 = document.querySelector('#selOdds').textContent; sher.hp = 99;
+      ok('Odds line: flank crit chance and damage range shown', /Crit 50%/.test(t1) && /3–4 Damage/.test(t1) && !/Can Kill/.test(t1), t1);
+      ok('Odds line: Can Kill when a flanking crit would finish him', /Can Kill/.test(t2), t2); }
     place(cole, fc[0] + 6, fc[1]); sher.hunker = true;
     ok('Hunkered in full cover: −20 more', part(cole, sher, 'Hunkered') === -20, D.hitParts(cole, sher).parts);
     place(cole, fc[0] - 6, fc[1]);
@@ -118,5 +122,55 @@ export async function run() {
       ok('Dynamite: uses the turn', kid.ap === 0, { ap: kid.ap });
     }
   }
+  // ---- Movement (through the same code as a player's two taps) ----
+  park(); await tick(30); D.game.auto = true;   // auto: stops the turn passing to the lawmen when the man runs out of actions
+  const isB = (i, j) => !!T.blocked[T.K(i, j)];
+  const tileAt = u => [u.i, u.j], near = (u, i, j) => Math.hypot(u.g.position.x - T.tx(i), u.g.position.z - T.tz(j)) < 0.05;
+  const legal = (path) => { for (let k = 1; k < path.length; k++) { const [a, b] = path[k - 1], [c, d] = path[k]; if (isB(c, d)) return false; if (Math.abs(c - a) > 1 || Math.abs(d - b) > 1) return false; if (c !== a && d !== b && (isB(c, b) || isB(a, d))) return false; } return true; };
+  if (lane) {
+    const [i, j] = lane, m = U('mae'); m.move = 6; m.wound = null;
+    place(m, i, j); D.game.side = 'o'; D.game.busy = false; m.ap = 2; m.hunker = true; m.ow = true;
+    let r = await until(D.go(m.id, i + 4, j));
+    ok('Move inside his move (4 tiles): 1 action, lands on the tile', r === true && m.ap === 1 && m.i === i + 4 && near(m, i + 4, j), { r, ap: m.ap, at: tileAt(m) });
+    ok('Moving ends Hunker and Overwatch', !m.hunker && !m.ow, { hunker: m.hunker, ow: m.ow });
+    m.ap = 2; r = await until(D.go(m.id, i + 13, j));
+    ok('Dash (9 tiles): both actions', r === true && m.ap === 0 && m.i === i + 13, { r, ap: m.ap, at: tileAt(m) });
+    place(m, i, j); m.ap = 2; r = await until(D.go(m.id, i + 15, j));
+    ok('Past a dash (15 tiles): refused, no action spent', r === false && m.ap === 2 && m.i === i, { r, ap: m.ap, at: tileAt(m) });
+    m.ap = 1; r = await until(D.go(m.id, i + 8, j));
+    ok('One action left: only his move (8 tiles refused)', r === false && m.ap === 1, { r, ap: m.ap });
+    const e = U('elias'); place(e, i + 3, j); m.ap = 2; r = await until(D.go(m.id, i + 3, j));
+    ok('Cannot end on another man', r === false && m.i === i, { r, at: tileAt(m) });
+    r = await until(D.go(m.id, i + 5, j));
+    ok('Can walk past another man', r === true && m.i === i + 5, { r, at: tileAt(m) });
+    park(); await tick(10);
+    place(m, i, j); m.move = 4; m.wound = 'leg'; m.ap = 1; r = await until(D.go(m.id, i + 5, j));
+    ok('Leg wound: move of 4 (5 tiles refused on one action)', r === false, { r });
+    r = await until(D.go(m.id, i + 4, j)); ok('Leg wound: 4 tiles still fine', r === true && m.i === i + 4, { r, at: tileAt(m) });
+    m.move = 6; m.wound = null;
+  }
+  // Paths: every reachable tile's path is legal (no blocked tiles, no cutting a corner between two blocks)
+  { const m = U('mae'); park(); await tick(5);
+    // a tile hugging a building corner, so corner-cutting would be tempting
+    let spot = null; for (let j = 2; j < T.NZ - 2 && !spot; j++) for (let i = 2; i < T.NX - 2 && !spot; i++) if (free(i, j) && isB(i + 1, j + 1) && !isB(i + 1, j) && !isB(i, j + 1)) spot = [i, j];
+    ok('Found a building corner', spot, spot);
+    if (spot) { place(m, ...spot); m.ap = 2; D.game.side = 'o'; D.game.busy = false; D.select(m.id); await tick(2);
+      const R = D.reachOf(m.id), dist = R.dist; let bad = 0, n = 0, worst = null;
+      for (let k = 0; k < dist.length; k++) { if (!isFinite(dist[k]) || dist[k] === 0) continue; n++;
+        const path = []; for (let c = k, s = 0; c >= 0 && s < 60; c = R.prev[c], s++) path.unshift([c % T.NX, (c / T.NX) | 0]);
+        if (path[0][0] !== spot[0] || path[0][1] !== spot[1] || !legal(path)) { bad++; worst = worst || path; } }
+      ok('Every reachable tile: a legal path (no walls, no corner cutting)', bad === 0 && n > 20, { tiles: n, bad, worst });
+      ok('Building tiles are never reachable', (() => { const dist = D.reachOf(m.id).dist; for (let k = 0; k < dist.length; k++) if (isFinite(dist[k]) && T.blocked[k]) return false; return true; })(), null);
+    }
+  }
+  // Lawmen never path through the bank door
+  { const door = T.door(); const l = D.units.find(u => u.side === 'l' && u.alive);
+    if (door && l) { const was = [l.i, l.j]; place(l, door[0], door[1] + 1 < T.NZ ? door[1] + 1 : door[1] - 1); const dist = D.reachOf(l.id).dist; ok('Lawmen cannot step onto the bank door', !isFinite(dist[T.K(door[0], door[1])]), { door }); place(l, ...was); } }
+  // Walking into a lawman's Overwatch: he fires at −15 as the outlaw moves in sight, once
+  if (lane) { park(); await tick(10); const [i, j] = lane, m = U('mae'), l = D.units.find(u => u.side === 'l' && u.alive && u.gun !== 'shotgun');
+    if (l) { place(l, i + 10, j); place(m, i, j); l.ammo = 5; l.ow = true; m.hp = 99; m.ap = 2; D.game.side = 'o'; D.game.busy = false; const un = rig(0.99);
+      const r = await until(D.go(m.id, i + 4, j)); un();
+      ok('Walking into a lawman\'s Overwatch: he fires once and stands down', r === true && l.ammo === 4 && !l.ow, { r, ammo: l.ammo, ow: l.ow }); } }
+  D.game.auto = false;
   return out;
 }

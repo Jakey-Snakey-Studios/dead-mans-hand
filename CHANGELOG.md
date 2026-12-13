@@ -3,6 +3,12 @@
 
 
 
+## 0.6.13 (Dec 12, 2026)
+- The odds line shows what a hit will do: the damage range (shotgun drop-off counted) and "Can Kill" when a hit could finish him.
+- Flanked now reads "Flanked (Crit 50%)", so the bonus for getting round his cover is on screen. A crit adds 2 damage.
+- On phones held sideways the odds line wraps to two lines so it stays clear of the Wanted cards.
+- Combat and movement test grown to 43 checks: moves and dashes, refused moves, no ending on another man, legal paths round building corners, leg wounds, walking into a lawman's Overwatch.
+
 ## 0.6.12 (Dec 12, 2026)
 - Upright screens (taller than wide): the bottom of the screen is restacked. The action bar is at the bottom, the Wanted cards above it, and the selected man's name panel above them; End Turn and the Dead Eye meter move up on the right. They used to overlap, hiding the name and the bottom of the cards. Phones still ask to be turned sideways; this matters for iPad upright and narrow windows.
 

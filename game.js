@@ -10,8 +10,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.6.12';
+export const VERSION = '0.6.13';
 export const CHANGES = [
+  ['0.6.13', 'The odds line now shows what a hit will do: the damage range, "Can Kill" when a hit could finish him, and the 50% critical chance when you have him flanked (it used to just say Flanked). On phones it wraps to two lines so it never runs under the Wanted cards'],
   ['0.6.12', 'Upright screens: the action bar sits at the bottom with the Wanted cards above it and the name panel above them, with End Turn and Dead Eye moved up on the right (they used to overlap and hide the name)'],
   ['0.6.11', 'Overwatch and Hunker now show on the man: on watch he kneels over cover with the gun up and on the nearest foe (lowered when the watch ends); hunkered he folds down behind cover with his head tucked. The dynamite now leaves the hand on the throw, not a second before the arm moves'],
   ['0.6.10', 'Animation review: revolver men crouch in cover with the gun held low in both hands (no more archery crouch) and creep in the same way; they aim and fire one-handed with the free hand at the side and the wrist as recorded; head hits snap the head back; a near-miss crack at the camera no longer stops the turn'],
@@ -952,7 +953,16 @@ function ricochet(a, t) {
   }
   return best;
 }
-const oddsText = (a, t) => shotParts(a, t).parts.filter(x => x[1] || x[0] === 'Flanked').map(([k, v]) => k + (k === 'Aim' ? ' ' + v : v ? ` ${v > 0 ? '+' : '−'}${Math.abs(v)}` : '')).join(' · ');
+const oddsText = (a, t) => shotParts(a, t).parts.filter(x => x[1] || x[0] === 'Flanked').map(([k, v]) => k === 'Flanked' ? 'Flanked (Crit 50%)' : k + (k === 'Aim' ? ' ' + v : v ? ` ${v > 0 ? '+' : '−'}${Math.abs(v)}` : '')).join(' · ');
+// What a hit will do: damage range (shotgun falls off past 4 tiles; a flanking crit adds 2), and whether it can kill
+function dmgRange(a, t, both) {
+  let [lo, hi] = GUN[a.gun].dmg;
+  if (a.gun === 'shotgun') { const r = Math.hypot(t.g.position.x - a.g.position.x, t.g.position.z - a.g.position.z) / TS; if (r > 4) { const f = Math.floor((r - 4) / 2); lo = Math.max(1, lo - f); hi = Math.max(1, hi - f); } }
+  if (both) { lo += 3; hi += 3; }
+  const top = hi + (flanked(a, t) ? 2 : 0);
+  return { lo, hi, top, kill: t.hp <= top };
+}
+const dmgText = (a, t) => { const r = dmgRange(a, t); return `${r.lo}–${r.hi} Damage${r.kill ? ' · Can Kill' : ''}`; };
 // First-time tips: a short plate the first time a new rule shows up
 function tip(key, text) {
   try { if (localStorage.getItem('dmh_tip_' + key)) return; localStorage.setItem('dmh_tip_' + key, '1'); } catch (e) {}
@@ -1758,7 +1768,7 @@ const hud = {
     $('#de').classList.toggle('full', deadEye.meter >= 100);
     $('#endTurn').disabled = !(game.side === 'o' && !game.busy && !game.over);
     if (s) { const c = hasCover(s.i, s.j); $('#selName').textContent = s.name; $('#selRole').textContent = `${s.role} · ${c === 2 ? 'Full Cover' : c ? 'Half Cover' : 'No Cover'}`; $('#selRole').classList.remove('bad'); }
-    $('#selOdds').textContent = my && t && game.mode === 'move' ? (shotParts(s, t).p ? `${t.name}: ${oddsText(s, t)} = ${shotParts(s, t).p}%` : `${t.name}: No Straight Shot`) : '';
+    $('#selOdds').textContent = my && t && game.mode === 'move' ? (shotParts(s, t).p ? `${t.name}: ${oddsText(s, t)} = ${shotParts(s, t).p}% · ${dmgText(s, t)}` : `${t.name}: No Straight Shot`) : '';
     const ob = $('#job').querySelectorAll('p');
     ob[1].classList.toggle('done', game.vault >= 2); ob[2].classList.toggle('done', game.vault >= 3);
     ob[3].classList.toggle('done', game.vault >= 3 && !alive('l').length);
@@ -1956,14 +1966,15 @@ function tapGround(x, y) {
   const i = ti(hit.point.x), j = tj(hit.point.z); if (!inGrid(i, j)) return;
   if (game.mode === 'dynamite') { aimDynamite(u, i, j); return; }
   if (!curReach || !isFinite(curReach.dist[K(i, j)]) || (i === u.i && j === u.j)) return;
-  if (preview && preview.dest && preview.dest[0] === i && preview.dest[1] === j) {
-    const path = preview.path, cost = curReach.dist[K(i, j)];
-    preview = null; game.busy = true; u.hunker = false; u.ow = false;
-    u.ap -= cost > (u.move || 6) ? 2 : 1; hud.refresh();
-    moveUnit(u, path).then(() => { game.busy = false; if (!game.tgt || !game.tgt.alive || !hitChance(u, game.tgt)) game.tgt = bestTarget(u); afterAction(); });
-    return;
-  }
+  if (preview && preview.dest && preview.dest[0] === i && preview.dest[1] === j) { commitMove(u, i, j); return; }
   showMovePreview(u, i, j);
+}
+// The move itself (second tap): one action inside his move, both for a dash; leaving the tile ends Hunker and Overwatch
+function commitMove(u, i, j) {
+  const path = pathTo(curReach, i, j), cost = curReach.dist[K(i, j)];
+  preview = null; game.busy = true; u.hunker = false; u.ow = false;
+  u.ap -= cost > (u.move || 6) ? 2 : 1; hud.refresh();
+  return moveUnit(u, path).then(() => { game.busy = false; if (!game.tgt || !game.tgt.alive || !hitChance(u, game.tgt)) game.tgt = bestTarget(u); return afterAction(); });
 }
 function showMovePreview(u, i, j) {
   preview = { path: pathTo(curReach, i, j), dest: [i, j] };
@@ -2609,6 +2620,9 @@ window.__dmh = {
   hitParts, deadEyeFire, toggleDeadEye, tapEnemy: id => tapEnemy(units.find(u => u.id === id)), cam, panBy, turnBy, zoomBy, skipCine,
   preview: (i, j) => { const u = game.sel; hud.refresh(); showMovePreview(u, i, j); hud.refresh(); },
   move: (id, i, j) => { const u = units.find(x => x.id === id); const r = reach(u, 12); return moveUnit(u, pathTo(r, i, j)); },
+  // A player's move, through the same code as two taps: false if the tile is out of reach this turn
+  go(id, i, j) { const u = units.find(x => x.id === id); if (game.sel !== u) select(u); game.mode = 'move'; drawTiles(); if (game.side !== 'o' || game.busy || u.ap <= 0 || !curReach || !inGrid(i, j) || !isFinite(curReach.dist[K(i, j)]) || (i === u.i && j === u.j)) return Promise.resolve(false); return commitMove(u, i, j).then(() => true); },
+  reachOf(id) { const u = units.find(x => x.id === id), one = u.move || 6; return reach(u, u.ap >= 2 ? one * 2 : one); },   // { dist, prev } (prev: the step before each tile on its path)
   throwAt: (id, i, j) => throwDynamite(units.find(x => x.id === id), i, j), get clock() { return clock; },
   aimW: id => units.find(u => u.id === id).aimW,
   dbg: () => ({ clock, timers: timers.map(t => +(t.t - clock).toFixed(2)), tweens: tweens.length, cam: !!camOverride, follow: !!camFollow, callout: calloutOn && calloutOn.name, slowT, hit: hitStopT, fast: game.fast }),
