@@ -9,6 +9,10 @@ Target devices (Jacob, Dec 12 15:14): higher-end iOS (iPad Pro / iPad Air M-seri
 Polish means (Jacob, Dec 12 15:52): check textures for breaks and lighting; check models for disconnected parts and accessories; smooth motion and gameplay; camera work and shaders consistent throughout. Ask "does it look like it's supposed to, and what is it supposed to look like?", compare with RDR2, Hard West, Desperados III and XCOM. Polished = finished and release-ready; say so when it isn't.
 
 ## P1 (Fix Now)
+- [x] Round pressure: reinforcements every 3 rounds from round 4, a countdown on the turn bar, and Ride Out at the horses (0.6.16) — Dec 13, Jacob ("Reinforcements")
+- [x] Combat log of who did what (0.6.16) — Dec 13, Jacob ("a combat log would be helpful to know who is doing what")
+- [x] Overwatch label ran past its button (0.6.16) — Dec 13, Jacob
+- [ ] Camera 3: cinematic beats that close out each round and land on what changed (a wide look over the street at the round's end, the reinforcements' arrival, the vault blowing), after Star Wars Zero Company. 0.6.16 started it: the camera follows riders in — Dec 13, Jacob ("some additional camera work to close out rounds, focus on reinforcements")
 - [x] Ragdoll 2 (0.6.5): a real physics ragdoll blended in on the hit (bones go limp toward the shot and settle on the ground), on top of 0.6.4's fall-from-where-he-is fix — Dec 12, Jacob ("the npc stood up straight when he was shot and then fell. can you improve the ragdoll physics")
 - [ ] Gun holding, rest of the revolver men: retarget the pistol clips for young_outlaw, sheriff, pinkerton, deputy (tools/retarget/rt_ual.html) and check each in close-up — Dec 12
 - [ ] Gun holding: revolvers onto recorded pistol clips (Quaternius Universal Animation Library in Game Assets has Pistol Idle, Aim Down/Neutral/Up, Shoot, Reload; CC0; Rigify DEF- bones, needs a bone-name map in tools/retarget), long guns checked again in close-up while firing — Dec 12, Jacob ("we have to fix gun holding")

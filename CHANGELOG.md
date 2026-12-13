@@ -3,6 +3,13 @@
 
 
 
+## 0.6.16 (Dec 13, 2026)
+- Reinforcements (Jacob's pick for round pressure): from round 4, every 3 rounds a deputy and a Pinkerton ride in at the law end of the street, from the east road and the west road in turn. No wave while 6 lawmen are already up. The turn bar counts down ("Riders In 2", "Riders Next Round") and the camera follows them in. The one-off Pinkerton wave when the vault blows stays.
+- Ride Out: with the money grabbed, any outlaw who reaches the horses by the rail (marked in green) can Ride Out to end the job. Clearing the street still wins too. The bot outlaws head for the horses once they have the money.
+- Combat log: one line per action under the job card (moves, shots with odds and result, Fan The Hammer and Both Barrels tallies, wounds, dynamite, cover shot away, overwatch, reloads, surrenders, riders, round headers). Tap it or press L for the whole job.
+- Action buttons are wider so Overwatch and Fan Hammer fit (Jacob: "overwatch is longer than the button").
+- Mechanics test: 63 checks, adding the rider schedule and countdown, the 6-lawman cap, Ride Out, the log and button labels fitting.
+
 ## 0.6.15 (Dec 12, 2026)
 - Running into cover: he drops into the crouch as he arrives, his boots kicking up a skid of dirt. It's a recorded Mixamo drop (Standing Idle To Crouch) with the arms kept in his own cover pose, so the gun stays in his hands. Before, he just faded into the crouch.
 - Half cover that has been shot at shows on the odds line: "Half Cover −20 (Breaks In 2)", then 1. Three misses still shoot it away.

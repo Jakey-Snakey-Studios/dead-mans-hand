@@ -10,8 +10,12 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.6.15';
+export const VERSION = '0.6.16';
 export const CHANGES = [
+  ['0.6.16', 'Reinforcements: from round 4, every 3 rounds two more lawmen ride in from the east or west road (not while 6 are already up), and the camera follows them in. The turn bar counts them down (Riders In 2, Riders Next Round)',
+    'Ride Out: once the money is grabbed, get any outlaw to the horses by the rail and press Ride Out to end the job, or clear the street as before',
+    'Combat log under the job card: who moved, who shot whom at what odds and what it did, wounds, dynamite, cover shot away, riders arriving. Tap it (or press L) to see the whole job',
+    'Wider action buttons: Overwatch and Fan Hammer no longer run past their edges'],
   ['0.6.15', 'Running into cover he drops into the crouch at the end of the run, boots kicking up dirt, gun still in his hands. When you aim at a man behind half cover that has been shot at, the odds line says how many more misses it takes to break it (Breaks In 2, Breaks In 1)'],
   ['0.6.14', 'Dynamite is thrown standing: he rises from cover, lights the stick, winds back and lobs it overhand, letting go at the top of the swing (it used to be a slow crouched toss)'],
   ['0.6.13', 'The odds line now shows what a hit will do: the damage range, "Can Kill" when a hit could finish him, and the 50% critical chance when you have him flanked (it used to just say Flanked). On phones it wraps to two lines so it never runs under the Wanted cards'],
@@ -986,7 +990,7 @@ function damageRoll(a, t, crit = flanked(a, t) && Math.random() < 0.5) {
 const game = {
   state: 'title', round: 1, side: 'o', sel: null, tgt: null, mode: 'move', busy: false,
   vault: 0,     // 0 untouched, 1 charge planted, 2 blown, 3 looted
-  dyn: 2, loot: 0, reinf: false, over: false, auto: SHOWCASE,
+  dyn: 2, loot: 0, reinf: false, over: false, log: [], posseAt: 4, posseWave: 0, posseN: 0,   // posseAt: the round the next riders come in auto: SHOWCASE,
 };
 const deadEye = { meter: 40, on: false, marks: [], by: new Map(), firing: false };
 const enemiesOf = u => units.filter(o => o.alive && o.side !== u.side);
@@ -1064,6 +1068,23 @@ function skidFx(u) {
   for (let k = 0; k < 7; k++) sprite(TX.smoke, new THREE.Vector3(u.g.position.x + rnd(-.2, .2), 0.1, u.g.position.z + rnd(-.2, .2)),
     { size: rnd(0.3, 0.5), grow: 3, life: rnd(0.9, 1.4), rise: 0.2, color: 0xc49a6c, opacity: 0.55, drift: f.clone().multiplyScalar(rnd(1.2, 2.4)).add(new THREE.Vector3(rnd(-.4, .4), 0, rnd(-.4, .4))) });
 }
+// Combat log (Jacob: "a combat log would be helpful to know who is doing what"): one plain line per action, newest
+// last. The last few show under the job card; tap it (or press L) for the whole job.
+const nm = u => u.side === 'o' ? u.name.split(' ')[0] : u.name;
+const cvTxt = (i, j) => { const c = hasCover(i, j); return c === 2 ? ' To Full Cover' : c ? ' To Half Cover' : ''; };
+function logLine(text, side = '') {
+  game.log.push({ text, side, round: game.round });
+  if (game.log.length > 80) game.log.shift();
+  drawLog();
+}
+function drawLog() {
+  const el = document.getElementById('log'); if (!el) return;
+  const open = el.classList.contains('open'), n = open ? 40 : innerHeight <= 430 ? 3 : 4;
+  el.replaceChildren(...game.log.slice(-n).map((l, k, a) => { const p = document.createElement('p'); p.className = l.side + (k === a.length - 1 ? ' new' : ''); p.textContent = l.text; return p; }));
+  el.style.display = game.log.length ? '' : 'none';
+  const job = document.getElementById('job'); if (job) el.style.top = Math.round(job.getBoundingClientRect().bottom + 8) + 'px';
+  if (open) el.scrollTop = el.scrollHeight;
+}
 async function reactionFire(mover) {
   for (const w of enemiesOf(mover)) {
     if (!w.ow || !mover.alive || w.ammo <= 0) continue;
@@ -1099,8 +1120,9 @@ async function shoot(a, t, mod = 0, opt = {}) {
   if (!a.alive) { a.aimGoal = 0; return false; }
   // 3) Fire. Fanning the hammer fires every round left, fast, each one wilder; both barrels is one big blast.
   const shots = opt.fan ? Math.max(1, a.ammo) : 1;
-  let killed = false, result;
+  let killed = false, result; const tally = { n: 0, hits: 0, dmg: 0, crit: false, head: false };
   for (let n = 0; n < shots && t.alive && a.alive; n++) {
+    tally.n++;
     const pN = clamp(p - (opt.fan ? 20 : 0), 0, 95);
     // Streak breaker (outlaws only): after two misses on good odds, the next good shot leans their way
     const roll = a.side === 'o' && (game.streak || 0) >= 2 && pN >= 60 ? Math.min(95, pN + 20) : pN;
@@ -1125,7 +1147,7 @@ async function shoot(a, t, mod = 0, opt = {}) {
     await wait(70);
     if (hit) {
       const r0 = damageRoll(a, t, crit0), d = r0.d + (opt.both ? 3 : 0), crit = r0.crit;
-      t.hp = Math.max(0, t.hp - d);
+      t.hp = Math.max(0, t.hp - d); tally.hits++; tally.dmg += d; tally.crit = tally.crit || crit; tally.head = tally.head || zone === 'head';
       bloodFx(to);
       result = (crit ? 'Critical  ' : 'Hit  ') + '-' + d;
       floatText(t, (zone === 'head' ? 'Head Shot  ' : crit ? 'Critical  ' : '') + '-' + d, crit ? '#ffcf6a' : '#ff8a70');
@@ -1157,6 +1179,11 @@ async function shoot(a, t, mod = 0, opt = {}) {
     if (opt.fan && n < shots - 1) { callout(t, a, pN, result); await wait(240); }
   }
   callout(t, a, p, result);
+  if (tally.n) {
+    const verb = opt.fan ? 'Fans The Hammer At' : opt.both ? 'Fires Both Barrels At' : opt.quick ? 'Quickdraws On' : mod < 0 ? 'Overwatch Shot At' : opt.rico ? 'Ricochets At' : deadEye.firing ? 'Dead Eye On' : 'Shoots At';
+    const res = !tally.hits ? 'Miss' : (opt.fan ? `${tally.hits} Of ${tally.n} Hit, ` : '') + (tally.head ? 'Head Shot ' : tally.crit ? 'Critical ' : 'Hit ') + '−' + tally.dmg + (killed ? ', Down' : '');
+    logLine(`${nm(a)} ${verb} ${nm(t)} (${p}%): ${res}`, a.side);
+  }
   // 4) Hold on the result, lower the gun, then hand the camera back
   await wait(killed ? 1400 : 650);
   a.aimGoal = 0;
@@ -1178,8 +1205,8 @@ function missImpact(a, t, to, c) {
 // Wounds that last the job: a leg hit slows him (−2 move), a shoulder hit shakes his aim (−15)
 function onWound(t, zone, a) {
   if (t.hp <= 0 || t.wound) return;
-  if (zone === 'leg') { t.wound = 'leg'; t.move = (t.move || 6) - 2; wait(500).then(() => t.alive && floatText(t, 'Leg Wound · −2 Move', '#ffb08a')); }
-  else if (zone === 'chest' && Math.random() < 0.35) { t.wound = 'arm'; wait(500).then(() => t.alive && floatText(t, 'Shoulder Wound · −15 Aim', '#ffb08a')); }
+  if (zone === 'leg') { t.wound = 'leg'; t.move = (t.move || 6) - 2; logLine(`${nm(t)}: Leg Wound, −2 Move`, t.side); wait(500).then(() => t.alive && floatText(t, 'Leg Wound · −2 Move', '#ffb08a')); }
+  else if (zone === 'chest' && Math.random() < 0.35) { t.wound = 'arm'; logLine(`${nm(t)}: Shoulder Wound, −15 Aim`, t.side); wait(500).then(() => t.alive && floatText(t, 'Shoulder Wound · −15 Aim', '#ffb08a')); }
   else return;
   tip('wound', 'Wounds Last The Job: Leg Hits Slow A Man, Shoulder Hits Shake His Aim');
 }
@@ -1194,7 +1221,7 @@ async function checkSurrender() {
     u.alive = false; u.surrendered = true; u.ow = false; u.aimGoal = 0;
     dropGun(u); if (u.tag) u.tag.style.display = 'none';
     play(u, CLIP.idle, { fade: 0.4 }); jolt(u, axesFor(u, alive('o')[0] ? alive('o')[0].g.position : u.g.position).fold, [['Spine01', 0.3], ['Head', 0.4]], 3, 40, 10);
-    floatText(u, 'Surrenders · +$300', '#9fe28a'); game.loot += 300; sfx('paper', 0.4);
+    floatText(u, 'Surrenders · +$300', '#9fe28a'); game.loot += 300; logLine(`${nm(u)} Surrenders (+$300)`, 'o'); sfx('paper', 0.4);
     tip('surrender', 'With The Sheriff Down Or The Law Outnumbered, Hurt Lawmen May Give Up: No Kill, Extra Loot');
     await wait(900);
   }
@@ -1216,7 +1243,7 @@ function chipCover(p, at) {
   for (let n = 0; n < 5; n++) chunk(at, 0x6b4a2c, 0.07, 2.2);
   const g = p.g, s0 = g.scale.y; g.matrixAutoUpdate = true; tweens.push({ t0: clock, dur: 0.25, f: k => { g.rotation.z = Math.sin(k * Math.PI * 3) * 0.03 * (1 - k); } });
   g.scale.y = s0 * 0.9;
-  if (p.hits >= 3) { p.alive = false; debrisFx(p); rebuildGrid(); floatText({ g: { position: p.box.getCenter(new THREE.Vector3()) }, h: 0.5 }, 'Cover Shot Away', '#ffcf6a'); for (const o of units) if (o.alive) setIdle(o); }
+  if (p.hits >= 3) { p.alive = false; debrisFx(p); rebuildGrid(); logLine('Cover Shot Away'); floatText({ g: { position: p.box.getCenter(new THREE.Vector3()) }, h: 0.5 }, 'Cover Shot Away', '#ffcf6a'); for (const o of units) if (o.alive) setIdle(o); }
   else if (p.hits === 1) tip('chip', 'Half Cover Breaks Under Fire: Three Misses And It Is Gone');
 }
 // ---- Ragdoll (0.6.5): a small Verlet body, no library (offline, ~0.05 ms a body). 15 points at the joints held by
@@ -1445,7 +1472,8 @@ async function throwDynamite(u, i, j) {
   await wait((REL - T0) / SP * 1000);
   const from = u.hand.getWorldPosition(new THREE.Vector3()), to = new THREE.Vector3(tx(i), 0.15, tz(j));
   await lobStick(from, to);
-  await explode(to, 2.4, 4);
+  const hurt = await explode(to, 2.4, 4);
+  logLine(`${nm(u)} Throws Dynamite: ${hurt.length ? hurt.map(o => nm(o) + (o.hp <= 0 ? ' Down' : ' −4')).join(', ') : 'No One Hit'}`, u.side);
   setIdle(u);
 }
 async function explode(at, radius, dmg) {
@@ -1454,13 +1482,15 @@ async function explode(at, radius, dmg) {
     const c = p.box.getCenter(new THREE.Vector3()); if (Math.hypot(c.x - at.x, c.z - at.z) < radius * TS * 0.75) { p.alive = false; debrisFx(p); }
   }
   rebuildGrid();
-  for (const o of units.filter(o => o.alive && Math.hypot(o.g.position.x - at.x, o.g.position.z - at.z) < radius * TS)) {
+  const hurt = units.filter(o => o.alive && Math.hypot(o.g.position.x - at.x, o.g.position.z - at.z) < radius * TS);
+  for (const o of hurt) {
     o.hp = Math.max(0, o.hp - dmg); floatText(o, '-' + dmg, '#ffb070');
     if (o.hp <= 0) downUnit(o, at, 'chest', 'blast'); else { hitReact(o, at, 'chest', 'blast'); knockback(o, at, 0.6, 0.3); if (!(o.cur && o.cur.getClip().name === o.C.cover)) play(o, CLIP.hit, { loop: false }); wait(1200).then(() => { if (o.alive) { snapToTile(o); setIdle(o); } }); }
   }
   for (const o of units) if (o.alive) faceFoe(o);
   await wait(900);
   hud.refresh();
+  return hurt;
 }
 
 // =====================================================================
@@ -1792,12 +1822,12 @@ const hud = {
     $('#selOdds').textContent = my && t && game.mode === 'move' ? (shotParts(s, t).p ? `${t.name}: ${oddsText(s, t)} = ${shotParts(s, t).p}% · ${dmgText(s, t)}` : `${t.name}: No Straight Shot`) : '';
     const ob = $('#job').querySelectorAll('p');
     ob[1].classList.toggle('done', game.vault >= 2); ob[2].classList.toggle('done', game.vault >= 3);
-    ob[3].classList.toggle('done', game.vault >= 3 && !alive('l').length);
+    ob[3].classList.toggle('done', game.over && game.vault >= 3); ob[3].querySelector('span').textContent = game.vault >= 3 ? 'Ride Out Or Clear The Street' : 'Hold The Street';
     ob[1].querySelector('span').textContent = game.vault === 1 ? 'Charge Lit…' : 'Blow The Vault';
     const cur = game.vault < 2 ? 1 : game.vault < 3 ? 2 : 3; ob.forEach((p, n) => p.classList.toggle('cur', n === cur));
     $('#turn b').textContent = game.side === 'l' ? 'Lawmen Turn' : 'Outlaw Turn';
     $('#turn').classList.toggle('law', game.side === 'l');
-    $('#turn span').textContent = `Round ${game.round} · ${alive('l').length} Lawmen Left`;
+    { const k = game.posseAt - game.round; $('#turn span').textContent = `Round ${game.round} · ${alive('l').length} Lawmen Left${k === 1 ? ' · Riders Next Round' : k > 1 && k <= 2 ? ` · Riders In ${k}` : ''}`; }
     $('#hud').classList.toggle('enemy', game.side !== 'o');
     drawTiles(); updateAim(); updateArc();
   },
@@ -1853,8 +1883,13 @@ function updateAim() {
       aimMat.uniforms.uLen.value = curve.getLength();
     }
   }
-  doorMark.visible = doorRing.visible = !!doorTile && game.vault !== 1 && game.vault < 3;
-  if (doorTile) {
+  const ht = game.vault >= 3 && !game.over ? horseTile() : null;
+  doorMark.visible = doorRing.visible = !!doorTile && game.vault !== 1 && (game.vault < 3 || !!ht);
+  if (ht) {
+    doorMark.position.set(tx(ht[0]), 3.8, tz(ht[1])); doorRing.position.x = tx(ht[0]); doorRing.position.z = tz(ht[1]);
+    doorMark.material.color.set(0x7fe07f); doorRing.material.color.set(0x7fe07f);
+    const dl = document.getElementById('doorTag'); dl.textContent = 'Horses · Ride Out'; dl.classList.add('open');
+  } else if (doorTile) {
     doorMark.position.set(tx(doorTile[0]), 3.8, tz(doorTile[1]) - 0.4); doorRing.position.x = tx(doorTile[0]); doorRing.position.z = tz(doorTile[1]) - 0.4;
     const col = game.vault === 2 ? 0x7fe07f : 0xe8662e; doorMark.material.color.set(col); doorRing.material.color.set(col);
     const dl = document.getElementById('doorTag'); dl.textContent = game.vault === 2 ? 'Vault Open · Grab The Money' : 'Bank Door · Plant Charge'; dl.classList.toggle('open', game.vault === 2);
@@ -1896,6 +1931,8 @@ function objectiveAction(u) {
   const near = Math.max(Math.abs(u.i - doorTile[0]), Math.abs(u.j - doorTile[1])) <= 1;
   if (game.vault === 0 && near) return { label: 'Plant Charge', id: 'plant' };
   if (game.vault === 2 && near) return { label: 'Grab The Money', id: 'loot' };
+  const h = horseTile();
+  if (game.vault >= 3 && h && Math.max(Math.abs(u.i - h[0]), Math.abs(u.j - h[1])) <= 1) return { label: 'Ride Out', id: 'ride' };
   return null;
 }
 async function act(what) {
@@ -1925,13 +1962,14 @@ async function act(what) {
       u.ap = 0;
       if (killed) { u.ap = 1; floatText(u, 'Bravado · +1 Action', '#f2c66d'); }
       if (!game.tgt || !game.tgt.alive) game.tgt = bestTarget(u);
-    } else if (what === 'overwatch') { u.ow = true; u.ap = 0; setIdle(u); floatText(u, 'Quickdraw Ready', '#f2c66d'); tip('quickdraw', 'Overwatch Is A Quickdraw: He Fires First, With No Penalty, At The First Lawman Who Moves In Sight'); }
-    else if (what === 'reload') { u.ap--; play(u, hasCover(u.i, u.j) ? u.C.creload : u.C.reload, { loop: false }); reloadSfx(u); await wait(1600); u.ammo = GUN[u.gun].ammo; setIdle(u); }
-    else if (what === 'hunker') { u.hunker = true; u.ap = 0; floatText(u, 'Hunkered Down', '#9cc8ff'); }
+    } else if (what === 'overwatch') { u.ow = true; u.ap = 0; setIdle(u); logLine(`${nm(u)} Goes On Overwatch`, 'o'); floatText(u, 'Quickdraw Ready', '#f2c66d'); tip('quickdraw', 'Overwatch Is A Quickdraw: He Fires First, With No Penalty, At The First Lawman Who Moves In Sight'); }
+    else if (what === 'reload') { u.ap--; logLine(`${nm(u)} Reloads`, 'o'); play(u, hasCover(u.i, u.j) ? u.C.creload : u.C.reload, { loop: false }); reloadSfx(u); await wait(1600); u.ammo = GUN[u.gun].ammo; setIdle(u); }
+    else if (what === 'hunker') { u.hunker = true; u.ap = 0; logLine(`${nm(u)} Hunkers Down`, 'o'); floatText(u, 'Hunkered Down', '#9cc8ff'); }
     else if (what === 'objective') {
       const o = objectiveAction(u);
-      if (o && o.id === 'plant') { u.ap--; u.faceTo = Math.PI; play(u, CLIP.throw, { loop: false }); await wait(1400); game.vault = 1; floatText(u, 'Charge Lit · Blows Next Turn', '#ffb070'); setIdle(u); }
-      else if (o && o.id === 'loot') { u.ap--; game.vault = 3; game.loot += 2350; floatText(u, '+$2,350', '#9fe28a'); sfx('paper', 0.8); }
+      if (o && o.id === 'plant') { u.ap--; u.faceTo = Math.PI; play(u, CLIP.throw, { loop: false }); await wait(1400); game.vault = 1; floatText(u, 'Charge Lit · Blows Next Turn', '#ffb070'); logLine(`${nm(u)} Plants The Charge`, 'o'); setIdle(u); }
+      else if (o && o.id === 'loot') { u.ap--; game.vault = 3; game.loot += 2350; floatText(u, '+$2,350', '#9fe28a'); logLine(`${nm(u)} Grabs The Money (+$2,350)`, 'o'); sfx('paper', 0.8); tip('rideout', 'Money In Hand: Get Any Outlaw To The Horses To Ride Out, Or Clear The Street'); }
+      else if (o && o.id === 'ride') { u.ap = 0; logLine(`${nm(u)} Rides Out With The Money`, 'o'); sfx('horse', 0.8); floatText(u, 'Riding Out', '#9fe28a'); await wait(900); game.busy = false; finish(true); return; }
     }
   } finally { game.busy = false; }
   await afterAction();
@@ -1995,6 +2033,7 @@ function commitMove(u, i, j) {
   const path = pathTo(curReach, i, j), cost = curReach.dist[K(i, j)];
   preview = null; game.busy = true; u.hunker = false; u.ow = false;
   u.ap -= cost > (u.move || 6) ? 2 : 1; hud.refresh();
+  logLine(`${nm(u)} ${cost > (u.move || 6) ? 'Dashes' : 'Moves'}${cvTxt(i, j)}`, u.side);
   return moveUnit(u, path).then(() => { game.busy = false; if (!game.tgt || !game.tgt.alive || !hitChance(u, game.tgt)) game.tgt = bestTarget(u); return afterAction(); });
 }
 function showMovePreview(u, i, j) {
@@ -2016,43 +2055,80 @@ async function endPlayerTurn() {
   game.side = 'l'; preview = null; game.mode = 'move';
   for (const u of alive('o')) u.rattled = false;
   for (const u of alive('l')) { u.ap = 2; u.hunker = false; u.ow = false; }
+  logLine(`Round ${game.round} · Lawmen`, 'h');
   hud.refresh(); banner('Lawmen Turn', 'The law returns fire', 'law');
   await wait(1400);
   await enemyTurn();
 }
 async function startPlayerTurn() {
-  game.round++; game.side = 'o';
+  game.round++; game.side = 'o'; logLine(`Round ${game.round} · Outlaws`, 'h');
   for (const u of alive('l')) u.rattled = false;
   for (const u of alive('o')) { u.ap = 2; u.hunker = false; }
   if (game.vault === 1) {
     focus.target.set(tx(doorTile[0]), 0.6, tz(doorTile[1]) + 1);
-    banner('The Vault Blows', 'Grab the money');
+    banner('The Vault Blows', 'Grab the money'); logLine('The Vault Blows');
     await wait(900);
     await explode(new THREE.Vector3(tx(doorTile[0]), 0.3, tz(doorTile[1]) - 1.0), 1.6, 3);
     game.vault = 2;
     await reinforcements();
   }
+  await posse();
   for (const u of alive('o')) u.ow = false;
   await checkSurrender();
   if (await checkEnd()) return;
-  banner('Outlaw Turn', `Round ${game.round}`);
+  banner('Outlaw Turn', game.posseAt - game.round === 1 ? `Round ${game.round} · Riders Next Round` : `Round ${game.round}`);
   select(alive('o').find(o => o.ap > 0));
   if (game.auto) autoOutlaws();
 }
 async function reinforcements() {
   if (game.reinf) return; game.reinf = true;
-  banner('Pinkertons Ride In', 'Hold the street', 'law');
+  banner('Pinkertons Ride In', 'Hold the street', 'law'); logLine(`Pinkertons Ride In: ${REINF.map(d => d.name).join(', ')}`, 'l');
   sfx('horse', 0.8);
   for (const d of REINF) {
     const u = await makeUnit(d);
-    hud.addTag(u); u.ap = 0;
-    const ex = u.g.position.x, sx = ex + 9;
-    u.g.position.x = sx; u.faceTo = -Math.PI / 2; u.g.rotation.y = -Math.PI / 2;
-    play(u, u.C.run);
-    await new Promise(r => tweens.push({ t0: clock, dur: 2.0, f: k => { u.g.position.x = sx + (ex - sx) * k; }, r }));
-    setIdle(u);
+    await rideIn(u, 9, true);
   }
   hud.refresh();
+}
+// A man comes in at a run from off the edge of town (dx: where he starts, metres along x from his tile)
+async function rideIn(u, dx, follow = false) {
+  hud.addTag(u); u.ap = 0;
+  const ex = u.g.position.x, sx = ex + dx, ry = dx > 0 ? -Math.PI / 2 : Math.PI / 2;
+  u.g.position.x = sx; u.faceTo = ry; u.g.rotation.y = ry;
+  play(u, u.C.run);
+  await new Promise(r => tweens.push({ t0: clock, dur: 2.0, f: k => { u.g.position.x = sx + (ex - sx) * k; if (follow) focus.target.set(u.g.position.x - dx * 0.25, 0.6, u.g.position.z + 1.5); }, r }));
+  setIdle(u);
+}
+// Round pressure: the town keeps sending men. From round 4, every 3 rounds two riders come in at the law end of the
+// street, from the east road and the west road in turn (none while 6 lawmen are already up). The turn bar counts them
+// down, so creeping forward on Overwatch has a price; the horses give the gang a way out once the money is in hand.
+const POSSE_EVERY = 3, POSSE_CAP = 6;
+const POSSE = [['deputy', 'Deputy', 'revolver', 5, 64, 1.8], ['pinkerton', 'Agent', 'lever_rifle', 6, 68, 1.83]];
+const POSSE_NAMES = ['Hollis', 'Rourke', 'Briggs', 'Dunn', 'Pratt', 'Kell', 'Marsh', 'Tate', 'Wade', 'Cobb', 'Rusk', 'Lyle'];
+async function posse() {
+  if (game.round < game.posseAt || game.over) return;
+  game.posseAt = game.round + POSSE_EVERY;
+  if (alive('l').length >= POSSE_CAP) return;
+  const east = game.posseWave++ % 2 === 0, x = east ? 21.6 : -19.2;
+  banner('Posse Rides In', east ? 'From the east road' : 'From the west road', 'law');
+  sfx('horse', 0.8);
+  const men = [];
+  for (const [k, z] of [[0, -6.2], [1, -2.8]]) {
+    const [file, title, gun, hp, aim, h] = POSSE[k], n = game.posseN++;
+    men.push(await makeUnit({ id: 'posse' + n, file, side: 'l', name: `${title} ${POSSE_NAMES[n % POSSE_NAMES.length]}`, h, x, z, gun, hp, aim }));
+  }
+  logLine(`Posse Rides In: ${men.map(nm).join(', ')}`, 'l');
+  await Promise.all(men.map((u, k) => rideIn(u, east ? 9 : -9, k === 1)));
+  await wait(500);
+  hud.refresh();
+}
+// The gang's horses on their own side of the street: the nearest open tile to the horse at the rail
+let horseT = null;
+function horseTile() {
+  if (horseT) return horseT;
+  const hi = clamp(ti(-14), 0, NX - 1), hj = clamp(tj(9.5), 0, NZ - 1);
+  for (let r = 0; r < 4 && !horseT; r++) for (let a = -r; a <= r && !horseT; a++) for (let b = -r; b <= r && !horseT; b++) { const i = hi + a, j = hj + b; if (inGrid(i, j) && !blocked[K(i, j)]) horseT = [i, j]; }
+  return horseT;
 }
 function scoreTile(u, i, j, foes) {
   let s = 0; const x = tx(i), z = tz(j);
@@ -2074,13 +2150,13 @@ async function aiUnit(u) {
   if (u.ap > 0 && (p < 45 || hasCover(u.i, u.j) === 0)) {
     const r = reach(u, u.move || 6); let bi = u.i, bj = u.j, bs = scoreTile(u, u.i, u.j, foes) + 4;
     for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { if (!isFinite(r.dist[K(i, j)])) continue; const s = scoreTile(u, i, j, foes); if (s > bs) { bs = s; bi = i; bj = j; } }
-    if (bi !== u.i || bj !== u.j) { u.ap--; await moveUnit(u, pathTo(r, bi, bj)); if (!u.alive) return; }
+    if (bi !== u.i || bj !== u.j) { u.ap--; logLine(`${nm(u)} Moves${cvTxt(bi, bj)}`, 'l'); await moveUnit(u, pathTo(r, bi, bj)); if (!u.alive) return; }
     [t, p] = bestShot(u);
   }
   if (!u.alive) return;
-  if (u.ammo === 0 && u.ap > 0) { u.ap--; play(u, u.C.reload, { loop: false }); reloadSfx(u); await wait(1500); u.ammo = GUN[u.gun].ammo; setIdle(u); }
+  if (u.ammo === 0 && u.ap > 0) { u.ap--; logLine(`${nm(u)} Reloads`, 'l'); play(u, u.C.reload, { loop: false }); reloadSfx(u); await wait(1500); u.ammo = GUN[u.gun].ammo; setIdle(u); }
   if (u.ap > 0 && t && p >= 20 && u.ammo > 0) { await shoot(u, t); u.ap = 0; }
-  else if (u.ap > 0) { u.ow = true; u.ap = 0; setIdle(u); floatText(u, 'Overwatch', '#ff9c7a'); }
+  else if (u.ap > 0) { u.ow = true; u.ap = 0; setIdle(u); floatText(u, 'Overwatch', '#ff9c7a'); logLine(`${nm(u)} Goes On Overwatch`, 'l'); }
   hud.refresh(); await wait(300);
 }
 async function enemyTurn() {
@@ -2100,15 +2176,16 @@ async function autoOutlaws() {
     if (p >= 55 && u.ammo > 0) { game.tgt = t; await act('shoot'); continue; }
     if (u.ammo === 0) { await act('reload'); continue; }
     const r = reach(u, u.move || 6); let bi = u.i, bj = u.j, bs = -1e9;
-    const runner = (game.vault === 0 || game.vault === 2) && u.id === (alive('o').find(o => o.id === 'kid') ? 'kid' : alive('o')[0].id);
+    const goal = game.vault >= 3 ? horseTile() : doorTile;
+    const runner = game.vault !== 1 && goal && u.id === (alive('o').find(o => o.id === 'kid') ? 'kid' : alive('o')[0].id);
     for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
       if (!isFinite(r.dist[K(i, j)])) continue;
       let s = scoreTile(u, i, j, enemiesOf(u));
-      if (runner) s -= Math.hypot(i - doorTile[0], j - doorTile[1]) * 5;
+      if (runner) s -= Math.hypot(i - goal[0], j - goal[1]) * 5;
       if (s > bs) { bs = s; bi = i; bj = j; }
     }
     if ((bi !== u.i || bj !== u.j) && u.ap > 0) {
-      game.busy = true; u.ap--; hud.refresh(); await moveUnit(u, pathTo(r, bi, bj)); game.busy = false;
+      game.busy = true; u.ap--; hud.refresh(); logLine(`${nm(u)} Moves${cvTxt(bi, bj)}`, 'o'); await moveUnit(u, pathTo(r, bi, bj)); game.busy = false;
       if (await checkEnd()) return; continue;
     }
     if (t && p > 0 && u.ammo > 0) { game.tgt = t; await act('shoot'); } else await act('overwatch');
@@ -2354,7 +2431,13 @@ function skipCine() { game.fast = 2.6; camOverride = null; document.body.classLi
 let holdFast = false;
 addEventListener('pointerdown', () => { if (game.state === 'play' && (game.busy || game.side === 'l')) { holdFast = true; tip('hold', 'Hold To Fast-Forward, Tap To Skip The Camera'); } });
 addEventListener('pointerup', () => { holdFast = false; }); addEventListener('pointercancel', () => { holdFast = false; });
-addEventListener('keydown', e => { if (e.key === ' ') holdFast = true; }); addEventListener('keyup', e => { if (e.key === ' ') holdFast = false; });
+addEventListener('keydown', e => { if (e.key === ' ') holdFast = true; });
+// Combat log: tap it (or press L) to open the whole job's log; tap again to fold it back to the last few lines
+{ const lg = document.getElementById('log'), tog = () => { lg.classList.toggle('open'); drawLog(); };
+  for (const ev of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'wheel']) lg.addEventListener(ev, e => e.stopPropagation(), { passive: true });
+  lg.addEventListener('click', e => { e.stopPropagation(); tog(); });
+  addEventListener('keydown', e => { if (e.key.toLowerCase() === 'l' && !e.repeat && game.state === 'play') tog(); });
+  addEventListener('resize', () => drawLog()); } addEventListener('keyup', e => { if (e.key === ' ') holdFast = false; });
 // Mouse hover shows the move path right away, so one click moves (touch keeps tap to preview, tap again to go)
 function hoverPreview(x, y) {
   const u = game.sel; if (game.side !== 'o' || game.busy || !u || !u.alive || u.ap <= 0 || game.mode !== 'move' || !curReach) return;
@@ -2480,7 +2563,7 @@ function start() {
   introGoal = 0;
   wait(SHOWCASE ? 50 : 1300).then(() => {
     document.documentElement.classList.remove('sc-wait');
-    banner('Outlaw Turn', 'Round 1 · Blow the vault, grab the money');
+    banner('Outlaw Turn', 'Round 1 · Blow the vault, grab the money'); logLine('Round 1 · Outlaws', 'h');
     select(units.find(u => u.id === 'kid'));
     if (game.auto) autoOutlaws();
   });
@@ -2644,6 +2727,7 @@ window.__dmh = {
   // A player's move, through the same code as two taps: false if the tile is out of reach this turn
   go(id, i, j) { const u = units.find(x => x.id === id); if (game.sel !== u) select(u); game.mode = 'move'; drawTiles(); if (game.side !== 'o' || game.busy || u.ap <= 0 || !curReach || !inGrid(i, j) || !isFinite(curReach.dist[K(i, j)]) || (i === u.i && j === u.j)) return Promise.resolve(false); return commitMove(u, i, j).then(() => true); },
   reachOf(id) { const u = units.find(x => x.id === id), one = u.move || 6; return reach(u, u.ap >= 2 ? one * 2 : one); },   // { dist, prev } (prev: the step before each tile on its path)
+  posse: () => posse(), horses: () => horseTile(), objective: id => objectiveAction(units.find(x => x.id === id)),
   throwAt: (id, i, j) => throwDynamite(units.find(x => x.id === id), i, j), get clock() { return clock; },
   aimW: id => units.find(u => u.id === id).aimW,
   dbg: () => ({ clock, timers: timers.map(t => +(t.t - clock).toFixed(2)), tweens: tweens.length, cam: !!camOverride, follow: !!camFollow, callout: calloutOn && calloutOn.name, slowT, hit: hitStopT, fast: game.fast }),

@@ -28,6 +28,10 @@ export async function run() {
   const cole = U('cole'), mae = U('mae'), elias = U('elias'), kid = U('kid');
   const law = D.units.filter(u => u.side === 'l');
   const [sher, dep] = law;
+  // Buttons first, while the job is fresh and the bar is up
+  D.select('mae'); { const bs = [...document.querySelectorAll('#actions button span')].filter(s => s.offsetParent);
+    const over = bs.filter(s => s.scrollWidth > s.clientWidth + 1 || s.getBoundingClientRect().width > s.parentElement.getBoundingClientRect().width).map(s => s.textContent);
+    ok('Every action button label fits inside its button', bs.length && !over.length, { shown: bs.length, over }); }
   park();
 
   // ---- Odds ----
@@ -183,6 +187,40 @@ export async function run() {
       const r = await until(D.go(m.id, i + 4, j)); un();
       ok('Walking into a lawman\'s Overwatch: he fires once and stands down', r === true && l.ammo === 4 && !l.ow, { r, ammo: l.ammo, ow: l.ow }); } }
   ok('Every man can drop into cover at the end of a run', D.units.every(u => u.acts['Drop To Crouch']), D.units.filter(u => !u.acts['Drop To Crouch']).map(u => u.id));
+  // ---- Reinforcements: riders every few rounds, a warning the round before, and the horses to ride out on ----
+  { const g = D.game; park(); await tick(5);
+    ok('Riders are scheduled (first at round 4, then every 3)', g.posseAt === 4, { posseAt: g.posseAt });
+    g.round = g.posseAt - 1; D.select('mae');
+    ok('The turn bar warns the round before', /Riders Next Round/.test(document.querySelector('#turn span').textContent), document.querySelector('#turn span').textContent);
+    g.round = g.posseAt - 2; D.select('mae');
+    ok('The turn bar counts down to the riders', /Riders In 2/.test(document.querySelector('#turn span').textContent), document.querySelector('#turn span').textContent);
+    // Thin the law to 2 so a wave can come in, then reach the wave round
+    for (const u of D.units.filter(u => u.side === 'l' && u.alive).slice(2)) { u.alive = false; u.g.visible = false; }
+    const before = D.units.filter(u => u.side === 'l' && u.alive).length, at = g.posseAt;
+    g.round = at; const r = await until(D.posse());
+    const riders = D.units.filter(u => u.side === 'l' && u.alive).slice(before);
+    ok('The wave round brings 2 riders', r !== 'TIMEOUT' && riders.length === 2, { r, riders: riders.map(u => u.name) });
+    ok('Riders stand on free tiles on the law side, unable to act this turn', riders.length && riders.every(u => u.j <= 6 && !T.blocked[T.K(u.i, u.j)] && u.ap === 0 && u.alive), riders.map(u => [u.i, u.j, u.ap]));
+    ok('Riders have unique ids and names', new Set(D.units.map(u => u.id)).size === D.units.length && new Set(riders.map(u => u.name)).size === riders.length, riders.map(u => u.id));
+    ok('The next wave is 3 rounds later', g.posseAt === at + 3, { posseAt: g.posseAt });
+    // A crowded street: no wave when 6 lawmen are already up
+    for (const u of D.units.filter(u => u.side === 'l' && !u.alive)) { u.alive = true; u.g.visible = true; }
+    const crowd = D.units.filter(u => u.side === 'l' && u.alive).length, at2 = g.posseAt;
+    g.round = at2; await until(D.posse());
+    ok('No riders when 6 or more lawmen are up (and the clock moves on)', D.units.filter(u => u.side === 'l' && u.alive).length === crowd && g.posseAt === at2 + 3, { crowd, posseAt: g.posseAt });
+    // Ride out: once the money is grabbed, an outlaw at the horses can end the job
+    const h = D.horses(); ok('The horses have a tile', h && T.NX > h[0] && T.NZ > h[1], h);
+    if (h) { const m = U('mae'); park(); place(m, h[0], h[1]); g.vault = 2; ready(m); await tick(2);
+      ok('No Ride Out before the money is grabbed', !(D.objective(m.id) && D.objective(m.id).id === 'ride'), D.objective(m.id));
+      g.vault = 3; ready(m); await tick(2);
+      ok('Ride Out is offered at the horses with the money', D.objective(m.id) && D.objective(m.id).id === 'ride', D.objective(m.id));
+      await until(D.act('objective'));
+      ok('Riding out wins the job', g.over && document.querySelector('#endT').textContent === 'Job Done', { over: g.over, t: document.querySelector('#endT').textContent });
+    }
+  }
+  // ---- Combat log and buttons ----
+  ok('The combat log names shooter, target, odds and result', D.game.log.some(l => /^Cole Shoots At Sheriff Hale \(\d+%\): (Miss|Hit|Critical|Head Shot)/.test(l.text)), D.game.log.slice(-3).map(l => l.text));
+  ok('The combat log records moves, dynamite and the posse', ['Moves', 'Throws Dynamite', 'Posse Rides In'].every(w => D.game.log.some(l => l.text.includes(w))), null);
   D.game.auto = false;
   return out;
 }
