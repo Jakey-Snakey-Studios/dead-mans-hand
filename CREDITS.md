@@ -21,3 +21,13 @@ Assets are added here as they are picked (CC0 or CC BY only).
 ## 0.2.1
 - Meshy props from Jacob's account: bar counter, gunsmith bench, vault door.
 - Wind bed: Justsoundeffects Forest Ambiences (Sonniss GDC), filtered.
+
+## 0.6.4
+Gun sounds from Freesound, all CC0 (public domain), cut and levelled for the game (assets/sfx):
+- bp1-bp4: ".44 Black Powder Rogers & Spencer" by jon285 (freesound.org/s/34708)
+- marlin1-5: "Marlin" by jon285 (freesound.org/s/76885)
+- win405: ".405 Win" by jon285 (freesound.org/s/49513)
+- g20: "20 Gauge Shotgun Gunshot" by michorvath (freesound.org/s/427595)
+- sa_cock: "Single Action Revolver Cocked" by shelbyshark (freesound.org/s/501561)
+- lever_cyc, lever_cyc2: "Winchester Lever Hammer Cocking" by craigsmith (freesound.org/s/675634)
+Pistol animations (Cole): Quaternius Universal Animation Library (CC0), retargeted with tools/retarget.

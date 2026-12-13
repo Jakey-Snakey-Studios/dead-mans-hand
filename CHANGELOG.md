@@ -1,5 +1,15 @@
 # Dead Man's Hand Changelog
 
+## 0.6.4 (Dec 12, 2026)
+Movement, guns, smoothness:
+- **Smooth movement.** Measured at 60 fps, every move had a speed stall at each tile, a jump from standing to full speed, and a lurch before the stop. Moves are now one continuous speed curve (ease in, cruise, ease out) over the whole path; tiles are only checkpoints, and a move stops at one only when someone there actually fires on overwatch.
+- **No more rubber-banding or skating.** The rifle and shotgun run and walk and both crouch walks still carried their own forward travel: the hips glided 2 m ahead each loop and snapped back (every half second on the rifle run). That travel is taken out of the clip at load and used as the clip's own ground speed, and every frame the legs are paced to the real ground speed (the walk was skating 30%). Median planted-foot slip on the rifle run went from 4.8 to 0.8 m/s.
+- **Real Wild West guns.** Period recordings (Freesound, CC0): a .44 black-powder cap-and-ball revolver, a Marlin lever-action and a .405 Winchester, a 20-gauge shotgun, a real single-action hammer cock and a Winchester lever cycle. One shot per trigger pull with its own tail; at a distance the same shot is heard muffled and late instead of a second recording on top (the old "double shot"). The street echo is a soft roll, not a repeat, and the mix compressor no longer squashes the crack.
+- **Falls start where the man is.** A lawman shot while crouched no longer straightens up before falling: the fall starts at the frame matching his real hip height (and the gut-shot fold, which stands a man up first, is not used from a crouch).
+- **Labels stay put.** The cover and hit-chance labels used the previous frame's camera and jiggled whenever the camera moved; they now use this frame's.
+- **Smoother on laptops.** Integrated graphics (Intel UHD/Iris and similar) get the lighter setting even with many CPU cores, and the game lowers its drawing resolution by itself (down to 0.7x) if frames run slow, climbing back when there is room.
+- Cole's revolver uses recorded pistol aim, shot and reload clips (Quaternius Universal Animation Library, CC0); the other revolver men follow.
+
 ## 0.6.3 (Dec 12, 2026)
 Bloom on, Recenter, gamepad prompts:
 - **Bloom is on for high-end devices** (6+ cores; `?nobloom` turns it off, `?bloom` forces it on). Threshold 1.0, so only the sun, glints on metal, lanterns, muzzle flashes and dynamite glow. Fixed the 0.6.2 grey grid: the move grid, selection ring, aim and throw arcs and the ricochet mark now sit on their own layer and are drawn after tone mapping, into the finished picture, so they look the same with or without bloom. They still hide behind buildings and men (the finished picture is copied back into the buffer that holds the scene depth). Muzzle flashes, sparks and lantern glow are pushed brighter when bloom is on.

@@ -10,8 +10,11 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.6.3';
+export const VERSION = '0.6.4';
 export const CHANGES = [
+  ['0.6.4', 'Smooth movement: one easy speed curve from start to stop, no stutter at each tile, legs matched to the ground (no more skating or rubber-banding on rifle men).',
+    'Real Wild West guns: a black-powder .44 revolver, Marlin and Winchester lever rifles and a 20-gauge, with a real hammer cock and lever. No more double shots.',
+    'Men shot in cover fall from where they are instead of standing up first; labels over heads no longer jiggle; smoother on laptops.'],
   ['0.6.3', 'Bloom is on for high-end devices: the sun, glints on metal, lanterns, muzzle flashes and dynamite glow softly; the move grid stays crisp. Older devices keep the lighter look.',
     'Recenter button (or C, or click the right stick) brings the camera back to your outlaw.',
     'With a gamepad connected, the button prompts show on screen: A Target, X Fire, Y Dead Eye, B Cancel, RB Next Outlaw, R3 Recenter. X now fires the normal shot too.'],
@@ -88,7 +91,11 @@ const clamp = THREE.MathUtils.clamp;
 const canvas = $('#c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 // Target: higher-end iOS (M-series iPad, recent iPhone Pro). Older or weaker devices (few cores) get the lighter setting.
-const HIGH = (navigator.hardwareConcurrency || 4) >= 6;
+// Cores alone over-rate laptops with integrated graphics (20-core Intel UHD ran the high setting at ~27 fps), so a
+// known weaker GPU gets the light setting too. Apple GPUs (iPad, iPhone, Mac) keep the high one.
+const GPU = (() => { try { const gl = renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; } catch (_) { return ''; } })();
+const WEAKGPU = /Intel|UHD|Iris|Mali|Adreno \(TM\) [1-6]|PowerVR|SwiftShader|llvmpipe|Microsoft Basic/i.test(GPU);
+const HIGH = (navigator.hardwareConcurrency || 4) >= 6 && !WEAKGPU;
 // Bloom: on by default on the high setting, off on the light one (?bloom forces it on, ?nobloom off)
 const QS = location.search + location.hash;
 const BLOOM = /nobloom/.test(QS) ? false : HIGH || /bloom/.test(QS);
@@ -205,14 +212,14 @@ function groundMaterial() {
 const AC = window.AudioContext || window.webkitAudioContext;
 const audio = { ctx: null, buf: {}, master: null, echo: null, on: true };
 // All recorded (Sonniss GDC bundles, cut by tools/audio/cut_sfx.sh): close shot + distant take + echo off the buildings
-const SFX = ['rev_close1', 'rev_close2', 'rev_close3', 'rev_close4', 'rev_far1', 'rev_far2', 'rev_far3', 'rifle_close1', 'rifle_close2', 'rifle_close3', 'rifle_far1', 'rifle_far2',
-  'shot_close1', 'shot_close2', 'shot_close3', 'shot_punch1', 'shot_punch2', 'cock1', 'cock2', 'cyl', 'click1', 'click2', 'pump1', 'pump2', 'shells1', 'shells2', 'lever1',
+const SFX = ['bp1', 'bp2', 'bp3', 'bp4', 'marlin1', 'marlin2', 'marlin3', 'marlin4', 'marlin5', 'win405', 'g20', 'sa_cock', 'lever_cyc', 'lever_cyc2',
+  'cock1', 'cock2', 'cyl', 'click1', 'click2', 'pump1', 'pump2', 'shells1', 'shells2', 'lever1',
   'ricochet1', 'ricochet2', 'ricochet3', 'wood', 'dynamite', 'horse', 'wind', 'birds', 'creak1', 'creak2', 'creak3', 'dogs', 'snort1', 'snort2', 'paper', 'whiz1', 'whiz2', 'metal1', 'metal2'];
 function audioInit() {
   if (audio.ctx) { if (audio.ctx.state === 'suspended') audio.ctx.resume(); return; }
   try { audio.ctx = new AC(); } catch (e) { return; }
   const C = audio.ctx;
-  const comp = C.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.002; comp.release.value = 0.25; comp.connect(C.destination);
+  const comp = C.createDynamicsCompressor(); comp.threshold.value = -8; comp.ratio.value = 3; comp.attack.value = 0.006;   // lets the crack of a shot through comp.release.value = 0.25; comp.connect(C.destination);
   audio.master = C.createGain(); audio.master.gain.value = 0.85; audio.master.connect(comp);
   // Echo bus: the shot slaps off the false fronts on both sides of the street, then rolls away down the valley
   // Two spaces: 'tight' (between the false fronts: quick hard slap-back off both walls) and 'open' (out in the street
@@ -228,8 +235,8 @@ function audioInit() {
     lp.connect(fb); fb.connect(fblp); fblp.connect(fbg); fbg.connect(fb); fbg.connect(audio.master);
     return echo;
   };
-  audio.echo = bus([[0.045, 0.5, -0.7], [0.075, 0.42, 0.7], [0.13, 0.3, -0.4], [0.21, 0.22, 0.5], [0.34, 0.15, -0.3]], 0.62, 0.28, 2800);
-  audio.echoOpen = bus([[0.16, 0.3, -0.5], [0.38, 0.22, 0.6], [0.71, 0.16, -0.3]], 1.15, 0.36, 1800);
+  audio.echo = bus([[0.031, 0.32, -0.7], [0.043, 0.3, 0.7], [0.058, 0.26, -0.4], [0.077, 0.22, 0.5], [0.097, 0.18, -0.3], [0.121, 0.14, 0.3], [0.149, 0.1, -0.5]], 0.23, 0.22, 2200);
+  audio.echoOpen = bus([[0.11, 0.16, -0.5], [0.15, 0.15, 0.6], [0.2, 0.13, -0.3], [0.26, 0.11, 0.4], [0.33, 0.08, -0.6]], 0.41, 0.3, 1400);   // dense and low: a roll, not a repeat
   for (const n of SFX) fetch(`assets/sfx/${n}.mp3`).then(r => r.arrayBuffer()).then(b => C.decodeAudioData(b)).then(b => { audio.buf[n] = b; if (n === 'wind' || n === 'birds') ambience(n); }).catch(() => {});
 }
 addEventListener('pointerdown', audioInit, { passive: true });
@@ -269,33 +276,35 @@ function ambientTick(dt) {
   }
 }
 const oneOf = a => a[(Math.random() * a.length) | 0];
-// Gun Sound 2 (after RDR's layered shots and PUBG's distance blend): each shot = close crack + body, a distant take
-// that takes over with distance, and a tail that depends on where it's fired (tight between buildings or open street).
-// Far shots arrive a beat late (speed of sound). Period recordings (Colt single action, Winchester 1873, a coach gun)
-// would improve these: today they are Desert Eagle, Dragunov / Lynx and SPAS-12 / Saiga takes from the library.
+// Gun Sound 3: period recordings (Freesound, CC0): a .44 black-powder cap-and-ball revolver, a Marlin lever-action and
+// a .405 Winchester, a 20-gauge shotgun. One real shot per trigger pull, with its own natural tail. At a distance the
+// same shot is heard muffled and a beat late (speed of sound) instead of a second recording on top, so there is never
+// a "ba-bang". The street adds a soft, smeared echo, tighter between buildings.
 function shotSpace(at) {
   let near = 1e9;
   for (const p of props) { if (!p.o.h || p.o.h < 5) continue; const b = p.box; const dx = Math.max(b.min.x - at.x, 0, at.x - b.max.x), dz = Math.max(b.min.z - at.z, 0, at.z - b.max.z); near = Math.min(near, Math.hypot(dx, dz)); }
   return near < 7 ? 'tight' : 'open';
 }
 const GUNTAKES = {
-  revolver: { close: ['rev_close1', 'rev_close2', 'rev_close3', 'rev_close4'], far: ['rev_far1', 'rev_far2', 'rev_far3'], rate: [0.94, 1.04], farRate: [0.95, 1.02] },
-  lever_rifle: { close: ['rifle_close1', 'rifle_close2', 'rifle_close3'], far: ['rifle_far1', 'rifle_far2'], rate: [0.82, 0.9], farRate: [0.9, 1] },
-  shotgun: { close: ['shot_punch1', 'shot_punch2'], far: ['shot_close1', 'shot_close2', 'shot_close3'], rate: [0.8, 0.9], farRate: [0.95, 1.03] },
+  revolver: { takes: ['bp1', 'bp2', 'bp3', 'bp4'], rate: [0.95, 1.05], vol: 1.0 },
+  lever_rifle: { takes: ['win405', 'marlin1', 'marlin2', 'marlin3', 'marlin4', 'marlin5'], rate: [0.93, 1.03], vol: 1.0 },
+  shotgun: { takes: ['g20'], rate: [0.86, 0.97], vol: 1.1 },
 };
+let lastTake = '';
 function gunShot(kind, at, gain = 1) {
   const G = GUNTAKES[kind], d = at.distanceTo(camera.position), open = shotSpace(at) === 'open';
-  const closeK = clamp(1.25 - d / 45, 0.3, 1), farK = clamp(0.2 + d / 38, 0.3, 1), late = d > 20 ? (d - 20) / 340 : 0;
-  sfx(oneOf(G.close), 0.95 * closeK * gain, rnd(...G.rate), at, { echo: open ? 0.45 : 0.6, delay: late, open });
-  sfx(oneOf(G.far), 0.6 * farK * gain, rnd(...G.farRate), at, { delay: late + 0.02, echo: open ? 0.25 : 0, open });
-  if (kind === 'lever_rifle') { sfx('lever1', 0.55, 1.05, at, { delay: late + 0.45 }); sfx(oneOf(['shells1', 'shells2']), 0.3, 1.1, at, { delay: late + 0.6 }); }
+  let take = oneOf(G.takes); if (take === lastTake && G.takes.length > 1) take = oneOf(G.takes.filter(t => t !== lastTake)); lastTake = take;
+  const late = d > 20 ? (d - 20) / 340 : 0, far = clamp((d - 18) / 30, 0, 1);
+  // near: full bandwidth; far: the same shot, low-passed and quieter (one sound, never two)
+  sfx(take, G.vol * gain * (1 - 0.45 * far), rnd(...G.rate), at, { echo: open ? 0.3 : 0.42, delay: late, open, lp: far > 0 ? 9000 - 6500 * far : 0 });
+  if (kind === 'lever_rifle') { sfx(oneOf(['lever_cyc', 'lever_cyc2']), 0.6, rnd(0.97, 1.05), at, { delay: late + 0.42 }); sfx(oneOf(['shells1', 'shells2']), 0.25, 1.1, at, { delay: late + 0.85 }); }
 }
 const GUNSFX = { revolver: (at, far, g) => gunShot('revolver', at, g), lever_rifle: (at, far, g) => gunShot('lever_rifle', at, g), shotgun: (at, far, g) => gunShot('shotgun', at, g) };
-const COCKSFX = { revolver: at => sfx(oneOf(['cock1', 'click1']), 0.5, rnd(0.95, 1.1), at), lever_rifle: at => sfx('click2', 0.35, 1.2, at), shotgun: at => sfx(oneOf(['pump1', 'pump2']), 0.55, 1, at) };
+const COCKSFX = { revolver: at => sfx(oneOf(['sa_cock', 'sa_cock', 'cock1']), 0.6, rnd(0.95, 1.06), at), lever_rifle: at => sfx('lever_cyc2', 0.45, 1.05, at), shotgun: at => sfx(oneOf(['pump1', 'pump2']), 0.55, 1, at) };
 function reloadSfx(u) {
   const at = u.g.position;
-  if (u.gun === 'revolver') { sfx('cyl', 0.5, 1, at); sfx(oneOf(['shells1', 'shells2']), 0.45, 1, at, { delay: 0.35 }); sfx('click1', 0.45, 1.1, at, { delay: 1.1 }); sfx('cock2', 0.5, 1, at, { delay: 1.35 }); }
-  else if (u.gun === 'lever_rifle') { for (let n = 0; n < 4; n++) sfx('click1', 0.35, rnd(0.9, 1.1), at, { delay: 0.25 + n * 0.22 }); sfx('lever1', 0.55, 1.1, at, { delay: 1.25 }); }
+  if (u.gun === 'revolver') { sfx('cyl', 0.5, 1, at); sfx(oneOf(['shells1', 'shells2']), 0.45, 1, at, { delay: 0.35 }); sfx('click1', 0.45, 1.1, at, { delay: 1.1 }); sfx('sa_cock', 0.55, 1, at, { delay: 1.35 }); }
+  else if (u.gun === 'lever_rifle') { for (let n = 0; n < 4; n++) sfx('click1', 0.35, rnd(0.9, 1.1), at, { delay: 0.25 + n * 0.22 }); sfx('lever_cyc', 0.6, 1.0, at, { delay: 1.2 }); }
   else { sfx('click2', 0.4, 0.9, at, { delay: 0.2 }); sfx('click2', 0.4, 0.95, at, { delay: 0.6 }); sfx(oneOf(['pump1', 'pump2']), 0.6, 1, at, { delay: 1.1 }); }
 }
 
@@ -534,23 +543,56 @@ async function makeUnit(d) {
   // Long guns: recorded rifle idle, aim, crouch, walk and run (Mixamo Pro Rifle Pack retargeted onto this Meshy rig,
   // tools/retarget) so the gun is carried and shouldered by real motion, not IK on top of pistol-hand clips
   let C = { ...CLIP, sneak: 'Cautious Crouch Walk Forward', aim: CLIP.alert };
-  if (d.gun !== 'revolver') {
-    const rc = await rifleClips(d.file);
+  if (d.gun === 'revolver') {
+    // Revolvers: recorded pistol idle, aim, shoot and reload (Quaternius Universal Animation Library, CC0, retargeted
+    // with tools/retarget/rt_ual.html) so the arm and the grip come from real motion, not IK on top of the Alert clip
+    const pc = await animClips(d.file, 'pistol');
+    if (pc) { for (const c of pc) acts[c.name] = mixer.clipAction(c); C = { ...C, aim: 'P Pistol Aim Neutral', fire: 'P Pistol Shoot', reload: 'P Pistol Reload', creload: 'P Pistol Reload', pistol: true }; }
+  } else {
+    const rc = await animClips(d.file, 'rifle');
     if (rc) { for (const c of rc) acts[c.name] = mixer.clipAction(c); C = { ...C, idle: 'R Idle', alert: 'R Idle', cover: 'R Idle Crouching', walk: 'R Walk Forward', run: 'R Run Forward', sneak: 'R Walk Crouching Forward', aim: 'R Idle Aiming', rifle: true }; }
   }
   const bones = {}; m.traverse(o => { if (o.isBone) bones[o.name] = o; });
+  for (const k of ['walk', 'run', 'sneak']) if (acts[C[k]]) flattenTravel(acts[C[k]].getClip());
   const hand = bones.RightHand;
   const u = Object.assign({}, d, { C, g, m, mixer, acts, hand, bones, aimW: 0, aimGoal: 0, aimAt: new THREE.Vector3(), kick: 0, springs: [], jl: new Map(), i, j, max: d.hp, ap: 2, ammo: GUN[d.gun].ammo, alive: true, down: false, ow: false, hunker: false, cur: null, muzzle: null, tag: null });
   u.muzzle = await attachGun(hand, d.gun);
   u.disc = new THREE.Mesh(DISC_GEO, d.side === 'o' ? DISC_O : DISC_L); u.disc.rotation.x = -Math.PI / 2; u.disc.renderOrder = 3; scene.add(u.disc);
   u.contact = new THREE.Mesh(DISC_GEO, CONTACT); u.contact.rotation.x = -Math.PI / 2; u.contact.scale.setScalar(0.62); u.contact.renderOrder = 3; scene.add(u.contact);
+  u.hip0 = bones.Hips.getWorldPosition(new THREE.Vector3()).y - g.position.y;   // standing hips height (rest pose)
   units.push(u);
   setIdle(u, true);
   mixer.update(Math.random() * 3);
   return u;
 }
+// Some locomotion clips still carry their forward travel: the hips glide ~2 m ahead over one loop, then snap back
+// when it repeats (a rubber-band pop every half second on the rifle run). Take that travel out of the Hips track
+// (the game moves the man) and keep it as the clip's own ground speed, so the legs can be paced to the ground.
+function flattenTravel(clip) {
+  if (clip.userData && clip.userData.flat) return;
+  clip.userData = clip.userData || {}; clip.userData.flat = true;
+  const tr = clip.tracks.find(t => /(^|[.:])Hips\.position$/.test(t.name)); if (!tr || tr.times.length < 2) return;
+  // fit the forward drift over the keys (the last key is often a copy of the first: a sawtooth, not a ramp)
+  const v = tr.values, n = tr.times.length, t0 = tr.times[0], T = tr.times[n - 1] - t0, m = n - 1;
+  let st = 0, sx = 0, sz = 0, stt = 0, stx = 0, stz = 0;
+  for (let k = 0; k < m; k++) { const t = tr.times[k] - t0; st += t; sx += v[3 * k]; sz += v[3 * k + 2]; stt += t * t; stx += t * v[3 * k]; stz += t * v[3 * k + 2]; }
+  const den = m * stt - st * st; if (m < 2 || !den) return;
+  const kx = (m * stx - st * sx) / den, kz = (m * stz - st * sz) / den, D = Math.hypot(kx, kz) * T;
+  if (D < 0.15 * Math.abs(v[1])) return;                                  // in place already
+  const saw = Math.hypot(v[3 * m] - v[0], v[3 * m + 2] - v[2]) < 0.25 * D;
+  for (let k = 0; k < n; k++) { if (k === m && saw) { v[3 * k] = v[0]; v[3 * k + 2] = v[2]; continue; } const t = tr.times[k] - t0; v[3 * k] -= kx * t; v[3 * k + 2] -= kz * t; }
+  clip.userData.travel = D;
+}
+// Ground speed (m/s) the legs of a locomotion clip are made for, on this man. Clips that came in place were measured
+// (planted foot slips least): the Meshy Run at 4.6 m/s and Walk at 1.4 m/s.
+const NATSPD = { Run: 4.6, Walk: 1.4 };
+function natSpeed(u, name) {
+  const c = u.acts[name] && u.acts[name].getClip(); if (!c) return 0;
+  const k = c.userData.travel > 0.05 ? c.userData.travel * u.bones.Hips.parent.getWorldScale(_va).x / c.duration : NATSPD[name] || 0;
+  return k;
+}
 const rcCache = {};
-function rifleClips(file) { return (rcCache[file] ||= fetch(`assets/anim/${file}_rifle.json`).then(r => r.ok ? r.json() : null).then(j => j && j.clips.map(c => THREE.AnimationClip.parse(c))).catch(() => null)); }
+function animClips(file, kind) { return (rcCache[file + kind] ||= fetch(`assets/anim/${file}_${kind}.json`).then(r => r.ok ? r.json() : null).then(j => j && j.clips.map(c => THREE.AnimationClip.parse(c))).catch(() => null)); }
 async function attachGun(hand, kind) {
   const fit = GUN[kind];
   const gun = (await load(kind)).scene.clone(true); prep(gun);
@@ -756,7 +798,7 @@ function applyAim(u, dt) {
   // Recoil: revolvers kick back and the muzzle rises; long guns push back into the shoulder
   handT.addScaledVector(aim, (long ? -0.09 : -0.05) * u.kick).addScaledVector(up, (long ? 0.02 : 0.05) * u.kick);
   const poleR = sh.clone().addScaledVector(up, long ? -0.6 : -1.2).addScaledVector(right, long ? 0.45 : 0.15).addScaledVector(aim, -0.3);   // elbow hangs down, never up
-  if (!u.C.rifle) twoBoneIK(B.RightArm, B.RightForeArm, B.RightHand, handT, poleR, w);
+  if (!u.C.rifle && !u.C.pistol) twoBoneIK(B.RightArm, B.RightForeArm, B.RightHand, handT, poleR, w);
   // Turn the hand so the barrel lines up with the target
   const hp = B.RightHand.getWorldPosition(new THREE.Vector3()), mz = u.muzzle.getWorldPosition(new THREE.Vector3());
   const tgt = aimPt.clone().addScaledVector(up, 0.35 * u.kick);
@@ -861,36 +903,57 @@ const alive = side => units.filter(o => o.alive && o.side === side);
 async function moveUnit(u, path) {
   if (path.length < 2) return;
   const run = path.length > 3, dest = path[path.length - 1], intoCover = hasCover(dest[0], dest[1]);
-  const sneak = !run && intoCover && u.acts['Cautious Crouch Walk Forward'];
-  let speed = run ? 4.2 : sneak ? 1.7 : 2.0;   // 0.1.7 pace (0.2.0 was too quick)
+  const sneak = !run && intoCover && u.acts[u.C.sneak];
+  let speed = run ? 4.2 : sneak ? 1.6 : 1.8;   // 0.1.7 run pace (0.2.0 was too quick); walk paced to its legs
   if (u.side === 'l') { const v = new THREE.Vector3(u.g.position.x, 1, u.g.position.z).project(camera); if (Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) speed *= 2; }   // off screen: don't make the player wait
-  play(u, run ? u.C.run : sneak ? u.C.sneak : u.C.walk, { fade: 0.25 });
+  const clip = run ? u.C.run : sneak ? u.C.sneak : u.C.walk, nat = natSpeed(u, clip) || speed;
+  const act = play(u, clip, { fade: 0.25, speed: 0.6 });
   const pts = path.map(([i, j], n) => n ? new THREE.Vector3(tx(i), 0, tz(j)) : new THREE.Vector3(u.g.position.x, 0, u.g.position.z));
   // a man standing exactly on the next tile centre makes a zero-length segment (NaN curve): nudge his start point back
   if (pts[0].distanceTo(pts[1]) < 0.05) { const dir = pts[2] ? pts[2].clone().sub(pts[1]).normalize() : new THREE.Vector3(1, 0, 0); pts[0] = pts[1].clone().addScaledVector(dir, -0.12); }
   const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.5);
   const L = curve.getLength(), lens = curve.getLengths(path.length * 12), segs = path.length - 1;
+  // One speed curve for the whole move: ease up to pace, hold it, ease down onto the last tile. Tiles are only
+  // checkpoints (overwatch, dust), so there is no stop-start at each one. Legs are paced to the ground every frame.
+  let ta = run ? 0.35 : 0.25, td = run ? 0.5 : 0.3, V = speed;
+  if (L < V * (ta + td) / 2) { const f = L / (V * (ta + td) / 2); ta *= Math.sqrt(f); td *= Math.sqrt(f); V = L / ((ta + td) / 2); }
+  const T = L / V + (ta + td) / 2, ramp = x => x * x * x - x * x * x * x / 2;     // distance under a smoothstep speed ramp
+  const sAt = t => t <= 0 ? 0 : t >= T ? L : t < ta ? V * ta * ramp(t / ta) : t > T - td ? L - V * td * ramp((T - t) / td) : V * ta / 2 + V * (t - ta);
+  const vAt = t => { const sm = x => x * x * (3 - 2 * x); return t < ta ? V * sm(clamp(t / ta, 0, 1)) : t > T - td ? V * sm(clamp((T - t) / td, 0, 1)) : V; };
+  const tAt = s => { let lo = 0, hi = T; for (let n = 0; n < 30; n++) { const m = (lo + hi) / 2; if (sAt(m) < s) lo = m; else hi = m; } return (lo + hi) / 2; };
+  const apply = t => {
+    let tt = curve.getUtoTmapping(0, sAt(t)); if (!Number.isFinite(tt)) tt = clamp(t / T, 0, 1);
+    const p = curve.getPoint(tt); u.g.position.x = p.x; u.g.position.z = p.z;
+    const d = curve.getTangent(tt); if (d.lengthSq() > 1e-6) u.faceTo = Math.atan2(d.x, d.z);
+    if (u.cur === act) act.timeScale = clamp(vAt(t) / nat, 0.45, 2.2);
+    if (run && intoCover && !coverOn && t > T - 0.3) { coverOn = true; if (u.alive) play(u, u.C.cover, { fade: 0.35 }); }
+  };
+  let coverOn = false;
   camFollow = u; camChase = run && (u.side === 'o' || Math.random() < 0.5) ? 1 : 0.4;
   if (run) sfx('click2', 0.12, 0.6, u.g.position);
-  let s0 = 0;
-  for (let s = 1; s < path.length; s++) {
-    // arc length at the s-th tile centre
-    const s1 = lens[Math.min(lens.length - 1, Math.round(s / segs * (lens.length - 1)))];
-    const last = s === path.length - 1, dur = Math.max(0.05, (s1 - s0) / speed * (last && run ? 1.5 : 1));
-    const a0 = s0;
-    if (last && run) wait(dur * 450).then(() => { if (u.alive && intoCover) play(u, u.C.cover, { fade: 0.35 }); });
-    await new Promise(r => tweens.push({ t0: clock, dur, f: k => {
-      const kk = last && run ? 1 - (1 - k) * (1 - k) : k;            // ease out on the last tile
-      let tt = curve.getUtoTmapping(0, a0 + (s1 - a0) * kk); if (!Number.isFinite(tt)) tt = clamp(kk, 0, 1);
-      const p = curve.getPoint(tt); u.g.position.x = p.x; u.g.position.z = p.z;
-      const d = curve.getTangent(tt); if (d.lengthSq() > 1e-6) u.faceTo = Math.atan2(d.x, d.z);
-    }, r }));
-    s0 = s1;
+  // Tile checkpoints on the speed curve. The move is one tween; it only stops at a tile if someone there will
+  // actually fire (overwatch), then carries on from that spot.
+  const tk = [0]; for (let s = 1; s <= segs; s++) tk.push(s === segs ? T : tAt(lens[Math.min(lens.length - 1, Math.round(s / segs * (lens.length - 1)))]));
+  const threat = () => enemiesOf(u).some(w => w.ow && w.ammo > 0 && hitChance(w, u) > 0);
+  const pass = s => {
     u.i = path[s][0]; u.j = path[s][1];
     if (run && sprites.length < 160) for (let k = 0; k < 2; k++) sprite(TX.smoke, new THREE.Vector3(u.g.position.x + rnd(-.25, .25), 0.12, u.g.position.z + rnd(-.25, .25)), { size: 0.35, grow: 2.6, life: 1.1, rise: 0.25, color: 0xc49a6c, opacity: 0.5 });
-    await reactionFire(u);
-    if (!u.alive) break;
+  };
+  let tNow = 0, next = 1;
+  while (next <= segs && u.alive) {
+    const from = tNow;
+    tNow = await new Promise(r => { let halt = -1; const w = { t0: clock - from, dur: T, f: k => {
+      if (halt >= 0) return;
+      const t = Math.min(T, clock - w.t0);
+      while (next <= segs && t >= tk[next] - 1e-6) {
+        apply(tk[next]); pass(next++);
+        if (next <= segs && threat()) { halt = tk[next - 1]; w.t0 = -1e9; return; }
+      }
+      apply(t);
+    }, r: () => r(halt >= 0 ? halt : T) }; w.t0 = clock - from; tweens.push(w); });
+    if (next <= segs) { await reactionFire(u); }
   }
+  if (u.alive && next > segs) await reactionFire(u);
   if (camFollow === u) { camFollow = null; camChase = 0; }
   if (u.alive) setIdle(u);
 }
@@ -948,6 +1011,7 @@ async function shoot(a, t, mod = 0, opt = {}) {
     if (opt.fan && n) sfx('click1', 0.4, rnd(1.1, 1.3), from);
     shake(opt.both ? 0.45 : a.gun === 'shotgun' ? 0.25 : 0.14);
     a.kick = a.gun === 'revolver' ? 1 : opt.both ? 1.3 : 0.7;
+    if (a.C.fire) play(a, a.C.fire, { loop: false, fade: 0.05, speed: opt.fan ? 1.6 : 1 });   // recorded recoil from the aim pose
     await wait(70);
     if (hit) {
       const r0 = damageRoll(a, t, crit0), d = r0.d + (opt.both ? 3 : 0), crit = r0.crit;
@@ -1062,18 +1126,27 @@ async function downUnit(t, from, zone = 'chest', gun = 'revolver') {
   else if (zone === 'head') { clip = clipLike(t, 'dying backwards'); speed = 1.3; push = 0.3; }
   else if (zone === 'gut' || zone === 'leg') { clip = clipLike(t, 'Fall Dead from Abdominal Injury'); push = 0.2; }
   else clip = clipLike(t, 'dying backwards', 'Shot and Slow Fall Backward');
-  // From a crouch, start each fall where the body is already low, so nobody stands up to die
-  const crouched = t.cur && t.cur.getClip().name === t.C.cover;
-  const from0 = !crouched ? 0 : clip === 'Fall Dead from Abdominal Injury' ? 0.85 : clip === 'Shot in the Back and Fall' ? 0.75 : heavy ? 0.7 : 0.55;
+  // Start each fall at the frame where the hips are as low as they are now (crouched, aiming low, mid-stagger), so
+  // nobody straightens up before falling: read his hips height and find that height in the fall's Hips track
   clip = clip || CLIP.die;
+  const hipNow0 = t.bones.Hips.getWorldPosition(new THREE.Vector3()).y - t.g.position.y;
+  // the gut-shot fall stands him up from a crouch before he folds (its height is in the knees): crouched men fall back
+  if (hipNow0 < 0.85 * (t.hip0 || hipNow0) && clip === 'Fall Dead from Abdominal Injury') clip = clipLike(t, 'Shot and Slow Fall Backward', 'dying backwards') || clip;
+  const hipNow = t.bones.Hips.getWorldPosition(new THREE.Vector3()).y - t.g.position.y, hipStand = t.hip0 || hipNow;
+  const r = hipNow / hipStand, ftr = t.acts[clip] && t.acts[clip].getClip().tracks.find(x => /(^|[.:])Hips\.position$/.test(x.name));
+  let from0 = 0;
+  if (ftr && r < 0.9) { const y0 = ftr.values[1], end = ftr.times[ftr.times.length - 1] * 0.8; let lo = 1e9, loT = 0, hit = -1;
+    for (let k = 0; k < ftr.times.length && ftr.times[k] < end; k++) { const q = ftr.values[3 * k + 1] / y0; if (q < lo) { lo = q; loT = ftr.times[k]; } if (q <= r + 0.04) { hit = ftr.times[k]; break; } }
+    from0 = hit >= 0 ? hit : loT; }   // never that low early on: start from its lowest point
+  const crouched = r < 0.9;
   t.faceTo = undefined;
-  const act = play(t, clip, { loop: false, fade: crouched ? 0.22 : 0.08, speed, from: from0 });
+  const act = play(t, clip, { loop: false, fade: crouched ? 0.18 : 0.1, speed, from: from0 });
   hitReact(t, from, zone, gun);
   knockback(t, from, push, heavy ? 0.55 : 0.45);
   dropGun(t); bloodPool(t);
   if (t.tag) t.tag.style.display = 'none';
   // Landing: a puff of dust and a settle through the spine and head, so the body lands instead of freezing in pose
-  const land = act ? (act.getClip().duration * (clip === 'Fall Dead from Abdominal Injury' ? 0.8 : 0.62) - from0) / speed : 1;
+  const land = act ? Math.max(0.15, (act.getClip().duration * (clip === 'Fall Dead from Abdominal Injury' ? 0.8 : 0.62) - from0) / speed) : 1;
   wait(land * 1000).then(() => {
     const { fold } = axesFor(t, from);
     dustFx(new THREE.Vector3(t.g.position.x, 0, t.g.position.z)); sfx('wood', 0.25, rnd(0.55, 0.7), t.g.position);
@@ -1447,6 +1520,7 @@ const hud = {
     drawTiles(); updateAim(); updateArc();
   },
   place() {
+    camera.updateMatrixWorld();   // this frame's camera, or the labels trail a frame and jiggle when it moves
     const v = new THREE.Vector3(), W = innerWidth, H = innerHeight;
     for (const u of units) {
       if (!u.tag) continue;
@@ -1570,7 +1644,7 @@ async function act(what) {
       if (killed) { u.ap = 1; floatText(u, 'Bravado · +1 Action', '#f2c66d'); }
       if (!game.tgt || !game.tgt.alive) game.tgt = bestTarget(u);
     } else if (what === 'overwatch') { u.ow = true; u.ap = 0; floatText(u, 'Quickdraw Ready', '#f2c66d'); tip('quickdraw', 'Overwatch Is A Quickdraw: He Fires First, With No Penalty, At The First Lawman Who Moves In Sight'); }
-    else if (what === 'reload') { u.ap--; play(u, hasCover(u.i, u.j) ? CLIP.creload : CLIP.reload, { loop: false }); reloadSfx(u); await wait(1600); u.ammo = GUN[u.gun].ammo; setIdle(u); }
+    else if (what === 'reload') { u.ap--; play(u, hasCover(u.i, u.j) ? u.C.creload : u.C.reload, { loop: false }); reloadSfx(u); await wait(1600); u.ammo = GUN[u.gun].ammo; setIdle(u); }
     else if (what === 'hunker') { u.hunker = true; u.ap = 0; floatText(u, 'Hunkered Down', '#9cc8ff'); }
     else if (what === 'objective') {
       const o = objectiveAction(u);
@@ -1721,7 +1795,7 @@ async function aiUnit(u) {
     [t, p] = bestShot(u);
   }
   if (!u.alive) return;
-  if (u.ammo === 0 && u.ap > 0) { u.ap--; play(u, CLIP.reload, { loop: false }); reloadSfx(u); await wait(1500); u.ammo = GUN[u.gun].ammo; setIdle(u); }
+  if (u.ammo === 0 && u.ap > 0) { u.ap--; play(u, u.C.reload, { loop: false }); reloadSfx(u); await wait(1500); u.ammo = GUN[u.gun].ammo; setIdle(u); }
   if (u.ap > 0 && t && p >= 20 && u.ammo > 0) { await shoot(u, t); u.ap = 0; }
   else if (u.ap > 0) { u.ow = true; u.ap = 0; floatText(u, 'Overwatch', '#ff9c7a'); }
   hud.refresh(); await wait(300);
@@ -2078,6 +2152,17 @@ function frame(now) {
   if (manual) return;
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   step(dt); hud.place(); draw();
+  autoRes(dt);
+}
+// Keep it smooth: if frames run slow for two seconds, draw at a lower resolution (down to 0.7x); a device with room
+// to spare climbs back up. Only while the page is visible (background tabs are throttled).
+const resMax = renderer.getPixelRatio(); let resT = 0, resN = 0, resSum = 0;
+function autoRes(dt) {
+  if (document.hidden) return;
+  resSum += dt; resN++; resT += dt; if (resT < 2) return;
+  const avg = resSum / resN, pr = renderer.getPixelRatio(); resT = resSum = resN = 0;
+  let np = pr; if (avg > 1 / 45) np = Math.max(0.7, pr - 0.15); else if (avg < 1 / 58 && pr < resMax) np = Math.min(resMax, pr + 0.1);
+  if (np !== pr) { renderer.setPixelRatio(np); renderer.setSize(innerWidth, innerHeight, false); if (composer) composer.setPixelRatio(np), composer.setSize(innerWidth, innerHeight); }
 }
 function start() {
   if (game.state === 'play') return;
@@ -2236,6 +2321,7 @@ requestAnimationFrame(frame);
 window.__dmh = {
   ready: false, THREE, scene, camera, renderer, units, game, deadEye, GUN, react: hitReact, down: downUnit,
   manual(on) { manual = on; }, tick(dt) { step(dt); hud.place(); }, render() { hud.place(); draw(); },
+  kill(id, byId, zone = 'chest') { const t = units.find(u => u.id === id), a = units.find(u => u.id === byId); t.hp = 0; return downUnit(t, a.g.position, zone, a.gun); },
   start, select: id => select(units.find(u => u.id === id)), target: id => { game.tgt = units.find(u => u.id === id); hud.refresh(); },
   act, endTurn: () => endPlayerTurn(), skipIntro() { cam.intro = 0; introGoal = 0; }, look(y, p) { cam.yaw = y; cam.pitch = p; },
   setCam(p, l) { manual = true; camera.position.set(...p); camera.lookAt(...l); }, hitChance,

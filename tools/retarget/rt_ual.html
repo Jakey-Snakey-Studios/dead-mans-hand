@@ -1,0 +1,15 @@
+<!DOCTYPE html><html><body>
+<!-- Retarget page for the Quaternius pistol clips. Serve the repo root with tools/retarget/serve.py, open
+     /tools/retarget/rt_ual.html, then run: await runAll(['outlaw', 'young_outlaw', 'sheriff', 'pinkerton', 'deputy']) -->
+<script type="importmap">{"imports":{"three":"../../lib/three.module.min.js","three/addons/":"../../lib/addons/"}}</script>
+<script src="retarget_ual.js"></script>
+<script type="module">
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+window.THREE = THREE; const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); window.glb = p => gl.loadAsync(p);
+const CLIPS = ['Pistol_Idle_Loop', 'Pistol_Aim_Neutral', 'Pistol_Aim_Up', 'Pistol_Aim_Down', 'Pistol_Shoot', 'Pistol_Reload'];
+window.runAll = async files => { const out = {}; for (const f of files) {
+  const js = await retargetUAL(`../../assets/models/${f}.glb`, 'ual/UAL1.glb', CLIPS);
+  const body = JSON.stringify(js); await fetch(`/assets/anim/${f}_pistol.json`, { method: 'PUT', body });
+  out[f] = js.clips.map(c => c.name).join(', ') + ' ' + (body.length / 1024 | 0) + 'KB'; } return out; };
+window.__ready = true;
+</script></body></html>
