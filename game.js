@@ -10,8 +10,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.8.3';
+export const VERSION = '0.8.4';
 export const CHANGES = [
+  ['0.8.4', 'The Gilded Spur stands on Main Street in the bank town: the Assay Office on one side, the Bank on the other, the water tower behind, the stagecoach and wagon out front'],
   ['0.8.3', 'Music: a spaghetti western on the title, its own tune for each job, and a duel piece under Dead Eye (off with the sound button)', 'Dead Eye keeps its colour (it used to drain the screen to brown)', 'A flipped table tips over where it stands, on its own tile (it used to land half on the next one)'],
   ['0.8.2', 'Rifle and shotgun men hold the fore-end properly: palm up under the wood, fingers wrapped round it (the hand used to hang open under thin air below the gun)',
     'The Gilded Spur has an outside: its false front, porch and roof on the title, and the camera swings in off the street as the roof lifts away',
@@ -3153,7 +3154,7 @@ $('#mute').onclick = () => { audio.on = !audio.on; $('#mute').classList.toggle('
 
 const GLOW_MAT = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,220,160,.9)'); gr.addColorStop(0.25, 'rgba(255,170,80,.35)'); gr.addColorStop(1, 'rgba(255,140,40,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
   return new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), color: new THREE.Color(1, 1, 1).multiplyScalar(HDR), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.7 }); })();
-async function dressTown() {
+async function dressTown({ gap = null } = {}) {
   // Signs on the false fronts
   try { await document.fonts.load('60px Rye'); } catch (e) {}
   const planks = await new Promise(r => { const im = new Image(); im.onload = () => r(im); im.onerror = () => r(null); im.src = 'assets/tex/planks_col.webp'; });
@@ -3178,8 +3179,12 @@ async function dressTown() {
   }
   // Boardwalk along the north side (ambientCG WoodFloor064 boards), under the porches and across the alleys
   const bt = tex('boards_col', 1, 1); bt.repeat.set(40, 1); bt.rotation = 0;
-  const bw = new THREE.Mesh(new THREE.BoxGeometry(78, 0.16, 1.5), new THREE.MeshStandardMaterial({ map: bt, color: 0xc9a27a, roughness: 0.92 }));
-  bw.position.set(0.5, 0.08, -11.35); bw.receiveShadow = true; bw.castShadow = true; scene.add(bw);
+  const bwM = new THREE.MeshStandardMaterial({ map: bt, color: 0xc9a27a, roughness: 0.92 });
+  for (const [a, b] of gap ? [[-38.5, gap[0]], [gap[1], 39.5]] : [[-38.5, 39.5]]) {   // (round the Gilded Spur: a gap where its floor is)
+    if (b - a < 0.5) continue;
+    const m = gap ? bwM.clone() : bwM; if (gap) { m.map = bt.clone(); m.map.repeat.set(40 * (b - a) / 78, 1); m.map.needsUpdate = true; }   // same board length on every piece
+    const bw = new THREE.Mesh(new THREE.BoxGeometry(b - a, 0.16, 1.5), m); bw.position.set((a + b) / 2, 0.08, -11.35); bw.receiveShadow = true; bw.castShadow = true; scene.add(bw);
+  }
   // Loose boards and scrap against the walls (planks texture, instanced: one draw call)
   const dm = new THREE.MeshStandardMaterial({ map: tex('planks_col', 1, 1), color: 0x9c7a58, roughness: 0.95 });
   const deb = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.04, 0.16), dm, 44); let dsd = 5; const DR = () => (dsd = (dsd * 16807) % 2147483647) / 2147483647;
@@ -3328,24 +3333,56 @@ function cutWalls() {
     w.cut = out; w.mat.colorWrite = !out; w.mat.depthWrite = !out; w.p.box.max.y = out ? 1.2 : 4.6;
   }
 }
+async function makeProp(f, o) {
+  const g0 = (await load(f)).scene.clone(true);
+  if (o.tint) g0.traverse(m => { if (m.isMesh && m.material) { m.material = m.material.clone(); m.material.color.multiply(new THREE.Color(o.tint)); } });   // repainted copies
+  prep(g0, o.h >= 5 ? 'bld' : 'prop'); fitHeight(g0, o.h, o.floor || 0);
+  if (o.len) { const b0 = new THREE.Box3().setFromObject(g0), w0 = b0.max.x - b0.min.x; if (w0 > 0.01) g0.scale.x *= o.len / w0; }   // the saloon bar, stretched to run across the room
+  const g = place(g0, o.x, o.z, o.ry); if (o.y) g.position.y = o.y; g.updateMatrixWorld(true);
+  return { g, o, box: new THREE.Box3().setFromObject(g), alive: true, name: f };
+}
+// The Gilded Spur stands on the bank town's Main Street (Jacob: "put this model in the town from the bank heist ... as
+// surrounding scenery"). The whole town is built and dressed as in the Bank Job, then turned a quarter so the town
+// saloon's street front lines up with the Spur's front and Main Street runs past its doors. Scenery only: none of it is
+// cover, on the grid or a ricochet. The town saloon, and anything else standing where the Spur stands, is taken away.
+async function townAround() {
+  const before = new Set(scene.children), keep = props.splice(0);
+  for (const [f, o] of PROPS) props.push(await makeProp(f, o));
+  const ts = props.find(p => p.name === 'saloon' && p.o.big), xS = (ts.box.min.x + ts.box.max.x) / 2, zF = ts.box.max.z;
+  const sb = new THREE.Box3().setFromObject(salShell), xF = sb.min.x;
+  // town (x, z) -> room (xF - (z - zF), x - xS): a quarter turn, the town's street side (+z) to the Spur's front (-x)
+  await dressTown({ gap: [sb.min.z + xS - 0.6, sb.max.z + xS + 0.6] });   // (no boardwalk through the room)
+  props.splice(0); props.push(...keep);
+  const town = new THREE.Group(); town.rotation.y = -Math.PI / 2; town.position.set(xF + zF, 0, -xS);
+  for (const o of [...scene.children]) if (!before.has(o) && !o.isLight && !(o.isSprite && o.scale.x > 100)) town.add(o);   // (the sun's glow stays on the sun)
+  town.add(ground); scene.add(town); town.updateMatrixWorld(true);
+  const fp = sb.clone().expandByScalar(0.3); fp.min.y = -1; fp.max.y = 60;
+  const M = new THREE.Matrix4(), V = new THREE.Vector3(), Z0 = new THREE.Matrix4().makeScale(0, 0, 0);
+  for (const o of [...town.children]) {
+    if (o === ground) continue;
+    if (o.isInstancedMesh) {   // grass tufts and loose boards: drop the ones on the Spur's floor
+      for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); V.setFromMatrixPosition(M).applyMatrix4(o.matrixWorld); if (fp.containsPoint(V)) o.setMatrixAt(i, Z0); }
+      o.instanceMatrix.needsUpdate = true; o.computeBoundingSphere(); continue;
+    }
+    const b = new THREE.Box3().setFromObject(o);
+    if (!b.isEmpty() && Math.max(b.max.x - b.min.x, b.max.z - b.min.z) < 60 && b.intersectsBox(fp)) town.remove(o);
+  }
+  town.traverse(o => { o.matrixAutoUpdate = false; });
+  salTown = town;
+}
+let salTown = null;
 async function build() {
   // the saloon keeps the town's main buildings outside its walls (the room sits in Main Street)
-  const LAYOUT = SAL ? SALOON : PROPS;   // the saloon job is its own place: the Gilded Spur alone on the edge of town, no bank street around it
-  const files = new Set([...LAYOUT.map(p => p[0]), ...ROSTER.map(u => u.file), ...Object.keys(GUN), ...(SAL ? ['saloon'] : [])]);   // (lantern and poker_table are in the repo already)
+  const LAYOUT = SAL ? SALOON : PROPS;   // the saloon job plays inside the Gilded Spur; the bank town stands round it as scenery
+  const files = new Set([...LAYOUT.map(p => p[0]), ...ROSTER.map(u => u.file), ...Object.keys(GUN), ...(SAL ? ['saloon', ...PROPS.map(p => p[0])] : [])]);   // (lantern and poker_table are in the repo already)
   toLoad = files.size; await Promise.all([...files].map(f => load(f).then(loadTick)));
   for (const [f, o] of LAYOUT) {
-    const g0 = (await load(f)).scene.clone(true);
-    if (o.tint) g0.traverse(m => { if (m.isMesh && m.material) { m.material = m.material.clone(); m.material.color.multiply(new THREE.Color(o.tint)); } });   // repainted copies
-    prep(g0, o.h >= 5 ? 'bld' : 'prop'); fitHeight(g0, o.h, o.floor || 0);
-    if (o.len) { const b0 = new THREE.Box3().setFromObject(g0), w0 = b0.max.x - b0.min.x; if (w0 > 0.01) g0.scale.x *= o.len / w0; }   // the saloon bar, stretched to run across the room
-    const g = place(g0, o.x, o.z, o.ry); if (o.y) g.position.y = o.y; g.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(g);
-    props.push({ g, o, box, alive: true, name: f });
-    if (o.bank) doorTile = [ti(o.x), clamp(tj(box.max.z + 0.9), 0, NZ - 1)];
+    const p = await makeProp(f, o); props.push(p);
+    if (o.bank) doorTile = [ti(o.x), clamp(tj(p.box.max.z + 0.9), 0, NZ - 1)];
   }
   if (SAL) doorTile = [6, 5];   // the pot, on the card table beside the marshal
   rebuildGrid();
-  if (SAL) { dressSaloon(); await saloonShell(); desertAround(); } else await dressTown();
+  if (SAL) { dressSaloon(); await saloonShell(); await townAround(); } else await dressTown();
   const IRON = { lantern: 'Lantern Bracket', hitching_post: 'Hitching Rail', water_trough: 'Trough Band', telegraph_pole: 'Telegraph Fitting', wanted_board: 'Sign Frame' };
   if (!SAL) for (const p of props) if (IRON[p.name]) { const c = p.box.getCenter(new THREE.Vector3()); RICO.push({ x: c.x, z: c.z, y: Math.min(p.box.max.y, 2.4), name: IRON[p.name] }); }
   for (const d of ROSTER) await makeUnit(d);
@@ -3392,7 +3429,7 @@ window.__dmh = {
   start, select: id => select(units.find(u => u.id === id)), target: id => { game.tgt = units.find(u => u.id === id); hud.refresh(); },
   act, endTurn: () => endPlayerTurn(), skipIntro() { cam.intro = 0; introGoal = 0; }, look(y, p) { cam.yaw = y; cam.pitch = p; },
   setCam(p, l) { manual = true; camera.position.set(...p); camera.lookAt(...l); }, hitChance,
-  tiles: { tx, tz, ti, tj, K, blocked, coverOf, NX, NZ, hasCover, door: () => doorTile, exit: () => horseTile(), reach }, music, audio, toggleDeadEye,
+  tiles: { tx, tz, ti, tj, K, blocked, coverOf, NX, NZ, hasCover, door: () => doorTile, exit: () => horseTile(), reach }, music, audio, salTown: () => salTown,
   props: () => props, chip: p => chipCover(p, p.box.getCenter(new THREE.Vector3())),
   checkSurrender, checkEnd, ragdoll: RAGDOLL, spotCheck,
   tapTile(i, j) { const v = new THREE.Vector3(tx(i), 0, tz(j)).project(camera); tapGround((v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight); },

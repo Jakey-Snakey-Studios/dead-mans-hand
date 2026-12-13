@@ -3,6 +3,10 @@
 
 
 
+## 0.8.4 (Dec 13, 2026)
+- The Saloon Standoff's Gilded Spur now stands in the bank town (Jacob: "put this model in the town from the bank heist ... as surrounding scenery"). The town is built and dressed exactly as in the Bank Job, then turned a quarter so the town saloon's street front lines up with the Spur's front doors and Main Street runs past them: the Assay Office on one side, the Bank on the other, the water tower behind, the stagecoach, wagon and horses in the street. The town saloon and anything standing where the Spur stands is taken away (grass and loose boards inside its floor too; the boardwalk has a gap there). Scenery only: none of it is cover, on the grid or a ricochet. Its matrices are frozen; a frame costs about what the Bank Job's does.
+- Tests: saloon 27/27.
+
 ## 0.8.3 (Dec 13, 2026)
 From Jacob's notes on 0.8.2 ("no colour?", "we really need music", the table flip).
 - Music, licensed from Pixabay Music (free for games; credited in CREDITS.md), level-matched with ffmpeg: Tales from the West (Luis_Humano) on the title, How to Robe a Bank (TwoWingbeats) for the Bank Job, American Frontier Old West Standoff (vjgalaxy) for the Saloon Standoff, Western Duel (Music_For_Videos) under Dead Eye. Streamed rather than decoded whole (iPad memory), crossfaded, and the job's tune picks up where it left off after Dead Eye. The sound button mutes it with the rest.
