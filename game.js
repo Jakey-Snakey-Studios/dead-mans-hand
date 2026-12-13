@@ -10,8 +10,10 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.6.16';
+export const VERSION = '0.6.17';
 export const CHANGES = [
+  ['0.6.17', 'Camera beats: each new round opens on a wide look over the street with the round, how many are left and any riders coming; riders get a low roadside camera that pans with them as they run in; the vault blowing gets its own low shot on the bank door; riding out ends on a shot of him at the horses. Tap to skip any of them',
+    'The Ride Out spot is now beside the horse (he used to stand inside it)'],
   ['0.6.16', 'Reinforcements: from round 4, every 3 rounds two more lawmen ride in from the east or west road (not while 6 are already up), and the camera follows them in. The turn bar counts them down (Riders In 2, Riders Next Round)',
     'Ride Out: once the money is grabbed, get any outlaw to the horses by the rail and press Ride Out to end the job, or clear the street as before',
     'Combat log under the job card: who moved, who shot whom at what odds and what it did, wounds, dynamite, cover shot away, riders arriving. Tap it (or press L) to see the whole job',
@@ -1969,7 +1971,13 @@ async function act(what) {
       const o = objectiveAction(u);
       if (o && o.id === 'plant') { u.ap--; u.faceTo = Math.PI; play(u, CLIP.throw, { loop: false }); await wait(1400); game.vault = 1; floatText(u, 'Charge Lit · Blows Next Turn', '#ffb070'); logLine(`${nm(u)} Plants The Charge`, 'o'); setIdle(u); }
       else if (o && o.id === 'loot') { u.ap--; game.vault = 3; game.loot += 2350; floatText(u, '+$2,350', '#9fe28a'); logLine(`${nm(u)} Grabs The Money (+$2,350)`, 'o'); sfx('paper', 0.8); tip('rideout', 'Money In Hand: Get Any Outlaw To The Horses To Ride Out, Or Clear The Street'); }
-      else if (o && o.id === 'ride') { u.ap = 0; logLine(`${nm(u)} Rides Out With The Money`, 'o'); sfx('horse', 0.8); floatText(u, 'Riding Out', '#9fe28a'); await wait(900); game.busy = false; finish(true); return; }
+      else if (o && o.id === 'ride') { u.ap = 0; logLine(`${nm(u)} Rides Out With The Money`, 'o'); sfx('horse', 0.8); floatText(u, 'Riding Out', '#9fe28a');
+        // a low shot of him at the horses: the first of eight angles round him that nothing blocks
+        // from the street side, so we see his face with the horse behind him
+        const p = u.g.position, lk = new THREE.Vector3(p.x + (-14 - p.x) * 0.3, 1.15, p.z + (9.5 - p.z) * 0.3), base = Math.PI - 0.45;
+        for (let n = 0; n < 8; n++) { const a = base + (n % 2 ? -1 : 1) * Math.ceil(n / 2) * 0.45, d = 4.2;
+          if (beatCam('ride', { pos: new THREE.Vector3(lk.x + Math.sin(a) * d, 1.5, lk.z + Math.cos(a) * d), look: lk.clone(), dolly: new THREE.Vector3(Math.sin(a) * -0.8, 0.1, Math.cos(a) * -0.8), dur: 2, fov: 44, noLift: true })) break; }
+        await holdBeat('ride', 1300); endBeat('ride'); game.busy = false; finish(true); return; }
     }
   } finally { game.busy = false; }
   await afterAction();
@@ -2062,19 +2070,25 @@ async function endPlayerTurn() {
 }
 async function startPlayerTurn() {
   game.round++; game.side = 'o'; logLine(`Round ${game.round} · Outlaws`, 'h');
+  game.busy = true;   // the round's camera beats play out first (a tap skips them)
   for (const u of alive('l')) u.rattled = false;
   for (const u of alive('o')) { u.ap = 2; u.hunker = false; }
+  await roundBeat();
   if (game.vault === 1) {
-    focus.target.set(tx(doorTile[0]), 0.6, tz(doorTile[1]) + 1);
+    const dx = tx(doorTile[0]), dz = tz(doorTile[1]);
+    focus.target.set(dx, 0.6, dz + 1);
+    beatCam('vault', { pos: new THREE.Vector3(dx + 4.5, 1.7, dz + 7.5), look: new THREE.Vector3(dx, 1.6, dz - 0.8), dolly: new THREE.Vector3(-0.9, -0.2, -1.0), dur: 3, fov: 46 });
     banner('The Vault Blows', 'Grab the money'); logLine('The Vault Blows');
     await wait(900);
-    await explode(new THREE.Vector3(tx(doorTile[0]), 0.3, tz(doorTile[1]) - 1.0), 1.6, 3);
+    await explode(new THREE.Vector3(dx, 0.3, dz - 1.0), 1.6, 3);
+    await holdBeat('vault', 300); endBeat('vault');
     game.vault = 2;
     await reinforcements();
   }
   await posse();
   for (const u of alive('o')) u.ow = false;
   await checkSurrender();
+  game.busy = false;
   if (await checkEnd()) return;
   banner('Outlaw Turn', game.posseAt - game.round === 1 ? `Round ${game.round} · Riders Next Round` : `Round ${game.round}`);
   select(alive('o').find(o => o.ap > 0));
@@ -2084,10 +2098,10 @@ async function reinforcements() {
   if (game.reinf) return; game.reinf = true;
   banner('Pinkertons Ride In', 'Hold the street', 'law'); logLine(`Pinkertons Ride In: ${REINF.map(d => d.name).join(', ')}`, 'l');
   sfx('horse', 0.8);
-  for (const d of REINF) {
-    const u = await makeUnit(d);
-    await rideIn(u, 9, true);
-  }
+  const men = []; for (const d of REINF) men.push(await makeUnit(d));
+  ridersBeat(men, 1);
+  await Promise.all(men.map((u, k) => rideIn(u, 9, k === men.length - 1)));
+  await holdBeat('riders', 400); endBeat('riders');
   hud.refresh();
 }
 // A man comes in at a run from off the edge of town (dx: where he starts, metres along x from his tile)
@@ -2118,15 +2132,16 @@ async function posse() {
     men.push(await makeUnit({ id: 'posse' + n, file, side: 'l', name: `${title} ${POSSE_NAMES[n % POSSE_NAMES.length]}`, h, x, z, gun, hp, aim }));
   }
   logLine(`Posse Rides In: ${men.map(nm).join(', ')}`, 'l');
+  ridersBeat(men, east ? 1 : -1);
   await Promise.all(men.map((u, k) => rideIn(u, east ? 9 : -9, k === 1)));
-  await wait(500);
+  await holdBeat('riders', 500); endBeat('riders');
   hud.refresh();
 }
-// The gang's horses on their own side of the street: the nearest open tile to the horse at the rail
+// The gang's horses on their own side of the street: the nearest open tile beside the horse at the rail
 let horseT = null;
 function horseTile() {
   if (horseT) return horseT;
-  const hi = clamp(ti(-14), 0, NX - 1), hj = clamp(tj(9.5), 0, NZ - 1);
+  const hi = clamp(ti(-14), 0, NX - 1), hj = clamp(tj(9.5) - 1, 0, NZ - 1);   // beside the horse, on the street side
   for (let r = 0; r < 4 && !horseT; r++) for (let a = -r; a <= r && !horseT; a++) for (let b = -r; b <= r && !horseT; b++) { const i = hi + a, j = hj + b; if (inGrid(i, j) && !blocked[K(i, j)]) horseT = [i, j]; }
   return horseT;
 }
@@ -2223,20 +2238,20 @@ const _cp = new THREE.Vector3(), _cl = new THREE.Vector3(), _ml = new THREE.Vect
 // close over-the-shoulder push-in; ordinary shots get a wider side or low angle that keeps both men in frame.
 // A camera spot is usable if it isn't inside a building or prop and can see what it looks at
 const _ray = new THREE.Ray(), _hit = new THREE.Vector3();
-function camClear(pos, look) {
+function camClear(pos, look, loose = false) {   // loose: only check the camera isn't inside anything (high wide shots)
   const len = pos.distanceTo(look); _ray.origin.copy(pos); _ray.direction.copy(look).sub(pos).normalize();
   for (const p of props) {
     if (!p.alive || !p.g.visible) continue;
     const b = p.box;
     if (pos.x > b.min.x - 0.4 && pos.x < b.max.x + 0.4 && pos.z > b.min.z - 0.4 && pos.z < b.max.z + 0.4 && pos.y < b.max.y + 0.3) return false;
-    if (_ray.intersectBox(b, _hit) && _ray.origin.distanceTo(_hit) < len - 1.2) return false;
+    if (!loose && _ray.intersectBox(b, _hit) && _ray.origin.distanceTo(_hit) < len - 1.2) return false;
   }
   return true;
 }
 function setShotCam(o) {
   // try the asked side, then the other side, then pulled back and higher, so the camera never ends up in a wall
   const end = o.pos.clone().add(o.dolly);
-  if (camClear(o.pos, o.look) && camClear(end, o.look)) {
+  if (camClear(o.pos, o.look, o.loose) && camClear(end, o.look, o.loose)) {
     if (!cam.ovP || (cam.bk || 0) < 0.02) cam.ovFresh = true;
     else cam.tr = { t: 0, p: cam.ovP.clone(), l: cam.ovLook.clone(), fov: cam.ovFov, arc: Math.min(1.2, cam.ovP.distanceTo(o.pos) * 0.12) };
     camOverride = o; return true;
@@ -2288,6 +2303,43 @@ function killCam(a, t) {
   slowmo(0.28, 1.0);
 }
 function slowmo(k, sec) { slowK = k; slowT = sec; slowAge = 0; }
+// Camera beats (after Star Wars Zero Company and XCOM 2): short, skippable set-ups that land on what changed in the
+// fight. Each is a shot camera with a name, so a tap ends it; if the spot is blocked it lifts higher and tries again.
+function beatCam(name, o, follow) {
+  if (game.over) return false;
+  Object.assign(o, { t0: clock, beat: name, follow: follow || null, dolly: o.dolly || new THREE.Vector3() });
+  const fromShot = (cam.bk || 0) > 0.3;   // still in (or easing out of) another set-up
+  for (let n = 0; n < (o.noLift ? 1 : 3); n++) {
+    // straight from another set-up it cuts (a swing between two low shots goes through the buildings)
+    if (setShotCam(o)) { if (fromShot) { cam.ovFresh = true; cam.tr = null; } document.body.classList.add('cine'); (game.beats = game.beats || []).push(name); return true; }
+    o.pos.lerp(o.look, -0.25); o.pos.y += 3.5;
+  }
+  return false;
+}
+const onBeat = name => !!camOverride && camOverride.beat === name;
+function endBeat(name) { if (onBeat(name)) { camOverride = null; document.body.classList.remove('cine'); } }
+async function holdBeat(name, ms) { for (let t = 0; t < ms && onBeat(name); t += 100) await wait(100); }
+// Round close: a high wide look over everyone still standing, sliding slowly across, with the state of the fight
+async function roundBeat() {
+  const us = units.filter(u => u.alive); if (!us.length || game.over) return;
+  hud.refresh();   // the turn bar shows the new round under the wide look
+  const c = new THREE.Vector3(); for (const u of us) c.add(u.g.position); c.divideScalar(us.length); c.y = 0.8;
+  const span = Math.max(...us.map(u => Math.hypot(u.g.position.x - c.x, u.g.position.z - c.z)));
+  const sd = game.round % 2 ? 1 : -1, r = clamp(span * 0.75 + 7, 12, 20);
+  // from the outlaws' side of the street, swinging the other way each round; other angles if that one is blocked
+  const ok = [0.5 * sd, -0.5 * sd, 0, 0.95 * sd, -0.95 * sd, Math.PI].some(yaw => beatCam('round', { pos: new THREE.Vector3(c.x + Math.sin(yaw) * r, clamp(r * 0.6, 9, 15), c.z + Math.cos(yaw) * r), look: c.clone(),
+    dolly: new THREE.Vector3(Math.cos(yaw) * 3 * sd, -1.2, -Math.sin(yaw) * 3 * sd), dur: 2.6, fov: 48, loose: true }));
+  if (!ok) return;
+  const k = game.posseAt - game.round;
+  banner(`Round ${game.round}`, `${alive('o').length} Outlaws · ${alive('l').length} Lawmen${k === 1 ? ' · Riders Next Round' : ''}`);
+  await holdBeat('round', 1900);
+  endBeat('round');
+}
+// Riders: a low camera at the roadside, ahead of them in town, panning with the last man as they run in
+function ridersBeat(men, dir) {
+  const a = men[men.length - 1], z = men.reduce((s, u) => s + u.g.position.z, 0) / men.length, x = a.g.position.x;
+  return beatCam('riders', { pos: new THREE.Vector3(x - dir * 5, 1.35, z + 4.5), look: new THREE.Vector3(x + dir * 4, 1.1, z), dolly: new THREE.Vector3(-dir * 0.8, 0.15, 0.4), dur: 2.6, fov: 50 }, a);
+}
 const focus = new THREE.Vector3(1.6, 0.6, -0.4); focus.target = focus.clone();
 let focusSpeed = 2.2;
 function focusOn(a, b) {
@@ -2325,6 +2377,7 @@ function placeCamera(dt) {
     const o = camOverride, k = clamp((clock - o.t0) / o.dur, 0, 1), e = 1 - Math.pow(1 - k, 2);
     _cp.copy(o.pos).addScaledVector(o.dolly, e); _ovL.copy(o.look);
     if (o.track && o.track.rag) { const hp = o.track.rag.P[RAGI.Hips].x; _ovL.lerp(_tv.set(hp.x, Math.max(0.35, hp.y + 0.15), hp.z), 0.85); }  // keep the falling body framed
+    if (o.follow) _ovL.lerp(_tv.set(o.follow.g.position.x, 1.1, o.follow.g.position.z), 0.9);   // pan with a running man
     if (o.orbit) { const a = o.orbit * (clock - o.t0), c = Math.cos(a), sn = Math.sin(a), rx = _cp.x - _ovL.x, rz = _cp.z - _ovL.z; _cp.x = _ovL.x + rx * c - rz * sn; _cp.z = _ovL.z + rx * sn + rz * c; }
     if (!cam.ovP || cam.bk < 0.02 || cam.ovFresh) { cam.ovP = (cam.ovP || new THREE.Vector3()).copy(_cp); cam.ovLook = (cam.ovLook || new THREE.Vector3()).copy(_ovL); cam.ovFov = o.fov || 50; cam.ovFresh = false; cam.tr = null; }
     else if (cam.tr) {   // swing from one set-up to the next: an eased 0.7 s move that arcs up over the action, never a whip
@@ -2727,7 +2780,8 @@ window.__dmh = {
   // A player's move, through the same code as two taps: false if the tile is out of reach this turn
   go(id, i, j) { const u = units.find(x => x.id === id); if (game.sel !== u) select(u); game.mode = 'move'; drawTiles(); if (game.side !== 'o' || game.busy || u.ap <= 0 || !curReach || !inGrid(i, j) || !isFinite(curReach.dist[K(i, j)]) || (i === u.i && j === u.j)) return Promise.resolve(false); return commitMove(u, i, j).then(() => true); },
   reachOf(id) { const u = units.find(x => x.id === id), one = u.move || 6; return reach(u, u.ap >= 2 ? one * 2 : one); },   // { dist, prev } (prev: the step before each tile on its path)
-  posse: () => posse(), horses: () => horseTile(), objective: id => objectiveAction(units.find(x => x.id === id)),
+  posse: () => posse(), newRound: () => startPlayerTurn(),
+  camState: () => ({ beat: camOverride && camOverride.beat || null, cine: document.body.classList.contains('cine'), fov: camOverride ? camOverride.fov : camera.fov, pos: camOverride ? { x: camOverride.pos.x, y: camOverride.pos.y, z: camOverride.pos.z } : null, look: camOverride ? { x: _ovL.x, y: _ovL.y, z: _ovL.z } : null }), horses: () => horseTile(), objective: id => objectiveAction(units.find(x => x.id === id)),
   throwAt: (id, i, j) => throwDynamite(units.find(x => x.id === id), i, j), get clock() { return clock; },
   aimW: id => units.find(u => u.id === id).aimW,
   dbg: () => ({ clock, timers: timers.map(t => +(t.t - clock).toFixed(2)), tweens: tweens.length, cam: !!camOverride, follow: !!camFollow, callout: calloutOn && calloutOn.name, slowT, hit: hitStopT, fast: game.fast }),

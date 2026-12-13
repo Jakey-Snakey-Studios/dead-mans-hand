@@ -218,6 +218,38 @@ export async function run() {
       ok('Riding out wins the job', g.over && document.querySelector('#endT').textContent === 'Job Done', { over: g.over, t: document.querySelector('#endT').textContent });
     }
   }
+  // ---- Camera beats: a wide look at each new round, a roadside camera for riders, the vault, riding out ----
+  { const g = D.game;
+    // let any turn still running from the tests above run out first (they all stop when the job is over)
+    g.over = true; g.auto = false; await tick(60 * 12);
+    g.over = false; g.side = 'l'; g.busy = false; g.vault = 0; g.posseAt = 99; park(); await tick(5);
+    const alv = () => D.units.filter(u => u.alive), inBox = (p, us, m) => { const xs = us.map(u => u.g.position.x), zs = us.map(u => u.g.position.z); return p.x > Math.min(...xs) - m && p.x < Math.max(...xs) + m && p.z > Math.min(...zs) - m && p.z < Math.max(...zs) + m; };
+    g.beats = []; let seen = null; const pr = D.newRound();
+    for (let k = 0; k < 600 && !seen; k++) { D.tick(1 / 60); const c = D.camState(); if (c.beat === 'round') seen = c; if (k % 3 === 0) await new Promise(r => setTimeout(r, 0)); }
+    ok('A new round opens on a wide look over the street', seen && seen.cine && seen.fov >= 44, seen || { over: g.over, beats: g.beats, busy: g.busy, cam: D.camState(), alive: alv().length });
+    ok('The round look frames the men still standing', seen && inBox(seen.look, alv(), 3), seen && seen.look);
+    await until(pr); await tick(60);
+    ok('After the round look the camera comes home and the HUD is back', !D.camState().beat && !D.camState().cine, D.camState());
+    // riders: a low roadside camera that follows them in
+    for (const u of D.units.filter(u => u.side === 'l' && u.alive).slice(2)) { u.alive = false; u.g.visible = false; }
+    g.round = 20; g.posseAt = 20; let rd = null, dist = 1e9; const pp = D.posse(), n0 = D.units.length;
+    for (let k = 0; k < 600; k++) { D.tick(1 / 60); const c = D.camState(); if (c.beat === 'riders') { rd = rd || c; const r = D.units.slice(n0); if (r.length) dist = Math.min(dist, ...r.map(u => Math.hypot(u.g.position.x - c.look.x, u.g.position.z - c.look.z))); } if (D.units.length > n0 && k > 200) break; if (k % 3 === 0) await new Promise(r => setTimeout(r, 0)); }
+    await until(pp);
+    ok('Riders get a low roadside camera', rd && rd.pos.y < 3 && rd.cine, rd);
+    ok('The roadside camera keeps the riders in view', dist < 4, { dist });
+    // the vault blowing: a low angle on the bank door
+    g.vault = 1; g.posseAt = 99; let vb = null; const vp = D.newRound();
+    for (let k = 0; k < 900 && !vb; k++) { D.tick(1 / 60); const c = D.camState(); if (c.beat === 'vault') vb = c; if (k % 3 === 0) await new Promise(r => setTimeout(r, 0)); }
+    await until(vp); const door = T.door();
+    ok('The vault blowing gets its own camera on the bank door', vb && door && Math.hypot(vb.look.x - T.tx(door[0]), vb.look.z - T.tz(door[1])) < 3 && vb.pos.y < 4, { vb, door });
+    ok('Each new round opens on the round look before anything else happens', g.beats[0] === 'round' && g.beats.indexOf('vault') > g.beats.lastIndexOf('round'), g.beats);
+    // a tap skips a beat
+    g.vault = 2; const sp = D.newRound(); let hit = false;
+    for (let k = 0; k < 600; k++) { D.tick(1 / 60); if (D.camState().beat === 'round') { hit = true; D.skipCine(); break; } if (k % 3 === 0) await new Promise(r => setTimeout(r, 0)); }
+    await tick(3); const afterSkip = D.camState(); await until(sp);
+    ok('A tap skips the round look', hit && !afterSkip.beat, afterSkip);
+    g.fast = 1;
+  }
   // ---- Combat log and buttons ----
   ok('The combat log names shooter, target, odds and result', D.game.log.some(l => /^Cole Shoots At Sheriff Hale \(\d+%\): (Miss|Hit|Critical|Head Shot)/.test(l.text)), D.game.log.slice(-3).map(l => l.text));
   ok('The combat log records moves, dynamite and the posse', ['Moves', 'Throws Dynamite', 'Posse Rides In'].every(w => D.game.log.some(l => l.text.includes(w))), null);

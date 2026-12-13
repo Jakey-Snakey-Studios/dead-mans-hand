@@ -3,6 +3,16 @@
 
 
 
+## 0.6.17 (Dec 13, 2026)
+- Camera 3, after Star Wars Zero Company (Jacob: "some additional camera work to close out rounds, focus on reinforcements"). Four short, skippable camera beats that land on what changed:
+  - Round close: each new round opens on a high wide look over everyone still standing, sliding slowly across, swinging the other way each round, with a "Round N" banner giving outlaws and lawmen left and "Riders Next Round" when they are due.
+  - Riders: a low camera at the roadside, ahead of them in town, that pans with the last man as they run in (both the posse and the Pinkertons who come when the vault blows).
+  - The vault: a low shot on the bank door for the blast, smoke and debris.
+  - Ride Out: a low shot from the street of the outlaw beside his horse before the job ends.
+- Going straight from one cinematic shot to another now cuts instead of swinging (the swing went through the buildings).
+- The Ride Out spot moved to the street side of the horse.
+- Mechanics test: 71 checks, adding the round look (framing the men, the HUD coming back, tap to skip), the roadside rider camera, the vault shot and their order.
+
 ## 0.6.16 (Dec 13, 2026)
 - Reinforcements (Jacob's pick for round pressure): from round 4, every 3 rounds a deputy and a Pinkerton ride in at the law end of the street, from the east road and the west road in turn. No wave while 6 lawmen are already up. The turn bar counts down ("Riders In 2", "Riders Next Round") and the camera follows them in. The one-off Pinkerton wave when the vault blows stays.
 - Ride Out: with the money grabbed, any outlaw who reaches the horses by the rail (marked in green) can Ride Out to end the job. Clearing the street still wins too. The bot outlaws head for the horses once they have the money.
