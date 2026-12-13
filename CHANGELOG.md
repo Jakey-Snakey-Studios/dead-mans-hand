@@ -3,6 +3,14 @@
 
 
 
+## 0.8.2 (Dec 13, 2026)
+The two items left open in 0.8.1, plus what turned up while looking at them.
+- Support hand: close-ups showed the left hand open and 6-8 cm under the rifle. Two causes: the line from grip to muzzle runs through the middle of the gun's box, well below a rifle's barrel (the stock drops), and the rigs' left palms face along the hand bone's X axis, not Z, so the "curl" was fanning the fingers sideways. Now the underside of each long gun is measured once (32 rays up along it), the palm goes 4 mm under the wood, palm up with the fingers across and a little forward, thumb along the near side, and the fingers close up round the far side (Fallout 4's rifle support grip). Checked from three sides on Mae, Elias, the deputy and the heavy, aiming and at rest.
+- The Gilded Spur from outside: the town's saloon model, stretched over the room with its false front and porch to the street (the front doors' side, the horse at the rail). The title shows it at street level; on Walk In the camera swings round off the front as the roof and walls fade away, then cuts to the card table. In play the outside is hidden (the cutaway room as before).
+- Card-table shot: a white haze covered the top right third. Found by switching lights and objects off one at a time: the bar mirror was a full-metal, near-perfect mirror that turned every lamp into a blooming highlight. It is old silvered glass now; the see-through bottle glass (an extra render pass on iPad) is plain tinted glass. The back bar, the cabinet and the bartender show again. The lamps fall off more gently (no blown-out men under a lamp).
+- Desert floor and mesas round the saloon (its ground ended in a hard edge against the sky); the shelf bottles sit on the cabinet.
+- Tests: mechanics 99/99 (the palm check now measures against the wood itself), saloon 26/26. `tools/qa/hands.js` gained close-ups of the support hand (from the left, the front and below).
+
 ## 0.8.1 (Dec 13, 2026)
 Jacob's playtest of 0.8.0: "what a mess", guns crooked and moving in hands, parts in slow motion, textures a mess, the saloon dropped in the middle of the town; "look at Fallout 4 slow-motion kill cams".
 - Kill cam after Fallout 4's VATS kill cam, measured frame by frame from two YouTube recordings (a hard cut to one still framing of the victim, about 2.4 s, slow motion only on the kill, a hard cut back; a multi-shot attack first cuts over the shooter's shoulder). Ours now: action cameras cut in and out instead of gliding; special shots only ease time to 0.65-0.7 (they ran at 0.38); the kill drops to 0.4 for 1.8 s so the whole stagger and fall play slow (it used to end before he fell); the camera is back on the table about 2.5 s after the kill; the lawmen's kills play at full speed.

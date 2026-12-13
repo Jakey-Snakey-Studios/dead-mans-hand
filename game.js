@@ -10,8 +10,12 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.8.1';
+export const VERSION = '0.8.2';
 export const CHANGES = [
+  ['0.8.2', 'Rifle and shotgun men hold the fore-end properly: palm up under the wood, fingers wrapped round it (the hand used to hang open under thin air below the gun)',
+    'The Gilded Spur has an outside: its false front, porch and roof on the title, and the camera swings in off the street as the roof lifts away',
+    'The white haze over the card table is gone (the bar mirror and bottles caught every lamp); the back bar, the cabinet and the bartender show through',
+    'Desert and mesas round the saloon, and the bottles sit on the cabinet instead of floating on the wall'],
   ['0.8.1', 'Kill cam after Fallout 4: a hard cut to the man, slow motion only on the killing shot and his fall, then a hard cut back (about 2.5 seconds). Other shots no longer crawl',
     'Rifles and shotguns stay fixed in the hand (they used to turn up to 75 degrees in the fist), are shouldered to fire, and the other hand holds the barrel',
     'White shirts and sleeves no longer glow in the sun',
@@ -436,7 +440,7 @@ const SIGNS = { bank: 'Dry Creek Bank', saloon: 'Saloon', general_store: 'Genera
 const SALOON = [
   ['bar_counter', { h: 1.15, x: -1.6, z: -4.0, ry: 0, cover: 'full', len: 9.4 }],
   ['back_cabinet', { h: 2.1, x: -1.6, z: -7.55, ry: 0, cover: 'full' }],
-  ['bottles', { h: 0.34, x: -3.1, z: -7.5, y: 2.1, ry: 0.2 }], ['bottles', { h: 0.34, x: -0.2, z: -7.5, y: 2.1, ry: -0.4 }],
+  ['bottles', { h: 0.34, x: -2.15, z: -7.5, y: 2.1, ry: 0.2 }], ['bottles', { h: 0.34, x: -1.05, z: -7.5, y: 2.1, ry: -0.4 }],   // (on the cabinet top: it spans x -2.55 to -0.65)
   ['bottles', { h: 0.3, x: 1.4, z: -4.0, y: 1.15, ry: 1.1 }], ['bottles', { h: 0.3, x: -4.6, z: -4.05, y: 1.15, ry: 2.4 }],
   ['bar_mirror', { h: 1.5, x: -1.6, z: -7.92, y: 2.55, ry: 0 }],
   ['grandfather_clock', { h: 2.3, x: -10.45, z: -7.45, ry: 0, cover: 'full' }],
@@ -516,6 +520,9 @@ function fitHeight(obj, h, floor = 0) {
   obj.position.x -= (b2.min.x + b2.max.x) / 2; obj.position.z -= (b2.min.z + b2.max.z) / 2; obj.position.y -= b2.min.y + floor * h;
 }
 function prep(root, kind) { root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (o.material) {
+  // see-through glass (the bar's bottles): a lamp's pinpoint highlight on mirror-smooth glass bloomed into a white haze
+  // across the card-table shot, and transmission costs a whole extra render of the scene. Plain tinted glass instead.
+  if (o.material.transmission > 0) { const g = o.material; o.material = new THREE.MeshStandardMaterial({ color: g.color, map: g.map, transparent: true, opacity: 0.6, roughness: Math.max(0.45, g.roughness), metalness: 0, depthWrite: false }); o.castShadow = false; }
   o.material.envMapIntensity = 0.8; if (kind) look(o.material, kind);
   // characters: Meshy's metal maps read cloth and skin as part-metal, which mirrors the bright sky as a pale sheen
   if (kind === 'o' || kind === 'l') { o.material.metalness = Math.min(o.material.metalness, 0.12); o.material.envMapIntensity = 0.45; o.material.emissiveIntensity = 0; }
@@ -806,7 +813,10 @@ function handCurl(u, dt) {
   if (inHand) { curlSide(u, u.knR); if (l > 0.5) curlSide(u, u.knL); }
   const k = Math.min(1, dt * 10);
   u.knR.rotation.x += (r * (u.knR.userData.s || -1) - u.knR.rotation.x) * k;
-  if (u.knL) u.knL.rotation.x += (l * (u.knL.userData.s || 1) - u.knL.rotation.x) * k;
+  if (u.knL) {   // on a long gun's fore-end the left hand closes about Z (see gripLongGun), otherwise as before
+    const z = u.knL.userData.ax === 'z' && u.gun !== 'revolver', K = u.knL.rotation;
+    if (z) { K.z += (l * u.knL.userData.s - K.z) * k; K.x += (0 - K.x) * k; } else { K.x += (l * (u.knL.userData.s || 1) - K.x) * k; K.z += (0 - K.z) * k; }
+  }
 }
 // Which way a hand closes: the rigs don't agree (the deputy's left hand opened away from the barrel), so the first time
 // a hand is on the gun it tries both ways and keeps the one that brings the fingertips to the gun
@@ -873,7 +883,7 @@ function gripLongGun(u) {
   if (u.gun === 'revolver' || !u.alive || u.rag || !u.muzzle) return;
   const h = u.muzzle.userData.holder, lh = u.bones.LeftHand, B = u.bones; if (!h || !h.visible || h.parent !== u.hand || !lh) return;
   const pv = h.children[0], aiming = (u.aimW || 0) > 0.5;
-  const knuckles = () => u.knL ? lh.localToWorld(_gr2.set(0, 0.5 * u.knL.userData.L, -2.5 / Math.max(1e-6, lh.getWorldScale(_gr3).x) * 0.01)) : lh.getWorldPosition(_gr2);
+  const knuckles = () => u.knL ? lh.localToWorld(_gr2.set(1.5 / Math.max(1e-6, lh.getWorldScale(_gr3).x) * 0.01, 0.45 * u.knL.userData.L, 0)) : lh.getWorldPosition(_gr2);
   // 1) The gun is part of the right fist. The rigs' hand bones sit at different angles, so the mount is lined up once,
   // the first time his left hand is on the gun, and then kept: it never turns in his hand again (Jacob: "guns aren't
   // straight and are moving in hands" — it used to be re-aimed at the left hand every frame, 30-75 degrees a clip)
@@ -899,16 +909,50 @@ function gripLongGun(u) {
   const bar = mz.sub(rp).normalize(), lp0 = knuckles().clone(), d = lp0.distanceTo(rp);
   if (!aiming && (d < 0.12 || d > 0.8)) return;   // aiming, the support hand is always on the fore-end
   const t = aiming ? len * 0.38 : clamp(lp0.clone().sub(rp).dot(bar), 0.22, len * 0.75);
-  const under = UP.clone().addScaledVector(bar, -UP.dot(bar)).normalize().multiplyScalar(-0.015);   // palm just under the barrel
-  const palm = rp.clone().addScaledVector(bar, t).add(under);
+  // the palm goes under the wood itself: the grip-to-muzzle line runs through the middle of the gun's box, 4-8 cm below
+  // a rifle's barrel (the stock drops), so the hand used to hold thin air under the gun
+  const fe = foreEnd(pv, t), upB = new THREE.Vector3(0, 1, 0).transformDirection(pv.matrixWorld);
+  const palm = fe.clone().addScaledVector(upB, -0.004);
   const pole = B.LeftArm.getWorldPosition(new THREE.Vector3()).addScaledVector(UP, -0.7).addScaledVector(bar, 0.2);
-  // the hand bone is the wrist: put it one hand-length behind that spot along the barrel, then lay the hand along the
-  // barrel (placing the wrist alone let the hand flip on a tightly bent arm: Elias's shotgun)
-  const kLen = knuckles().distanceTo(lh.getWorldPosition(new THREE.Vector3()));
-  twoBoneIK(B.LeftArm, B.LeftForeArm, lh, palm.clone().addScaledVector(bar, -kLen), pole, 1); B.LeftArm.updateMatrixWorld(true);
-  const wp = lh.getWorldPosition(new THREE.Vector3()), cur = knuckles().clone().sub(wp).normalize();
-  const q = new THREE.Quaternion().setFromUnitVectors(cur, bar).multiply(lh.getWorldQuaternion(new THREE.Quaternion()));
-  lh.quaternion.copy(lh.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q)); lh.updateMatrixWorld(true);
+  // A support grip (Fallout 4's rifle stance): palm up under the fore-end, fingers across it to the far side and a little
+  // forward, thumb along the near side. Seen close up, the left hands have the fingers on +Y and the palm on +X (the
+  // thumb on +Z), so build that frame, put the wrist where it lands the palm under the wood, and close the fingers
+  // about Z, up the far side (handCurl). Laying the hand along the barrel left the fingers open, pointing at the muzzle.
+  upB.addScaledVector(bar, -upB.dot(bar)).normalize();
+  const right = new THREE.Vector3().crossVectors(bar, upB).normalize();
+  const fy = right.clone().multiplyScalar(0.82).addScaledVector(bar, 0.5).addScaledVector(upB, -0.1).normalize();
+  const fx = upB.clone().addScaledVector(fy, -upB.dot(fy)).normalize(), fz = new THREE.Vector3().crossVectors(fx, fy);
+  const Qh = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(fx, fy, fz));
+  const sc = lh.getWorldScale(new THREE.Vector3()).x, Lk = u.knL ? u.knL.userData.L : 0.08 / sc;
+  const off = new THREE.Vector3(0.015, 0.45 * Lk * sc, 0).applyQuaternion(Qh);   // the palm's face, short of the knuckles
+  const wrist = palm.clone().sub(off);
+  for (let k = 0; k < 2; k++) { twoBoneIK(B.LeftArm, B.LeftForeArm, lh, wrist, pole, 1); B.LeftArm.updateMatrixWorld(true); }
+  lh.quaternion.copy(lh.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(Qh)); lh.updateMatrixWorld(true);
+  if (u.knL) { u.knL.userData.ax = 'z'; u.knL.userData.s = -1; }   // close toward the palm (+X): up round the fore-end
+}
+// The underside of a long gun at a distance t (m) from the grip toward the muzzle, in world space. Measured once per gun
+// by casting 32 rays up at it along the barrel (its long low-poly faces leave gaps a vertex scan misses)
+const _feRay = new THREE.Raycaster();
+function foreEnd(pv, t) {
+  let P = pv.userData.fe;
+  if (!P) {
+    const gun = pv.children[0]; pv.updateWorldMatrix(true, true);   // (the gun model; the muzzle marker comes after it)
+    const bb = new THREE.Box3(), inv = new THREE.Matrix4().copy(pv.matrixWorld).invert(), M = new THREE.Matrix4();
+    gun.traverse(m => { if (m.isMesh) { m.geometry.computeBoundingBox(); bb.union(m.geometry.boundingBox.clone().applyMatrix4(M.multiplyMatrices(inv, m.matrixWorld))); } });
+    const N = 32, up = new THREE.Vector3(0, 1, 0).transformDirection(pv.matrixWorld), ys = [];
+    for (let i = 0; i < N; i++) {
+      const x = bb.min.x + (bb.max.x - bb.min.x) * (i + 0.5) / N;
+      _feRay.set(pv.localToWorld(new THREE.Vector3(x, bb.min.y - 0.2, 0)), up); _feRay.far = bb.max.y - bb.min.y + 0.4;
+      const h = _feRay.intersectObject(gun, true)[0]; ys.push(h ? pv.worldToLocal(h.point.clone()).y : null);
+    }
+    for (let i = 0; i < N; i++) if (ys[i] === null) {   // a miss (a gap between parts): the nearest hit either side
+      let a = i - 1, b = i + 1; while (a >= 0 && ys[a] === null) a--; while (b < N && ys[b] === null) b++;
+      ys[i] = a >= 0 && b < N ? (ys[a] + ys[b]) / 2 : a >= 0 ? ys[a] : b < N ? ys[b] : 0;
+    }
+    P = pv.userData.fe = { x0: bb.min.x, x1: bb.max.x, ys, sc: pv.getWorldScale(new THREE.Vector3()).x };
+  }
+  const N = P.ys.length, x = -t / P.sc, f = clamp((x - P.x0) / (P.x1 - P.x0) * N - 0.5, 0, N - 1), i = Math.floor(f), j = Math.min(N - 1, i + 1);
+  return pv.localToWorld(new THREE.Vector3(x, P.ys[i] + (P.ys[j] - P.ys[i]) * (f - i), 0));
 }
 function idleLife(u, dt) {
   if (!u.alive) return;
@@ -2763,11 +2807,11 @@ function placeCamera(dt) {
   pollPad(dt);
   const asp = innerWidth / innerHeight;
   camera.fov = asp < 1 ? 60 : asp < 1.5 ? 44 : 37;
-  const yaw = 0.2 + cam.yaw + Math.sin(cam.t * 0.12) * 0.03, pitch = 0.68 + cam.pitch - chaseK * 0.16;
+  const yaw = 0.2 + cam.yaw + Math.sin(cam.t * 0.12) * 0.03 - (SAL ? cam.intro * (0.2 + Math.PI / 2) : 0), pitch = 0.68 + cam.pitch - chaseK * 0.16 - (SAL ? cam.intro * 0.42 : 0);   // (the saloon's title: a street-level look at its front)
   const dist = (asp < 1.6 ? 20.5 : 19) - cam.zoom * 7 - chaseK * 3.5 + cam.intro * 26;
   _ml.copy(focus).add(cam.pan);
   const p = _camP.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(dist).add(_ml);
-  p.y += cam.intro * 10;
+  p.y += cam.intro * (SAL ? 1 : 10);
   if (shakeA > 0.001) { p.x += rnd(-1, 1) * shakeA * 0.3; p.y += rnd(-1, 1) * shakeA * 0.3; shakeA *= Math.pow(0.02, dt); }
   const off = asp > 1.9 ? 3.4 : 2.6;   // look a little short of the focus so the man sits above the bottom HUD
   _cl.set(_ml.x + Math.sin(yaw) * off, _ml.y - cam.intro * 2, _ml.z + Math.cos(yaw) * off);
@@ -2988,7 +3032,7 @@ function step(dt) {
   for (let n = timers.length - 1; n >= 0; n--) if (clock >= timers[n].t) { const r = timers[n].r; timers.splice(n, 1); r(); }
   stepSprites(gdt); stepChunks(gdt);
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) flash.intensity = 0; }
-  cam.intro += (introGoal - cam.intro) * Math.min(1, dt * 1.6);
+  cam.intro += (introGoal - cam.intro) * Math.min(1, dt * 1.6); shellFade();
   ambientTick(dt);
   placeCamera(dt);
   tilePlane.visible = camBlend < 0.4;   // no grid lines in the cinematic shots
@@ -3028,7 +3072,7 @@ function start() {
   audioInit();
   game.state = 'play'; document.body.classList.add('play'); $('#title').classList.add('gone');
   introGoal = 0;
-  if (SAL) { cam.intro = 0; saloonOpening(); return; }   // no fly-in over a roofless box: straight to the card table
+  if (SAL) { saloonOpening(); return; }   // in from the street: the camera swings round off the front doors and the roof lifts
   wait(SHOWCASE ? 50 : 1300).then(() => {
     document.documentElement.classList.remove('sc-wait');
     banner('Outlaw Turn', game.alarm ? 'Round 1 · Blow the vault, grab the money' : 'Round 1 · Unseen: Shots from hiding +15'); logLine('Round 1 · Outlaws', 'h');
@@ -3042,7 +3086,7 @@ async function saloonOpening() {
   document.documentElement.classList.remove('sc-wait');
   game.busy = true;
   const cole = units.find(u => u.id === 'cole'), boss = units.find(u => u.boss);
-  await wait(900);
+  await wait(cam.intro > 0.1 ? 1500 : 900);
   const mid = cole.g.position.clone().lerp(boss.g.position, 0.5);
   beatCam('poker', { pos: new THREE.Vector3(mid.x + 4.4, 2.1, mid.z + 3.0), look: new THREE.Vector3(mid.x, 1.0, mid.z), dolly: new THREE.Vector3(-1.1, -0.15, -0.7), dur: 4.2, fov: 42 });
   banner('Saloon Standoff', 'Marshal Crowe deals the last hand · The pot: $1,800'); logLine('Marshal Crowe Deals The Last Hand', 'h');
@@ -3151,7 +3195,11 @@ async function dressTown() {
   };
   fence(-25.5, -11.2, -21, -11.2); fence(-25.5, -11.2, -25.5, -20); fence(21.2, -11, 23.8, -11); fence(34.5, -11, 36.6, -11); fence(36.6, -11, 36.6, -19);
   fence(-14, 11.6, -24.5, 11.6); fence(14.5, 11.8, 26, 11.8); fence(-34, 11.4, -37.5, 11.4); fence(-45, -11, -36, -11); fence(47, -10.8, 58, -10.8);
-  // The desert past the edge of town: open scrub ground out to hazy mesas, so the town ends in desert, not in nothing
+  desertAround();
+}
+// The desert past the edge of town (and round the Gilded Spur): open scrub ground out to hazy mesas, so the place ends in
+// desert, not in nothing (the saloon's title showed the ground's hard edge against the sky)
+function desertAround() {
   const dt = tex('dry_col', 1, 140), desert = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshStandardMaterial({ map: dt, color: 0xd9a77a, roughness: 1 }));
   desert.rotation.x = -Math.PI / 2; desert.position.y = -0.03; desert.receiveShadow = true; scene.add(desert);
   const mesaMat = new THREE.MeshStandardMaterial({ map: tex('dry_col', 1, 6), color: 0xc27a4e, roughness: 1, flatShading: true });
@@ -3188,7 +3236,7 @@ function dressSaloon() {
     const seg = (s0, s1, y0, y1, m) => { if (s1 - s0 < 0.02) return; const geo = boxUV(new THREE.BoxGeometry(s1 - s0, y1 - y0, T).translate((s0 + s1) / 2, (y0 + y1) / 2, 0)); const me = new THREE.Mesh(geo, m); me.castShadow = me.receiveShadow = true; g.add(me); };
     let s = 0;
     for (const [g0, g1, top] of [...gaps, [L, L, 0]]) { seg(s, g0, 0, W, panelM); seg(s, g0, W, H, upM); seg(s, g0, W - 0.05, W + 0.07, railM); if (g1 > g0) seg(g0, g1, top, H, upM); s = g1; }
-    g.position.set(ax, 0, az); g.rotation.y = -Math.atan2(bz - az, bx - ax); scene.add(g); g.updateMatrixWorld(true);
+    g.position.set(ax, 0, az); g.rotation.y = -Math.atan2(bz - az, bx - ax); scene.add(g); g.updateMatrixWorld(true); salRoom.push(g);
     const box = new THREE.Box3().setFromObject(g), pr = { g, o: { wall: true }, box, alive: true, name: 'wall' }; props.push(pr);
     salWalls.push({ cx: (ax + bx) / 2, cz: (az + bz) / 2, nx, nz, mat: upM, p: pr, cut: false });
   };
@@ -3203,17 +3251,41 @@ function dressSaloon() {
   for (const sd of [-1, 1]) {
     const piv = new THREE.Group(); piv.position.set(x0, 0, fd + sd * 1.05);
     const leaf = new THREE.Mesh(boxUV(new THREE.BoxGeometry(0.06, 1.25, 1.0), 1).translate(0, 1.15, -sd * 0.5), bat); leaf.castShadow = true; piv.add(leaf);
-    piv.rotation.y = sd * 0.35; scene.add(piv);
+    piv.rotation.y = sd * 0.35; scene.add(piv); salRoom.push(piv);
   }
   // the back door, open against the outside wall
-  const bdoor = new THREE.Mesh(boxUV(new THREE.BoxGeometry(0.07, 2.5, 1.5), 1), bat); bdoor.position.set(x1 + 0.9, 1.25, bd - 1.7 - 0.05); bdoor.rotation.y = Math.PI / 2 + 0.25; bdoor.castShadow = true; scene.add(bdoor);
+  const bdoor = new THREE.Mesh(boxUV(new THREE.BoxGeometry(0.07, 2.5, 1.5), 1), bat); bdoor.position.set(x1 + 0.9, 1.25, bd - 1.7 - 0.05); bdoor.rotation.y = Math.PI / 2 + 0.25; bdoor.castShadow = true; scene.add(bdoor); salRoom.push(bdoor);
+  // the bar mirror is a full-metal, near-perfect mirror: every lamp in the room made a pinpoint highlight in it that
+  // bloomed into a white haze over a third of the card-table shot. Old silvered glass, dulled.
+  for (const p of props) if (p.name === 'bar_mirror') p.g.traverse(o => { if (o.isMesh && o.material) { o.material = o.material.clone(); o.material.roughnessMap = null; o.material.metalnessMap = null; o.material.roughness = 0.55; o.material.metalness = 0.35; o.material.needsUpdate = true; } });
   // lamplight: the lanterns glow and light the room warm
   for (const p of props) if (p.o.lamp) {
     p.g.traverse(o => { if (o.isMesh && o.material) { o.material.emissive = new THREE.Color(0xff9a40); o.material.emissiveIntensity = 0.22; } });
     const c = p.box.getCenter(new THREE.Vector3()); const sp = new THREE.Sprite(GLOW_MAT); sp.position.copy(c); sp.scale.setScalar(0.6); scene.add(sp);
   }
-  for (const [x, y, z, i] of [[1.4, 3.4, 0.2, 16], [-3.6, 3.2, -3.4, 14], [6.2, 3.4, 1.6, 12], [-7.0, 3.4, 3.2, 10]]) { const l = new THREE.PointLight(0xffa860, i * 1.15 * HDR, 0, 1.6); /* a little up: the room read dark (x1.5 blew out the card table) */ l.position.set(x, y, z); scene.add(l); }
+  for (const [x, y, z, i] of [[1.4, 3.4, 0.2, 16], [-3.6, 3.2, -3.4, 14], [6.2, 3.4, 1.6, 12], [-7.0, 3.4, 3.2, 10]]) { const l = new THREE.PointLight(0xffa860, i * 0.55 * HDR, 0, 1); /* a gentle falloff: the same light on the floor, but no white blowout on a man or chair a metre or two under a lamp (the card-table camera sat 1.5 m from one) */ l.position.set(x, y, z); scene.add(l); }
   sun.intensity = 4.2;
+}
+// The Gilded Spur from outside: the town's saloon model, stretched over the room, its false front and porch to the street
+// (west, where the front doors are). Seen on the title and as the camera swings in from the street, then lifted away
+// (faded) to show the room, as tactics games take the roof off. It used to open on a roofless box.
+let salShell = null; const salRoom = [];   // (the room's own walls and doors: hidden while the outside is up)
+async function saloonShell() {
+  const X = NX * TS / 2, Z = NZ * TS / 2, inner = (await load('saloon')).scene.clone(true); prep(inner, 'bld');
+  const b = new THREE.Box3().setFromObject(inner), sz = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+  inner.position.set(-c.x, -b.min.y, -c.z);
+  const fit = new THREE.Group(); fit.add(inner);
+  fit.scale.set((2 * Z + 1.4) / sz.x, 8.5 / sz.y, (2 * X + 4.2) / sz.z);   // model x across the front -> room z; model z deep -> room x
+  salShell = place(fit, GX0 + X - 1.6, GZ0 + Z, -Math.PI / 2);   // its front (+z) to the street (-x), the porch out past the front doors
+  salShell.userData.mats = [];
+  salShell.traverse(o => { if (o.isMesh && o.material) { o.material = o.material.clone(); salShell.userData.mats.push(o.material); } });
+  shellFade();
+}
+function shellFade() {
+  if (!salShell) return;
+  const a = clamp((cam.intro - 0.22) / 0.3, 0, 1); salShell.visible = a > 0.01;
+  for (const g of salRoom) g.visible = a < 0.6;
+  for (const m of salShell.userData.mats) { m.opacity = a; m.transparent = a < 0.99; m.depthWrite = a > 0.5; }
 }
 function cutWalls() {
   for (const w of salWalls) {
@@ -3225,7 +3297,7 @@ function cutWalls() {
 async function build() {
   // the saloon keeps the town's main buildings outside its walls (the room sits in Main Street)
   const LAYOUT = SAL ? SALOON : PROPS;   // the saloon job is its own place: the Gilded Spur alone on the edge of town, no bank street around it
-  const files = new Set([...LAYOUT.map(p => p[0]), ...ROSTER.map(u => u.file), ...Object.keys(GUN)]);   // (lantern and poker_table are in the repo already)
+  const files = new Set([...LAYOUT.map(p => p[0]), ...ROSTER.map(u => u.file), ...Object.keys(GUN), ...(SAL ? ['saloon'] : [])]);   // (lantern and poker_table are in the repo already)
   toLoad = files.size; await Promise.all([...files].map(f => load(f).then(loadTick)));
   for (const [f, o] of LAYOUT) {
     const g0 = (await load(f)).scene.clone(true);
@@ -3239,7 +3311,7 @@ async function build() {
   }
   if (SAL) doorTile = [6, 5];   // the pot, on the card table beside the marshal
   rebuildGrid();
-  if (SAL) dressSaloon(); else await dressTown();
+  if (SAL) { dressSaloon(); await saloonShell(); desertAround(); } else await dressTown();
   const IRON = { lantern: 'Lantern Bracket', hitching_post: 'Hitching Rail', water_trough: 'Trough Band', telegraph_pole: 'Telegraph Fitting', wanted_board: 'Sign Frame' };
   if (!SAL) for (const p of props) if (IRON[p.name]) { const c = p.box.getCenter(new THREE.Vector3()); RICO.push({ x: c.x, z: c.z, y: Math.min(p.box.max.y, 2.4), name: IRON[p.name] }); }
   for (const d of ROSTER) await makeUnit(d);
@@ -3304,7 +3376,7 @@ window.__dmh = {
   aimW: id => units.find(u => u.id === id).aimW,
   dbg: () => ({ clock, timers: timers.map(t => +(t.t - clock).toFixed(2)), tweens: tweens.length, cam: !!camOverride, follow: !!camFollow, callout: calloutOn && calloutOn.name, slowT, hit: hitStopT, fast: game.fast }),
   shoot: (a, t) => shoot(units.find(u => u.id === a), units.find(u => u.id === t)),
-  grip: id => { const u = units.find(x => x.id === id); gripLongGun(u); return u; },
+  grip: id => { const u = units.find(x => x.id === id); gripLongGun(u); return u; }, foreEnd,
 };
 window.__mi = {
   G: { get manual() { return manual; }, set manual(v) { manual = v; }, get state() { return game.over ? 'end' : game.state; } },

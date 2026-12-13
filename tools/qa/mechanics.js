@@ -401,13 +401,14 @@ export async function run() {
       await pose(u, 'aim'); fist.push([u.id, +Math.abs(u.knR.rotation.x).toFixed(2)]);
       if (u.gun !== 'revolver') {
         const a = u.muzzle.parent.getWorldPosition(new V()), b = u.muzzle.getWorldPosition(new V()), lh = u.bones.LeftHand, sc = lh.getWorldScale(new V()).x;
-        const p = lh.localToWorld(new V(0, 0.5 * u.knL.userData.L, -0.025 / sc)), ab = b.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / ab.lengthSq()));
-        palm.push([u.id, +p.distanceTo(a.clone().addScaledVector(ab, t)).toFixed(3), +t.toFixed(2)]);
+        // the palm's face against the underside of the wood (the fore-end, measured from the gun's mesh), not the grip-muzzle line
+        const p = lh.localToWorld(new V(0.015 / sc, 0.45 * u.knL.userData.L, 0)), ab = b.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / ab.lengthSq()));
+        palm.push([u.id, +p.distanceTo(D.foreEnd(u.muzzle.parent, t * ab.length())).toFixed(3), +t.toFixed(2)]);
       } else for (const key of ['cover', 'reload']) { await pose(u, key); shown.push([u.id, key, u.muzzle.userData.holder.visible]); }
       u.aimGoal = 0;
     }
     ok('Every gun hand closes round the grip (knuckles curled over 1 rad)', fist.length && fist.every(f => f[1] > 1), fist);
-    ok('Long guns rest in the left palm (within 3 cm of the barrel, on the fore-end)', palm.length && palm.every(p => p[1] < 0.03 && p[2] > 0.2 && p[2] < 0.8), palm);
+    ok('Long guns rest in the left palm (within 3 cm of the wood, on the fore-end)', palm.length && palm.every(p => p[1] < 0.03 && p[2] > 0.2 && p[2] < 0.8), palm);
     ok('A revolver stays in his hand in cover and reloading', shown.length && shown.every(x => x[2]), shown);
   }
   // ---- Combat log and buttons ----
