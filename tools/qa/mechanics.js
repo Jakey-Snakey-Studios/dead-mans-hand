@@ -250,8 +250,25 @@ export async function run() {
     ok('A tap skips the round look', hit && !afterSkip.beat, afterSkip);
     g.fast = 1;
   }
-  // ---- Ragdolls: knees never bend backwards, elbows never forwards, and limbs settle instead of flailing ----
-  { park(); await tick(180);   // let earlier tests' runs, ride-ins and turns finish first
+  // ---- Recorded deaths (the default): the whole fall plays, he ends on the ground, still, not sunk into it ----
+  if (!D.ragdoll) { park(); await tick(180);
+    const shooter = U('cole'), victims = D.units.filter(u => u.side === 'l' && u.alive).slice(0, 4), zones = ['chest', 'head', 'gut', 'leg'];
+    victims.forEach((v, k) => { place(v, 4 + k * 5, 6); v.g.rotation.y = k * 1.6; v.faceTo = undefined; }); place(shooter, 6, 10); await tick(10);
+    victims.forEach((v, k) => D.kill(v.id, shooter.id, zones[k]));
+    const BN = ['Hips', 'Head', 'LeftHand', 'RightHand', 'LeftFoot', 'RightFoot'];
+    const snap = v => BN.map(n => v.bones[n].getWorldPosition(new v.g.position.constructor()));
+    await tick(60 * 4); const a = victims.map(snap); await tick(30); const b = victims.map(snap);
+    const res = victims.map((v, k) => ({ id: v.id, clip: v.cur && v.cur.getClip().name, rag: !!v.rag, done: v.cur ? +(v.cur.time / v.cur.getClip().duration).toFixed(2) : 0,
+      hips: +a[k][0].y.toFixed(2), head: +a[k][1].y.toFixed(2), low: +Math.min(...a[k].map(p => p.y)).toFixed(2), move: +Math.max(...a[k].map((p, i) => p.distanceTo(b[k][i]))).toFixed(3) }));
+    ok('Deaths play the recorded fall, not a ragdoll', res.every(r => !r.rag && /Death|dying|Fall/.test(r.clip)), res.map(r => r.clip));
+    ok('Each fall plays through to its end', res.every(r => r.done > 0.97), res.map(r => r.done));
+    ok('He ends on the ground (hips and head under 0.5 m)', res.every(r => r.hips < 0.5 && r.head < 0.5), res.map(r => [r.hips, r.head]));
+    ok('No part sinks into the ground (lowest bone above −5 cm)', res.every(r => r.low > -0.05), res.map(r => r.low));
+    ok('The body lies still once down (under 1 cm in 0.5 s)', res.every(r => r.move < 0.01), res.map(r => r.move));
+    for (const v of victims) { v.alive = true; v.down = false; v.hp = v.max || 6; }
+  }
+  // ---- Ragdolls (?ragdoll): knees never bend backwards, elbows never forwards, and limbs settle instead of flailing ----
+  if (D.ragdoll) { park(); await tick(180);   // let earlier tests' runs, ride-ins and turns finish first
     const shooter = U('cole'), victims = D.units.filter(u => u.side === 'l' && u.alive).slice(0, 4), zones = ['chest', 'head', 'gut', 'leg'];
     victims.forEach((v, k) => { place(v, 4 + k * 5, 6); v.g.rotation.y = 0; v.faceTo = undefined; }); place(shooter, 6, 10); await tick(10);
     victims.forEach((v, k) => D.kill(v.id, shooter.id, zones[k]));

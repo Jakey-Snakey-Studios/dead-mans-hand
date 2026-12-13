@@ -3,6 +3,13 @@
 
 
 
+## 0.6.22 (Dec 13, 2026)
+- Deaths (Jacob: "the ragdoll are not working, can we motion capture anything? use animations?"): every death now plays its recorded Mixamo fall (front, back, left, right, head shots, from a crouch) start to finish, held on the last frame. The physics ragdoll that took over once the knees went is off (still there behind `?ragdoll`). Falls are paced up to 1.3x instead of 1.9x so the whole fall reads, and the blood pools under where his body lands.
+- Fixed in the recordings: 6 of the 10 death clips (on all 8 bodies) ended on a copy of their first frame, a loop closure from the retarget, so a man fell, lay down and stood back up. Each death is now cut at its last frame with the hips down.
+- Black flicker at the start of a game (Jacob): the auto-resolution judged the first, always-slow seconds, dropped the resolution, then climbed back, and each change resizes the drawing surface (a black frame on iPad Safari). It now waits 5 s after the game starts and only climbs back after 3 good checks in a row. Not reproducible in the test browser, so this needs a look on the iPad.
+- Balance check after Jacob's "I got slaughtered this round": 10 bot games won 4 (same as 0.6.18), the law hits 52% at average odds of 50 and the gang 68% at 64, so the odds are honest. 3 of the 6 losses ended in round 4, the first posse round.
+- Mechanics test: 88 checks; the ragdoll checks run only with `?ragdoll`, replaced by checks that each recorded fall plays to its end, he ends on the ground, nothing sinks into it and the body lies still.
+
 ## 0.6.21 (Dec 13, 2026)
 - Sharper town on desktop (Jacob, after the Meshy cleanup trial): 19 buildings and street props (bank, saloon, store, sheriff's office, stagecoach, wagon, horse, trough, barrels, crates and the rest) now have a second copy in `assets/models/hd`, built from the 1024 px Meshy masters with the same geometry and compression (`gltf-transform meshopt`). On the high setting with a mouse they load instead of the 512 px set: brick courses, wood grain and ironwork read clearly. Texture memory goes from about 280 MB to 510 MB, fine on a desktop card. iPad and phones keep the 512 px set: the iPad is already near its budget (about 280 MB against the studio's 250 MB figure). `?hdtex` forces the sharp set, `?nohd` turns it off.
 - Left out: bar counter, gunsmith bench and vault door (the game's copies differ slightly from the masters).

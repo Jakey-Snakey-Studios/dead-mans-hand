@@ -10,8 +10,11 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.6.21';
+export const VERSION = '0.6.22';
 export const CHANGES = [
+  ['0.6.22', 'Deaths play the recorded falls all the way to the ground (no more ragdoll taking over mid-fall), and the blood pools under where he lands',
+    'Fixed: six of the ten falls stood the man back up on their last frame',
+    'Less black flicker at the start of a game: the resolution no longer drops and climbs back while the game is warming up'],
   ['0.6.21', 'Sharper town on desktop: the buildings, wagons and street props load 1024 px textures (twice as sharp) on a desktop with a strong graphics card. iPad and phones keep the lighter ones to stay inside their memory'],
   ['0.6.20', 'Loading: no more stray explosion in the street on load (and no scorch mark left from it); the bar counts the download, the town fades in whole once it is ready',
     'Overwatch is now called Quick Draw',
@@ -131,6 +134,9 @@ const WEAKGPU = /Intel|UHD|Iris|Mali|Adreno \(TM\) [1-6]|PowerVR|SwiftShader|llv
 const HIGH = (navigator.hardwareConcurrency || 4) >= 6 && !WEAKGPU;
 // Bloom: on by default on the high setting, off on the light one (?bloom forces it on, ?nobloom off)
 const QS = location.search + location.hash;
+// Deaths play the recorded Mixamo falls start to finish (Jacob: "the ragdoll are not working ... use animations?");
+// the physics ragdoll that used to take over mid-fall is kept behind ?ragdoll
+const RAGDOLL = /ragdoll/.test(QS);
 const BLOOM = /nobloom/.test(QS) ? false : HIGH || /bloom/.test(QS);
 const HDR = BLOOM ? 2.2 : 1;   // bright sources (muzzle flashes, sparks, lantern glow) are pushed past the bloom threshold
 renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? (HIGH ? 1.6 : 1.2) : 1.5));
@@ -620,7 +626,7 @@ async function makeUnit(d) {
   }
   // Recorded deaths for every man: front, back, side and head shots, and one from a crouch (Mixamo Pro Rifle Pack and
   // Pro Magic Pack, retargeted with tools/retarget/rt_death.html); physics takes over partway through each one
-  animClips(d.file, 'death').then(dc => { if (dc) for (const c of dc) acts[c.name] = mixer.clipAction(c); });   // in the background: not needed until someone dies
+  animClips(d.file, 'death').then(dc => { if (dc) for (const c of dc) { trimDeath(c); acts[c.name] = mixer.clipAction(c); } });   // in the background: not needed until someone dies
   animClips(d.file, 'drop').then(dc => { if (dc) { dc[0].name = 'Drop To Crouch'; acts[dc[0].name] = mixer.clipAction(dc[0]); } });   // run into cover: drop into the crouch (Mixamo Standing Idle To Crouch)
   animClips(d.file, 'throw').then(tc => { if (!tc) return; const c = tc[0];
     // the source is a goalkeeper's throw with a run-up: pin the hips over his tile (height kept) so he throws from where he stands
@@ -692,6 +698,14 @@ async function attachGun(hand, kind) {
   muzzle.userData.holder = holder;
   if (kind === 'revolver') holder.visible = false;   // holstered until drawn
   return muzzle;
+}
+// Six of the ten recorded deaths end on a copy of their first frame (a loop closure from the retarget), so a dead man
+// stood back up on the last frame and stayed standing. Cut each death at its last frame with the hips down low.
+function trimDeath(c) {
+  const h = c.tracks.find(t => /(^|[.:])Hips\.position$/.test(t.name)); if (!h) return;
+  const v = h.values, n = h.times.length, y0 = v[1];
+  let k = n - 1; while (k > 0 && v[3 * k + 1] > y0 * 0.6) k--;
+  if (k > 0 && k < n - 1) { c.duration = h.times[k]; c.trim(); }
 }
 function play(u, name, { loop = true, fade = 0.25, from = 0, speed = 1 } = {}) {
   const a = u.acts[name]; if (!a) return null;
@@ -1533,7 +1547,8 @@ async function downUnit(t, from, zone = 'chest', gun = 'revolver') {
   if (ht) { let pk = -1e9; for (let k = 0; k < ht.times.length; k++) { if (ht.times[k] < from0) continue; const y = ht.values[3 * k + 1]; pk = Math.max(pk, y); if (y < pk * 0.8) { drop = ht.times[k]; break; } } }
   // a gunshot drops a man fast: pace each recording so the knees go about 0.6 s after the hit (a little sooner for
   // buckshot and head shots); from a crouch that also turns the recording's rear-up into a quick jolt
-  if (/^R /.test(clip)) speed = clamp((drop - from0) / (heavy || zone === 'head' ? 0.5 : 0.62), 1.05, 1.9);
+  // (played whole, the fall itself must stay believable, so it isn't sped up as hard as the old hand-off version)
+  if (/^R /.test(clip)) speed = clamp((drop - from0) / (heavy || zone === 'head' ? 0.5 : 0.62), 1.05, RAGDOLL ? 1.9 : 1.3);
   t.faceTo = undefined;
   const act = play(t, clip, { loop: false, fade: crouched ? 0.12 : 0.08, speed, from: from0 });
   hitReact(t, from, zone, gun);
@@ -1542,7 +1557,7 @@ async function downUnit(t, from, zone = 'chest', gun = 'revolver') {
   if (t.tag) t.tag.style.display = 'none';
   // Recorded reaction first (the jerk, the stagger, the knees going), then physics takes over mid-fall with the motion
   // the recording had, so he lands on what's really there: steps, props, the ground (XCOM 2 / Hard West 2 hand-off)
-  if (ragOK && act) {
+  if (RAGDOLL && ragOK && act) {
     // hand off once the knees go
     const react = clamp((drop - from0) / speed, 0.3, 1.1);
     await wait(Math.max(0, react - 0.05) * 1000);
@@ -1555,12 +1570,13 @@ async function downUnit(t, from, zone = 'chest', gun = 'revolver') {
       return;
     }
   }
-  bloodPool(t);
-  // Landing: a puff of dust and a settle through the spine and head, so the body lands instead of freezing in pose
+  // Landing: the blood pools under where his body ends up, not where he stood; a puff of dust and a settle through the spine and head, so the body lands instead of freezing in pose
   const land = act ? Math.max(0.15, (act.getClip().duration * (clip === 'Fall Dead from Abdominal Injury' ? 0.8 : 0.62) - from0) / speed) : 1;
   wait(land * 1000).then(() => {
     const { fold } = axesFor(t, from);
-    dustFx(new THREE.Vector3(t.g.position.x, 0, t.g.position.z)); sfx('wood', 0.25, rnd(0.55, 0.7), t.g.position);
+    const hp = t.bones.Hips.getWorldPosition(new THREE.Vector3());
+    dustFx(new THREE.Vector3(hp.x, 0, hp.z)); sfx('wood', 0.25, rnd(0.55, 0.7), t.g.position);
+    wait(500).then(() => bloodPool(t, t.bones.Spine02.getWorldPosition(new THREE.Vector3())));
     jolt(t, fold, [['Spine01', 0.3], ['Spine02', 0.4], ['Head', 0.6]], rnd(-5, 5), 90, 7);
     jolt(t, fold, [['LeftArm', 0.5], ['RightArm', 0.5], ['LeftForeArm', 0.4], ['RightForeArm', 0.4]], rnd(4, 7), 70, 6);
   });
@@ -2742,12 +2758,19 @@ function frame(now) {
 }
 // Keep it smooth: if frames run slow for two seconds, draw at a lower resolution (down to 0.7x); a device with room
 // to spare climbs back up. Only while the page is visible (background tabs are throttled).
-const resMax = renderer.getPixelRatio(); let resT = 0, resN = 0, resSum = 0;
+// Each change resizes the drawing surface, which can flash a black frame on iPad Safari (Jacob: "some black screen
+// flickering at the start of the game"): the first seconds of a game are always slow (shaders and textures being
+// readied), so it waits 5 s after the game starts before judging, and only climbs back after 3 good checks in a row
+// instead of bouncing down and up every 2 s.
+const resMax = renderer.getPixelRatio(); let resT = 0, resN = 0, resSum = 0, resGood = 0, resHold = 0;
 function autoRes(dt) {
   if (document.hidden) return;
+  if (game.state !== 'play') { resHold = 5; resT = resSum = resN = 0; return; }
+  if (resHold > 0) { resHold -= dt; return; }
   resSum += dt; resN++; resT += dt; if (resT < 2) return;
   const avg = resSum / resN, pr = renderer.getPixelRatio(); resT = resSum = resN = 0;
-  let np = pr; if (avg > 1 / 45) np = Math.max(0.7, pr - 0.15); else if (avg < 1 / 58 && pr < resMax) np = Math.min(resMax, pr + 0.1);
+  resGood = avg < 1 / 58 ? resGood + 1 : 0;
+  let np = pr; if (avg > 1 / 45) np = Math.max(0.7, pr - 0.15); else if (resGood >= 3 && pr < resMax) { np = Math.min(resMax, pr + 0.1); resGood = 0; }
   if (np !== pr) { renderer.setPixelRatio(np); renderer.setSize(innerWidth, innerHeight, false); if (composer) composer.setPixelRatio(np), composer.setSize(innerWidth, innerHeight); }
 }
 function start() {
@@ -2921,7 +2944,7 @@ window.__dmh = {
   act, endTurn: () => endPlayerTurn(), skipIntro() { cam.intro = 0; introGoal = 0; }, look(y, p) { cam.yaw = y; cam.pitch = p; },
   setCam(p, l) { manual = true; camera.position.set(...p); camera.lookAt(...l); }, hitChance,
   tiles: { tx, tz, ti, tj, K, blocked, coverOf, NX, NZ, hasCover, door: () => doorTile, reach },
-  checkSurrender, checkEnd,
+  checkSurrender, checkEnd, ragdoll: RAGDOLL,
   tapTile(i, j) { const v = new THREE.Vector3(tx(i), 0, tz(j)).project(camera); tapGround((v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight); },
   auto(on) { game.auto = on; if (on && game.side === 'o' && !game.busy) autoOutlaws(); },
   prof(n) { const ts = []; let h0 = performance.memory ? performance.memory.usedJSHeapSize : 0, alloc = 0, last = h0; for (let i = 0; i < n; i++) { const t0 = performance.now(); step(1 / 60); hud.place(); ts.push(performance.now() - t0); if (performance.memory) { const h = performance.memory.usedJSHeapSize; if (h > last) alloc += h - last; last = h; } } ts.sort((a, b) => a - b); return { med: +ts[n >> 1].toFixed(2), p95: +ts[(n * 0.95) | 0].toFixed(2), max: +ts[n - 1].toFixed(2), allocKBperFrame: +(alloc / n / 1024).toFixed(1), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, mixers: units.length, sprites: sprites.length, chunks: chunks.length, tweens: tweens.length }; },
