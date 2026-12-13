@@ -10,8 +10,12 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.8.0';
+export const VERSION = '0.8.1';
 export const CHANGES = [
+  ['0.8.1', 'Kill cam after Fallout 4: a hard cut to the man, slow motion only on the killing shot and his fall, then a hard cut back (about 2.5 seconds). Other shots no longer crawl',
+    'Rifles and shotguns stay fixed in the hand (they used to turn up to 75 degrees in the fist), are shouldered to fire, and the other hand holds the barrel',
+    'White shirts and sleeves no longer glow in the sun',
+    'Saloon Standoff: the Gilded Spur stands on its own (no bank street around it), opens on the card table, the draw starts on the marshal, fewer chairs and crates, warmer light'],
   ['0.8.0', 'New job: Saloon Standoff. Pick it on the title screen. A card game at the Gilded Spur with crooked Marshal Crowe ends in a draw: mark up to 3 of his men with Dead Eye and your gang fires first, then they answer',
     'Flip Table: next to a table, tip it over (1 action) for full cover on its tile; three hits shoot it through',
     'Drop the marshal, grab his $1,800 pot from the card table, and the man holding it walks out the front doors. If he goes down, the pot drops where he fell',
@@ -442,13 +446,11 @@ const SALOON = [
   ['saloon_table', { h: 0.8, x: 5.6, z: 2.4, ry: 1.1, cover: 'half', flip: true }],
   ['saloon_table', { h: 0.8, x: -2.4, z: 4.0, ry: 2.0, cover: 'half', flip: true }],
   ['saloon_table', { h: 0.8, x: 7.2, z: -2.4, ry: 0.7, cover: 'half', flip: true }],
-  ['saloon_chair', { h: 1.0, x: -6.45, z: -0.5, ry: 1.9 }], ['saloon_chair', { h: 1.0, x: 6.45, z: 2.0, ry: -1.4 }], ['saloon_chair', { h: 1.0, x: -1.6, z: 4.5, ry: -2.1 }],
-  ['saloon_chair', { h: 1.0, x: 7.6, z: -1.6, ry: 2.8 }],
-  ['bar_stool', { h: 0.8, x: -4.4, z: -3.05, ry: 0 }], ['bar_stool', { h: 0.8, x: -1.2, z: -3.05, ry: 0.5 }], ['bar_stool', { h: 0.8, x: 1.8, z: -3.05, ry: 1.2 }],
+  ['saloon_chair', { h: 1.0, x: -6.45, z: -0.5, ry: 1.9 }], ['saloon_chair', { h: 1.0, x: 6.45, z: 2.0, ry: -1.4 }],
   ['barrels', { h: 1.1, x: 8.8, z: 0.8, ry: 0.3, cover: 'half' }],
   ['crates', { h: 1.5, x: 5.6, z: -5.6, ry: 0.1, cover: 'full' }],
-  ['crates', { h: 1.4, x: -7.2, z: 5.6, ry: -0.3, cover: 'full' }],
-  ['barrels', { h: 1.0, x: -8.8, z: -5.6, ry: 1.2, cover: 'half' }],
+  // its own building on the edge of town: a horse at the rail outside the front doors, open country beyond
+  ['hitching_post', { h: 1.1, x: -14.0, z: 4.6, ry: Math.PI / 2 }], ['horse', { h: 1.7, x: -15.4, z: 4.2, ry: 0.1 }],
 ];
 // Units. aim: base hit %. gun: revolver | lever_rifle | shotgun
 const ROSTER = SAL ? [
@@ -547,6 +549,10 @@ function look(m, kind) {
         diffuseColor.rgb *= mix(vec3(1.0), det, uDet);
         diffuseColor.rgb *= mix(vec3(0.72, 0.62, 0.5), vec3(1.0), smoothstep(0.0, 1.1, vWPos.y));   // dirt splashed up the base
       }`);
+    // characters: white shirts and sleeves came in at full white (albedo 1.0) and blew out in the sun (Jacob: "textures
+    // are a mess"); real white cloth reflects about 75%, so only the near-white texels are pulled down
+    if (kind === 'o' || kind === 'l') sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      { float hi = max(max(diffuseColor.r, diffuseColor.g), diffuseColor.b); diffuseColor.rgb *= mix(1.0, 0.74, smoothstep(0.55, 0.95, hi)); }`);
     if (rim) sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       { float f = 1.0 - max(dot(normal, normalize(vViewPosition)), 0.0); totalEmissiveRadiance += vec3(${rim}) * pow(f, 3.0) * 0.55; }`);
   };
@@ -784,7 +790,7 @@ function seatGun(u) {
   const Lm = F.userData.L * u.hand.getWorldScale(new THREE.Vector3()).x, long = u.gun !== 'revolver';
   piv.position.set(long ? -0.015 : -0.03, 0.5 * Lm, -0.025);
   piv.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, -1)));
-  piv.userData.q0 = null; u.pv0 = null;
+  piv.userData.q0 = null; u.pv0 = null; u.pvFix = null;
 }
 // How far each hand is closed: the gun hand shut round the grip whenever the gun is in it; the other hand shut round a
 // long gun's fore-end, cupped under a revolver held in both hands, and loose otherwise
@@ -865,15 +871,44 @@ function setIdle(u, instant) {
 const _gr1 = new THREE.Vector3(), _gr2 = new THREE.Vector3(), _gr3 = new THREE.Vector3(), _grq = new THREE.Quaternion(), _grq2 = new THREE.Quaternion(), _grq3 = new THREE.Quaternion();
 function gripLongGun(u) {
   if (u.gun === 'revolver' || !u.alive || u.rag || !u.muzzle) return;
-  const h = u.muzzle.userData.holder, lh = u.bones.LeftHand; if (!h || !h.visible || h.parent !== u.hand || !lh) return;
-  const pv = h.children[0]; if (!u.pv0) u.pv0 = pv.quaternion.clone();
-  pv.quaternion.copy(u.pv0); pv.updateWorldMatrix(true, false);
-  const rp = pv.getWorldPosition(_gr1), lp = u.knL ? lh.localToWorld(_gr2.set(0, 0.5 * u.knL.userData.L, -2.5 / Math.max(1e-6, lh.getWorldScale(_gr3).x) * 0.01)) : lh.getWorldPosition(_gr2), d = lp.distanceTo(rp);
-  if (d < 0.12 || d > 0.8) return;   // hand off the gun (a gesture, a fall): leave it in the mount
-  const cur = _gr3.set(-1, 0, 0).transformDirection(pv.matrixWorld), want = lp.sub(rp).normalize();
-  _grq.setFromUnitVectors(cur, want);
-  pv.getWorldQuaternion(_grq2); pv.parent.getWorldQuaternion(_grq3).invert();
-  pv.quaternion.copy(_grq3.multiply(_grq.multiply(_grq2)));
+  const h = u.muzzle.userData.holder, lh = u.bones.LeftHand, B = u.bones; if (!h || !h.visible || h.parent !== u.hand || !lh) return;
+  const pv = h.children[0], aiming = (u.aimW || 0) > 0.5;
+  const knuckles = () => u.knL ? lh.localToWorld(_gr2.set(0, 0.5 * u.knL.userData.L, -2.5 / Math.max(1e-6, lh.getWorldScale(_gr3).x) * 0.01)) : lh.getWorldPosition(_gr2);
+  // 1) The gun is part of the right fist. The rigs' hand bones sit at different angles, so the mount is lined up once,
+  // the first time his left hand is on the gun, and then kept: it never turns in his hand again (Jacob: "guns aren't
+  // straight and are moving in hands" — it used to be re-aimed at the left hand every frame, 30-75 degrees a clip)
+  if (u.pvFix) pv.quaternion.copy(u.pvFix);
+  else {
+    if (!u.pv0) u.pv0 = pv.quaternion.clone();
+    pv.quaternion.copy(u.pv0); pv.updateWorldMatrix(true, false);
+    const rp = pv.getWorldPosition(_gr1), lp = knuckles(), d = lp.distanceTo(rp);
+    if (d < 0.12 || d > 0.8) { if (!aiming) return; }   // not lined up yet: keep the mount as it is, but still bring the hand
+    else {
+    const cur = _gr3.set(-1, 0, 0).transformDirection(pv.matrixWorld), want = lp.sub(rp).normalize();
+    _grq.setFromUnitVectors(cur, want);
+    pv.getWorldQuaternion(_grq2); pv.parent.getWorldQuaternion(_grq3).invert();
+    pv.quaternion.copy(_grq3.multiply(_grq.multiply(_grq2)));
+    u.pvFix = pv.quaternion.clone();
+    }
+  }
+  pv.updateWorldMatrix(true, false);
+  // 2) The left hand goes to the gun (as in Fallout 4: the rifle stays in the shooting hand, the support hand holds the
+  // fore-end), only while the clip already has it near the gun
+  if (!B.LeftArm || !B.LeftForeArm) return;
+  const rp = pv.getWorldPosition(new THREE.Vector3()), mz = u.muzzle.getWorldPosition(new THREE.Vector3()), len = mz.distanceTo(rp);
+  const bar = mz.sub(rp).normalize(), lp0 = knuckles().clone(), d = lp0.distanceTo(rp);
+  if (!aiming && (d < 0.12 || d > 0.8)) return;   // aiming, the support hand is always on the fore-end
+  const t = aiming ? len * 0.38 : clamp(lp0.clone().sub(rp).dot(bar), 0.22, len * 0.75);
+  const under = UP.clone().addScaledVector(bar, -UP.dot(bar)).normalize().multiplyScalar(-0.015);   // palm just under the barrel
+  const palm = rp.clone().addScaledVector(bar, t).add(under);
+  const pole = B.LeftArm.getWorldPosition(new THREE.Vector3()).addScaledVector(UP, -0.7).addScaledVector(bar, 0.2);
+  // the hand bone is the wrist: put it one hand-length behind that spot along the barrel, then lay the hand along the
+  // barrel (placing the wrist alone let the hand flip on a tightly bent arm: Elias's shotgun)
+  const kLen = knuckles().distanceTo(lh.getWorldPosition(new THREE.Vector3()));
+  twoBoneIK(B.LeftArm, B.LeftForeArm, lh, palm.clone().addScaledVector(bar, -kLen), pole, 1); B.LeftArm.updateMatrixWorld(true);
+  const wp = lh.getWorldPosition(new THREE.Vector3()), cur = knuckles().clone().sub(wp).normalize();
+  const q = new THREE.Quaternion().setFromUnitVectors(cur, bar).multiply(lh.getWorldQuaternion(new THREE.Quaternion()));
+  lh.quaternion.copy(lh.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q)); lh.updateMatrixWorld(true);
 }
 function idleLife(u, dt) {
   if (!u.alive) return;
@@ -1070,7 +1105,8 @@ function applyAim(u, dt) {
   // Recoil: revolvers kick back and the muzzle rises; long guns push back into the shoulder
   handT.addScaledVector(aim, (long ? -0.09 : -0.05) * u.kick).addScaledVector(up, (long ? 0.02 : 0.05) * u.kick);
   const poleR = sh.clone().addScaledVector(up, long ? -0.6 : -1.2).addScaledVector(right, long ? 0.45 : 0.15).addScaledVector(aim, -0.3);   // elbow hangs down, never up
-  if (!u.C.rifle && !u.C.pistol) twoBoneIK(B.RightArm, B.RightForeArm, B.RightHand, handT, poleR, w);
+  // long guns are always shouldered to fire (Fallout 4 stance): the recorded rifle clips held them at the chest
+  if (long || (!u.C.rifle && !u.C.pistol)) twoBoneIK(B.RightArm, B.RightForeArm, B.RightHand, handT, poleR, w);
   // Turn the hand so the barrel lines up with the target
   const hp = B.RightHand.getWorldPosition(new THREE.Vector3()), mz = u.muzzle.getWorldPosition(new THREE.Vector3());
   const tgt = aimPt.clone().addScaledVector(up, 0.35 * u.kick);
@@ -1343,7 +1379,7 @@ async function shoot(a, t, mod = 0, opt = {}) {
   if (!a.alive) { a.aimGoal = 0; return false; }
   // special attacks: cut to the target and slow time for the whole volley, so every shot reads
   const special = a.side === 'o' && (opt.fan || opt.both || opt.quick || deadEye.firing);
-  if (special) { if (targetCam(a, t)) await wait(opt.quick ? 90 : 200); slowmo(opt.fan ? 0.5 : 0.38, opt.fan ? Math.max(1, a.ammo) * 0.72 + 0.6 : 1.1); }
+  if (special) { if (targetCam(a, t)) await wait(opt.quick ? 90 : 200); slowmo(opt.fan ? 0.7 : 0.65, opt.fan ? Math.max(1, a.ammo) * 0.4 + 0.3 : 0.6); }   // a light ease only: the real slow motion is saved for the kill (Fallout 4 VATS)
   // 3) Fire. Fanning the hammer fires every round left, fast, each one wilder; both barrels is one big blast.
   const shots = opt.fan ? Math.max(1, a.ammo) : 1;
   let killed = false, result; const tally = { n: 0, hits: 0, dmg: 0, crit: false, head: false };
@@ -1414,10 +1450,11 @@ async function shoot(a, t, mod = 0, opt = {}) {
     logLine(`${nm(a)} ${verb} ${nm(t)} (${opt.fan ? clamp(p - FAN_PEN, 0, 95) + '% Each' : p + '%'}): ${res}`, a.side);
   }
   // 4) Hold on the result, lower the gun, then hand the camera back
-  await wait(killed ? 1400 : 650);
+  await wait(killed ? 1000 : 650);
   a.aimGoal = 0;
   await wait(250);
   if (a.alive) setIdle(a);
+  if (camOverride && camOverride.cut) cam.bk = 0;   // and a hard cut back to the table
   camOverride = null; document.body.classList.remove('cine'); callout(null);
   focusSpeed = 2.2;
   if (game.side === 'o' && game.sel && game.sel.alive) focusOn(game.sel);
@@ -2623,8 +2660,9 @@ function shotCamTry(a, t, big, attempt) {
     camOverride = { pos: new THREE.Vector3(ax + fx * 1.4 + rx * 1.6 * side, 0.55, az + fz * 1.4 + rz * 1.6 * side), look: new THREE.Vector3(ax + dx * 0.35, 1.5, az + dz * 0.35), dolly: new THREE.Vector3(-rx * 0.5 * side, 0.15, -rz * 0.5 * side), t0: clock, dur: 2.4, fov: 50 };
   }
   if (attempt >= 4) { camOverride.pos.addScaledVector(new THREE.Vector3(-fx, 0, -fz), 2).y += 2.5; }
-  const o = camOverride; camOverride = null;
-  return setShotCam(o);
+  const o = camOverride; camOverride = null; o.cut = true;   // action cameras cut in and out (Fallout 4), never glide
+  if (setShotCam(o)) { cam.ovFresh = true; cam.tr = null; return true; }
+  return false;
 }
 // Special attacks (Jacob: "slow down the action shots on the special attacks to get all the shots clearly out and the
 // camera on the target properly"): once the gun is up, cut to the target, close and from the shooter's side, so the
@@ -2636,18 +2674,19 @@ function targetCam(a, t) {
   for (const [sd, back, side, h, loose] of [[s0, 2.5, 2.0, 1.35], [-s0, 2.5, 2.0, 1.35], [s0, 3.4, 2.6, 2.0], [-s0, 3.4, 2.6, 2.0], [s0, 0.6, 3.2, 1.6], [-s0, 0.6, 3.2, 1.6],
     [s0, 2.2, 2.2, 3.4, true], [-s0, 2.2, 2.2, 3.4, true]]) {
     const pos = new THREE.Vector3(t.g.position.x - fx * Math.min(back, d * 0.6) + rx * side * sd, h, t.g.position.z - fz * Math.min(back, d * 0.6) + rz * side * sd);
-    if (setShotCam({ pos, look, dolly: new THREE.Vector3(fx * 0.35, -0.1, fz * 0.35), t0: clock, dur: 4, fov: 40, track: t, beat: 'target', loose })) {
+    if (setShotCam({ pos, look, dolly: new THREE.Vector3(fx * 0.35, -0.1, fz * 0.35), t0: clock, dur: 4, fov: 40, track: t, beat: 'target', loose, cut: true })) {
       cam.ovFresh = true; cam.tr = null; document.body.classList.add('cine'); return true; }
   }
   return false;
 }
-// Kill cam (Jacob: "we need a better kill cam"): already close on him from a special attack, stay on him and start a
+// Kill cam, after Fallout 4's VATS kill cam (measured from recordings: a hard cut to one still framing of the victim, about
+// 2.5 s, slow motion only on the killing shot, a hard cut back). Earlier notes: (Jacob: "we need a better kill cam"): already close on him from a special attack, stay on him and start a
 // slow circle as he goes down; otherwise swing in low and close (no cut) and circle him as he falls (Hard West 2, RDR2).
 // Either way time drops to a crawl for the hit and the fall, and the body stays in frame
 function killCam(a, t) {
   if (onBeat('target') && camOverride.track === t) {
     const o = camOverride; o.orbit = (Math.random() < 0.5 ? 1 : -1) * 0.24; o.orbit0 = clock; o.dur = Math.max(o.dur, clock - o.t0 + 2.5);
-    o.beat = 'kill'; slowmo(0.2, 1.6); return;
+    o.orbit = 0; o.beat = 'kill'; if (a.side === 'o') slowmo(0.4, 1.8); return;
   }
   const dx = t.g.position.x - a.g.position.x, dz = t.g.position.z - a.g.position.z, d = Math.hypot(dx, dz) || 1;
   const fx = dx / d, fz = dz / d, side = Math.random() < 0.5 ? 1 : -1;
@@ -2660,11 +2699,11 @@ function killCam(a, t) {
     const orb = [0.22 * sd, -0.22 * sd, 0].find(w => { for (const tt of [1, 2, 3]) { const a = w * tt, c = Math.cos(a), sn = Math.sin(a), rx = end.x - look.x, rz = end.z - look.z;
       if (!camClear(_tv.set(look.x + rx * c - rz * sn, end.y, look.z + rx * sn + rz * c), look)) return false; } return true; });
     if (orb === undefined) continue;
-    if (setShotCam({ pos: p, look, dolly: dol, t0: clock, dur: 2.6, fov: 40, track: t, orbit: orb, beat: 'kill' })) { ok = true; break; }
+    if (setShotCam({ pos: p, look, dolly: dol.multiplyScalar(0.35), t0: clock, dur: 2.0, fov: 40, track: t, orbit: 0, beat: 'kill', cut: true })) { cam.ovFresh = true; cam.tr = null; ok = true; break; }
   }
   if (!ok) return;          // keep the shot camera already up
   document.body.classList.add('cine');
-  slowmo(0.24, 1.4);
+  if (a.side === 'o') slowmo(0.4, 1.8);   // long enough to cover his stagger and fall; your kills only, like VATS; the lawmen's kills play at full speed
 }
 function slowmo(k, sec) { slowK = k; slowT = sec; slowAge = 0; }
 // Camera beats (after Star Wars Zero Company and XCOM 2): short, skippable set-ups that land on what changed in the
@@ -2735,6 +2774,7 @@ function placeCamera(dt) {
   // Into a shot camera in 0.7 s, back out in 0.9 s, both eased (XCOM 2's action cam settles before the shot);
   // between two shot cameras (shot -> kill) the camera glides on a spring instead of cutting
   const rdt = realDt;
+  if (camOverride && camOverride.cut) cam.bk = 1;   // a hard cut in, no swing
   const goal = camOverride ? 1 : 0; cam.bk = clamp((cam.bk || 0) + (goal ? rdt / 0.7 : -rdt / 0.9), 0, 1);
   camBlend = cam.bk * cam.bk * (3 - 2 * cam.bk);
   if (camOverride) {
@@ -2988,7 +3028,7 @@ function start() {
   audioInit();
   game.state = 'play'; document.body.classList.add('play'); $('#title').classList.add('gone');
   introGoal = 0;
-  if (SAL) { saloonOpening(); return; }
+  if (SAL) { cam.intro = 0; saloonOpening(); return; }   // no fly-in over a roofless box: straight to the card table
   wait(SHOWCASE ? 50 : 1300).then(() => {
     document.documentElement.classList.remove('sc-wait');
     banner('Outlaw Turn', game.alarm ? 'Round 1 · Blow the vault, grab the money' : 'Round 1 · Unseen: Shots from hiding +15'); logLine('Round 1 · Outlaws', 'h');
@@ -3011,7 +3051,9 @@ async function saloonOpening() {
   logLine('Round 1 · Outlaws', 'h');
   game.busy = false;
   banner('Draw!', 'Mark up to 3 of them · your men fire first, then they answer');
-  deadEye.meter = 100; game.draw = true; select(cole); toggleDeadEye();
+  deadEye.meter = 100; game.draw = true; select(cole);
+  { const m = units.find(x => x.boss && x.alive); if (m && shootable(m) && hitChance(cole, m)) game.tgt = m; }   // the draw opens on the marshal across the table
+  toggleDeadEye();
   tip('draw', 'The Draw: Tap Up To 3 Of The Marshal\'s Men (Tap Another Outlaw\'s Poster To Give Him A Mark), Then Fire');
   if (game.auto) {   // the bot: each outlaw marks his best shot, three at most
     for (const o of alive('o')) { if (deadEye.marks.length >= 3) break; const t = alive('l').filter(e => !deadEye.marks.includes(e)).sort((a, b) => hitChance(o, b) - hitChance(o, a))[0]; if (t && hitChance(o, t) > 0) { select(o); tapEnemy(t); } }
@@ -3167,10 +3209,10 @@ function dressSaloon() {
   const bdoor = new THREE.Mesh(boxUV(new THREE.BoxGeometry(0.07, 2.5, 1.5), 1), bat); bdoor.position.set(x1 + 0.9, 1.25, bd - 1.7 - 0.05); bdoor.rotation.y = Math.PI / 2 + 0.25; bdoor.castShadow = true; scene.add(bdoor);
   // lamplight: the lanterns glow and light the room warm
   for (const p of props) if (p.o.lamp) {
-    p.g.traverse(o => { if (o.isMesh && o.material) { o.material.emissive = new THREE.Color(0xff9a40); o.material.emissiveIntensity = 0.5; } });
-    const c = p.box.getCenter(new THREE.Vector3()); const sp = new THREE.Sprite(GLOW_MAT); sp.position.copy(c); sp.scale.setScalar(0.9); scene.add(sp);
+    p.g.traverse(o => { if (o.isMesh && o.material) { o.material.emissive = new THREE.Color(0xff9a40); o.material.emissiveIntensity = 0.22; } });
+    const c = p.box.getCenter(new THREE.Vector3()); const sp = new THREE.Sprite(GLOW_MAT); sp.position.copy(c); sp.scale.setScalar(0.6); scene.add(sp);
   }
-  for (const [x, y, z, i] of [[1.4, 3.4, 0.2, 16], [-3.6, 3.2, -3.4, 14], [6.2, 3.4, 1.6, 12], [-7.0, 3.4, 3.2, 10]]) { const l = new THREE.PointLight(0xffa860, i * HDR, 0, 1.6); l.position.set(x, y, z); scene.add(l); }
+  for (const [x, y, z, i] of [[1.4, 3.4, 0.2, 16], [-3.6, 3.2, -3.4, 14], [6.2, 3.4, 1.6, 12], [-7.0, 3.4, 3.2, 10]]) { const l = new THREE.PointLight(0xffa860, i * 1.15 * HDR, 0, 1.6); /* a little up: the room read dark (x1.5 blew out the card table) */ l.position.set(x, y, z); scene.add(l); }
   sun.intensity = 4.2;
 }
 function cutWalls() {
@@ -3182,7 +3224,7 @@ function cutWalls() {
 }
 async function build() {
   // the saloon keeps the town's main buildings outside its walls (the room sits in Main Street)
-  const LAYOUT = SAL ? [...SALOON, ...PROPS.filter(([f, o]) => o.h >= 5 && !o.sign && f !== 'saloon').map(([f, o]) => [f, { ...o, bank: false, cover: undefined }])] : PROPS;
+  const LAYOUT = SAL ? SALOON : PROPS;   // the saloon job is its own place: the Gilded Spur alone on the edge of town, no bank street around it
   const files = new Set([...LAYOUT.map(p => p[0]), ...ROSTER.map(u => u.file), ...Object.keys(GUN)]);   // (lantern and poker_table are in the repo already)
   toLoad = files.size; await Promise.all([...files].map(f => load(f).then(loadTick)));
   for (const [f, o] of LAYOUT) {
@@ -3262,6 +3304,7 @@ window.__dmh = {
   aimW: id => units.find(u => u.id === id).aimW,
   dbg: () => ({ clock, timers: timers.map(t => +(t.t - clock).toFixed(2)), tweens: tweens.length, cam: !!camOverride, follow: !!camFollow, callout: calloutOn && calloutOn.name, slowT, hit: hitStopT, fast: game.fast }),
   shoot: (a, t) => shoot(units.find(u => u.id === a), units.find(u => u.id === t)),
+  grip: id => { const u = units.find(x => x.id === id); gripLongGun(u); return u; },
 };
 window.__mi = {
   G: { get manual() { return manual; }, set manual(v) { manual = v; }, get state() { return game.over ? 'end' : game.state; } },

@@ -3,6 +3,15 @@
 
 
 
+## 0.8.1 (Dec 13, 2026)
+Jacob's playtest of 0.8.0: "what a mess", guns crooked and moving in hands, parts in slow motion, textures a mess, the saloon dropped in the middle of the town; "look at Fallout 4 slow-motion kill cams".
+- Kill cam after Fallout 4's VATS kill cam, measured frame by frame from two YouTube recordings (a hard cut to one still framing of the victim, about 2.4 s, slow motion only on the kill, a hard cut back; a multi-shot attack first cuts over the shooter's shoulder). Ours now: action cameras cut in and out instead of gliding; special shots only ease time to 0.65-0.7 (they ran at 0.38); the kill drops to 0.4 for 1.8 s so the whole stagger and fall play slow (it used to end before he fell); the camera is back on the table about 2.5 s after the kill; the lawmen's kills play at full speed.
+- Guns: rifles and shotguns were re-aimed at the left hand every frame and turned 32-75 degrees inside the fist during one clip. Now the gun is lined up in the right fist once and never turns again (0 degrees, measured for every man); the left hand reaches to the fore-end and lies along the barrel (1.5 cm under it on every long gun); when aiming the long gun is shouldered (the recorded rifle clip held it at the chest).
+- Characters: near-white cloth (shirts, sleeves) was at full white and blew out in the sun; only the near-white texels are pulled down to about 75% (real white cloth).
+- Saloon Standoff: the Gilded Spur is its own place, with no bank street around it (a horse at the rail outside the front doors); no fly-in over the roofless room, it opens on the card table; the Dead Eye draw starts on Marshal Crowe; two chairs, three stools, a crate stack and a barrel taken out; lamps 15% brighter, their glow softer.
+- New look tools: `tools/qa/sheet.js` (contact sheet of the game playing at real speed, with time, slow-motion factor and camera beat on each frame) and `tools/qa/hands.js` (close-ups of every man's gun hand across a clip, and how far the gun turns in the hand).
+- Tests: mechanics 99/99 (the fan and kill cam checks rewritten to the new timing, a new check that the kill cam is short), saloon 26/26.
+
 ## 0.8.0 (Dec 13, 2026)
 - New job: Saloon Standoff (Jacob picked it as the next pass). A job picker on the title screen loads it (`?job=saloon`); each job builds its own place.
   - The room: the Gilded Spur, a 14 x 10 tile room in Main Street with the town's main buildings outside. Built from free Poly Haven assets: dark wood plank floor, plank walls with dark panelling below a rail, round tables, chairs, bar stools, a back-bar cabinet, bottles, a mirror and a grandfather clock, plus the game's own bar counter, poker table, lanterns, barrels and crates. No Meshy credits spent.

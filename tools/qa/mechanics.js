@@ -317,11 +317,11 @@ export async function run() {
     const done = D.act('fan'); let lastAmmo = c.ammo, lastAt = -1, gaps = [], f = 0, onT = 0, slowF = 0, firing = 0;
     for (; f < 60 * 14 && c.ammo > 0; f++) { D.tick(1 / 60); if (f % 2 === 0) await new Promise(r => setTimeout(r, 0));
       const cs = D.camState();
-      if (c.ammo < 4) { firing++; if (cs.track === t.id && cs.pos && Math.hypot(cs.look.x - t.g.position.x, cs.look.z - t.g.position.z) < 1.2 && Math.hypot(cs.pos.x - t.g.position.x, cs.pos.z - t.g.position.z) < 5) onT++; if (cs.slow < 0.7) slowF++; }
+      if (c.ammo < 4) { firing++; if (cs.track === t.id && cs.pos && Math.hypot(cs.look.x - t.g.position.x, cs.look.z - t.g.position.z) < 1.2 && Math.hypot(cs.pos.x - t.g.position.x, cs.pos.z - t.g.position.z) < 5) onT++; if (cs.slow < 0.6) slowF++; }
       if (c.ammo < lastAmmo) { if (lastAt >= 0) gaps.push((f - lastAt) / 60); lastAt = f; lastAmmo = c.ammo; } }
     await until(done);
     ok('Fan the hammer cuts to a close shot on the target for the volley', firing > 20 && onT / firing > 0.9, { onT, firing });
-    ok('Fan the hammer runs in slow motion', slowF / Math.max(1, firing) > 0.8, { slowF, firing });
+    ok('Fan the hammer only eases time (the crawl is saved for the kill)', slowF === 0, { slowF, firing });
     ok('Fanned shots come at least 0.45 s apart (each one reads)', gaps.length >= 2 && Math.min(...gaps) >= 0.45, { gaps: gaps.map(x => +x.toFixed(2)) });
     // a killing shot from a special attack: the camera stays on him, circles, and time crawls
     park(); await tick(60);
@@ -330,10 +330,12 @@ export async function run() {
     D.select('cole'); D.target(t2.id);
     const done2 = D.act('fan'); let kc = null;
     for (let k = 0; k < 60 * 8 && !kc; k++) { D.tick(1 / 60); if (k % 2 === 0) await new Promise(r => setTimeout(r, 0)); if (!t2.alive) { const cs = D.camState(); kc = { ...cs, at: k }; } }
-    let fell = 0; for (let k = 0; k < 40; k++) { D.tick(1 / 60); if (k % 2 === 0) await new Promise(r => setTimeout(r, 0)); const cs = D.camState(); if (cs.track === t2.id && cs.orbit && cs.slow < 0.5) fell++; }
+    let fell = 0; for (let k = 0; k < 40; k++) { D.tick(1 / 60); if (k % 2 === 0) await new Promise(r => setTimeout(r, 0)); const cs = D.camState(); if (cs.track === t2.id && !cs.orbit && cs.slow <= 0.4) fell++; }
+    let home = 40; for (; home < 60 * 8 && (D.camState().beat || D.camState().cine); home++) { D.tick(1 / 60); if (home % 2 === 0) await new Promise(r => setTimeout(r, 0)); }
     await until(done2);
-    ok('Kill cam stays on the man, circling, in slow motion as he falls', kc && fell >= 30, { kc: kc && { beat: kc.beat, track: kc.track, slow: kc.slow, orbit: kc.orbit }, fell });
-    await tick(240); ok('The camera comes home after the kill cam', !D.camState().beat && !D.camState().cine, D.camState());
+    ok('Kill cam holds one still shot of the man, in slow motion as he falls (Fallout 4 VATS)', kc && fell >= 30, { kc: kc && { beat: kc.beat, track: kc.track, slow: kc.slow, orbit: kc.orbit }, fell });
+    ok('Kill cam is short: back at the table within 3 s of the kill', home / 60 <= 3, { seconds: +(home / 60).toFixed(2) });
+    await tick(30); ok('The camera comes home after the kill cam', !D.camState().beat && !D.camState().cine, D.camState());
   }
   // ---- The telegraph pole in the street is half cover; the vault blast spares the gang ----
   { const pi = T.ti(8), pj = T.tj(-6.3);

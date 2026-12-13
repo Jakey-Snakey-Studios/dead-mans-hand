@@ -105,6 +105,9 @@ Jacob asked "let's add more". Pick any; each is a MINOR version.
 - [x] Town build-out: the street runs on at both ends (assay office, livery, hotel, barber), horses at more rails, lanterns, poker table, wagons, cacti and a telegraph line — 0.2.0
 - [x] (0.6.18) Ragdoll arms and legs calmer; vault blast spares the gang; telegraph pole is cover; balance pass (+1 outlaw health, balance harness)
 - [x] (0.6.19) Special attacks in slow motion on the target; better kill cam
+- [x] (0.8.1) Fallout-style kill cam, guns fixed in the hands and shouldered, white cloth no longer glows, saloon on its own
+- [ ] Support-hand fingers wrap the fore-end (they lie open on the barrel); Fallout-style two-handed revolver stance
+- [ ] Saloon exterior: a roof and front for when the camera pulls wide
 - [x] (0.8.0) Saloon Standoff: indoor job at the Gilded Spur, job picker, poker opening with a Dead Eye draw, Flip Table, the marshal's pot and the front doors, men through the back door
 - [ ] Saloon Standoff follow-ups: a balcony with stairs (high ground), a piano, swinging batwing doors, the lawmen flipping tables too
 - [x] (0.7.1) Gun handling: hands close round guns (knuckle bones), guns seated in the fist, revolver shown in every pistol pose
