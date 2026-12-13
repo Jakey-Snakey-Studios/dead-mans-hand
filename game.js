@@ -10,8 +10,11 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.6.2';
+export const VERSION = '0.6.3';
 export const CHANGES = [
+  ['0.6.3', 'Bloom is on for high-end devices: the sun, glints on metal, lanterns, muzzle flashes and dynamite glow softly; the move grid stays crisp. Older devices keep the lighter look.',
+    'Recenter button (or C, or click the right stick) brings the camera back to your outlaw.',
+    'With a gamepad connected, the button prompts show on screen: A Target, X Fire, Y Dead Eye, B Cancel, RB Next Outlaw, R3 Recenter. X now fires the normal shot too.'],
   ['0.6.2', 'Sharper characters and guns: the outlaws, lawmen and the three guns now use 1024 px textures (were 512).'],
   ['0.6.1', 'Rifles and shotguns are now carried, shouldered and aimed with recorded rifle motion (idle, aim, crouch, walk and run), not posed arms: the stock sits in the shoulder, the cheek on the stock and both hands on the gun.'],
   ['0.6.0', 'Graphics: weathered wood grain and grime on every building, tin roofs, dirt splashed up the walls, deeper signs, a boardwalk, loose boards along the walls, soft contact shadows under every man, a street with no hard edges, warm sun and cool shade, dust haze, a soft glow round the sun and the lanterns, a mild western grade.', 'Muzzle smoke hangs in the air; boots kick up dust when men run; the Wanted posters and the shot card are on aged paper with Rye lettering.', 'Sharper on high-end iPads and iPhones (bigger shadows, higher resolution); older devices get a lighter setting automatically.'],
@@ -86,6 +89,10 @@ const canvas = $('#c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 // Target: higher-end iOS (M-series iPad, recent iPhone Pro). Older or weaker devices (few cores) get the lighter setting.
 const HIGH = (navigator.hardwareConcurrency || 4) >= 6;
+// Bloom: on by default on the high setting, off on the light one (?bloom forces it on, ?nobloom off)
+const QS = location.search + location.hash;
+const BLOOM = /nobloom/.test(QS) ? false : HIGH || /bloom/.test(QS);
+const HDR = BLOOM ? 2.2 : 1;   // bright sources (muzzle flashes, sparks, lantern glow) are pushed past the bloom threshold
 renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? (HIGH ? 1.6 : 1.2) : 1.5));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;   // more contrast and warmth than AgX (props read grey under AgX)
 renderer.toneMappingExposure = 0.92;
@@ -1110,7 +1117,7 @@ const sprites = [];
 function sprite(map, pos, { size = 1, life = 1, grow = 1, rise = 0, color = 0xffffff, add = false, opacity = 1, sheet = 0, spin = 0, drift = null } = {}) {
   const m = sheet ? map.clone() : map;
   if (sheet) { m.repeat.set(1 / sheet, 1 / sheet); m.needsUpdate = true; }
-  const mat = new THREE.SpriteMaterial({ map: m, color, transparent: true, opacity, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, rotation: Math.random() * 6.28 });
+  const mat = new THREE.SpriteMaterial({ map: m, color: add && HDR > 1 ? new THREE.Color(color).multiplyScalar(HDR) : color, transparent: true, opacity, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, rotation: Math.random() * 6.28 });
   const s = new THREE.Sprite(mat); s.position.copy(pos); s.scale.setScalar(size); scene.add(s);
   sprites.push({ s, t: 0, life, size, grow, rise, opacity, sheet, spin, drift }); return s;
 }
@@ -1853,6 +1860,7 @@ function placeCamera(dt) {
   chaseK += ((camFollow ? camChase : 0) - chaseK) * Math.min(1, dt * 1.5);
   focus.lerp(focus.target, Math.min(1, dt * (camFollow ? 3.5 : focusSpeed)));
   if (cam.panGoal === 0) { cam.pan.multiplyScalar(Math.pow(0.08, dt)); if (cam.pan.lengthSq() < 1e-4) cam.panGoal = null; }
+  if (cam.home) { const k = 1 - Math.pow(0.02, dt); cam.yaw -= cam.yaw * k; cam.pitch -= cam.pitch * k; cam.zoom -= cam.zoom * k; if (Math.abs(cam.yaw) + Math.abs(cam.pitch) + Math.abs(cam.zoom) < 0.002) cam.home = false; }
   pollPad(dt);
   const asp = innerWidth / innerHeight;
   camera.fov = asp < 1 ? 60 : asp < 1.5 ? 44 : 37;
@@ -1884,8 +1892,13 @@ function panBy(dx, dy) {   // screen pixels -> ground metres in the camera's fra
   cam.pan.z = clamp(cam.pan.z - (dx * rz - dy * fz) * k, -16 - focus.z, 12 - focus.z);
   cam.panGoal = null;
 }
-function turnBy(dyaw, dpitch) { cam.yaw = clamp(cam.yaw + dyaw, -YAW_LIM, YAW_LIM); cam.pitch = clamp(cam.pitch + dpitch, -0.42, 0.5); }
-function zoomBy(z) { cam.zoom = clamp(cam.zoom + z, ...ZOOM); }
+function turnBy(dyaw, dpitch) { cam.yaw = clamp(cam.yaw + dyaw, -YAW_LIM, YAW_LIM); cam.pitch = clamp(cam.pitch + dpitch, -0.42, 0.5); cam.home = false; }
+function zoomBy(z) { cam.zoom = clamp(cam.zoom + z, ...ZOOM); cam.home = false; }
+// Recenter (button, C key, right stick click): glide back to the active outlaw with the default angle and zoom
+function recenter() {
+  const u = game.sel && game.sel.alive ? game.sel : alive('o')[0]; if (!u) return;
+  focusOn(u); cam.panGoal = 0; cam.home = true;
+}
 {
   let down = null, two = null; const pts = new Map();
   const twoState = () => { const [a, b] = [...pts.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), ang: Math.atan2(b.y - a.y, b.x - a.x), my: (a.y + b.y) / 2, mx: (a.x + b.x) / 2 }; };
@@ -1918,13 +1931,14 @@ function zoomBy(z) { cam.zoom = clamp(cam.zoom + z, ...ZOOM); }
   addEventListener('pointerup', up); addEventListener('pointercancel', e => { pts.delete(e.pointerId); down = null; two = null; });
   canvas.addEventListener('wheel', e => { e.preventDefault(); zoomBy(-e.deltaY * 0.0012); }, { passive: false });
   const keys = new Set();
-  addEventListener('keydown', e => { keys.add(e.key.toLowerCase()); if (e.key === ' ' && game.busy) skipCine(); });
+  addEventListener('keydown', e => { keys.add(e.key.toLowerCase()); if (e.key === ' ' && game.busy) skipCine(); if (e.key.toLowerCase() === 'c' && !e.repeat && game.state === 'play') recenter(); });
   addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
   addEventListener('blur', () => keys.clear());
   cam.keys = keys;
 }
 // Gamepad (standard mapping) plus held keys, polled each frame
-const pad = { prev: [] };
+const pad = { prev: [], on: false };
+$('#recenter').onclick = () => recenter();
 function pollPad(dt) {
   const k = cam.keys, P = 520 * dt;
   if (k && k.size) {
@@ -1934,17 +1948,20 @@ function pollPad(dt) {
     if (k.has('r')) turnBy(0, -dt); if (k.has('f')) turnBy(0, dt);
     if (k.has('z')) zoomBy(1.5 * dt); if (k.has('x')) zoomBy(-1.5 * dt);
   }
-  const gp = navigator.getGamepads && [...navigator.getGamepads()].find(g => g && g.connected); if (!gp) return;
+  const gp = navigator.getGamepads && [...navigator.getGamepads()].find(g => g && g.connected);
+  if (!!gp !== pad.on) { pad.on = !!gp; document.body.classList.toggle('pad', pad.on); }   // show the button prompts while a pad is connected
+  if (!gp) return;
   const ax = n => Math.abs(gp.axes[n] || 0) > 0.15 ? gp.axes[n] : 0, btn = n => !!(gp.buttons[n] && gp.buttons[n].pressed);
   if (ax(0) || ax(1)) panBy(-ax(0) * 700 * dt, -ax(1) * 700 * dt);
   if (ax(2) || ax(3)) turnBy(-ax(2) * 1.8 * dt, ax(3) * 1.2 * dt);
   const lt = gp.buttons[6] ? gp.buttons[6].value : 0, rt = gp.buttons[7] ? gp.buttons[7].value : 0; if (lt || rt) zoomBy((rt - lt) * 1.6 * dt);
   const pressed = n => btn(n) && !pad.prev[n];
   if (pressed(0)) { if (game.busy) skipCine(); else { const e = centreEnemy(); if (e) tapEnemy(e); } }   // A: target / mark the lawman nearest the middle of the screen
-  if (pressed(2) && deadEye.on) deadEyeFire();                                                           // X: Dead Eye fire
+  if (pressed(2)) { if (deadEye.on) deadEyeFire(); else if (!$('#aShoot').disabled) act('shoot'); }     // X: fire (the marked shots in Dead Eye)
   if (pressed(1) && deadEye.on) toggleDeadEye();                                                         // B: cancel
   if (pressed(3)) act('deadeye');                                                                        // Y: Dead Eye
-  if (pressed(5)) { const o = alive('o').filter(u => u.ap > 0); if (o.length && !game.busy) select(o[(o.indexOf(game.sel) + 1) % o.length]); }
+  if (pressed(5)) { const o = alive('o').filter(u => u.ap > 0); if (o.length && !game.busy) select(o[(o.indexOf(game.sel) + 1) % o.length]); }   // RB: next outlaw
+  if (pressed(11) && game.state === 'play') recenter();                                                  // right stick click: recenter
   pad.prev = gp.buttons.map(b => b.pressed);
 }
 function centreEnemy() {
@@ -1987,15 +2004,44 @@ function pick(x, y) {
 // =====================================================================
 // Main loop
 // =====================================================================
-// Bloom (high-end devices only): a high threshold, so only the sun, lanterns, muzzle flashes and dynamite glow
-let composer = null;
-if (HIGH && /bloom/.test(location.search + location.hash)) {   // off by default: it greyed the move grid; try with ?bloom
+// Bloom (high setting only): a high threshold (the lit street peaks below 1.0), so only the sun, sun glints on metal,
+// lanterns, muzzle flashes and dynamite glow. The move grid, selection ring, aim and throw arcs and the ricochet mark
+// live on their own layer and are drawn after the tone-mapping pass, into the finished picture, so they blend exactly
+// as without bloom (0.6.2 blended them in linear light, which greyed the grid). They still hide behind buildings and
+// men: the finished picture is copied back into the buffer the scene was drawn in, which still holds the scene's depth.
+const OVERLAY = 1;
+camera.layers.enable(OVERLAY);
+let composer = null, copy = null;
+if (BLOOM) {
   composer = new EffectComposer(renderer);
+  composer.renderToScreen = false;
   composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.42, 0.55, 0.92); composer.addPass(bloom);
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.5, 0.4, 1.0));
   composer.addPass(new OutputPass());
+  copy = composer.copyPass; copy.material.depthTest = false; copy.material.depthWrite = false;
+  const seen = new Set();
+  for (const o of [tilePlane, ring, aimLine, reticle, ricoMark, arcLine]) o.traverse(m => {
+    m.layers.set(OVERLAY);
+    const mt = m.material; if (!mt || seen.has(mt)) return; seen.add(mt);
+    // drawn after tone mapping into a display-space picture: hand it display colours (0.88 ~ what ACES did to them)
+    if (mt.map && mt.map.colorSpace === THREE.SRGBColorSpace) { mt.map.colorSpace = THREE.NoColorSpace; mt.map.needsUpdate = true; }
+    if (mt.color) mt.color.convertLinearToSRGB().multiplyScalar(0.88);
+    mt.toneMapped = false; mt.needsUpdate = true;
+  });
 }
-const draw = () => composer ? composer.render() : renderer.render(scene, camera);
+function draw() {
+  if (!composer) { renderer.render(scene, camera); return; }
+  camera.layers.disable(OVERLAY); composer.render(); camera.layers.set(OVERLAY);
+  // after the passes the finished picture is in readBuffer; writeBuffer is the one the scene (and its depth) went into
+  const done = composer.readBuffer, sceneBuf = composer.writeBuffer;
+  copy.renderToScreen = false; copy.render(renderer, sceneBuf, done);
+  const ac = renderer.autoClear, su = renderer.shadowMap.autoUpdate;
+  renderer.autoClear = false; renderer.shadowMap.autoUpdate = false;
+  renderer.setRenderTarget(sceneBuf); renderer.render(scene, camera);
+  renderer.autoClear = ac; renderer.shadowMap.autoUpdate = su;
+  camera.layers.enable(0);
+  copy.renderToScreen = true; copy.render(renderer, null, sceneBuf);
+}
 function resize() { renderer.setSize(innerWidth, innerHeight, false); if (composer) composer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 let manual = false, last = performance.now(), introGoal = 1;
@@ -2053,7 +2099,7 @@ $('#ver').textContent = 'Version ' + VERSION;
 $('#mute').onclick = () => { audio.on = !audio.on; $('#mute').classList.toggle('off', !audio.on); };
 
 const GLOW_MAT = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,220,160,.9)'); gr.addColorStop(0.25, 'rgba(255,170,80,.35)'); gr.addColorStop(1, 'rgba(255,140,40,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-  return new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.7 }); })();
+  return new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), color: new THREE.Color(1, 1, 1).multiplyScalar(HDR), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.7 }); })();
 async function dressTown() {
   // Signs on the false fronts
   try { await document.fonts.load('60px Rye'); } catch (e) {}

@@ -111,6 +111,15 @@ body.play #hud{opacity:1}
 #endTurn:disabled{opacity:.4}
 #mute{position:absolute;right:max(10px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 3.6em);width:2.4em;height:2.4em;pointer-events:auto;background-image:url(assets/ui/heart-beats.svg);background-size:60%;background-repeat:no-repeat;background-position:center}
 #mute.off{opacity:.4}
+#recenter{position:absolute;right:max(10px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 6.4em);min-height:2.4em;padding:0 .8em;font:700 .8em Zilla,serif;letter-spacing:.06em;color:var(--bone);pointer-events:auto}
+@media (pointer:coarse){#recenter,#mute{min-width:44px;min-height:44px}}
+/* Gamepad prompts: shown only while a pad is connected */
+#padHelp{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 17.6em);display:none;flex-direction:column;gap:.3em;padding:.45em .7em;font-size:.78em;font-weight:700;letter-spacing:.04em;color:var(--bone)}
+body.pad #padHelp{display:flex}
+#padHelp p{margin:0;display:flex;align-items:center;gap:.5em;white-space:nowrap}
+#padHelp kbd{min-width:1.9em;height:1.9em;padding:0 .3em;display:inline-grid;place-items:center;border-radius:1em;font:700 .85em system-ui,sans-serif;color:#fff;background:#333;border:1px solid rgba(255,255,255,.35)}
+#padHelp .a{background:#2f8a3a}#padHelp .b{background:#a3302a}#padHelp .x{background:#2b5fa8}#padHelp .y{background:#b8902a}#padHelp .rb,#padHelp .rs{border-radius:4px;background:#3a3a3a}
+@media (max-height:430px){#padHelp{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 15.2em)}}
 #turn.law b{color:#e98b74}
 #banner{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%) scale(.94);text-align:center;opacity:0;transition:opacity .4s ease-out,transform .4s ease-out;padding:.35em 2.4em .45em;background:linear-gradient(90deg,transparent,rgba(20,10,5,.78) 18%,rgba(20,10,5,.78) 82%,transparent);pointer-events:none;text-shadow:0 3px 10px #000,0 0 2px #000}
 #banner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
@@ -137,7 +146,7 @@ body.play #hud{opacity:1}
 #endBody p{margin:.2em 0;display:flex;justify-content:space-between;gap:1em;font-weight:600}#endBody p.w b{color:var(--red)}
 @media (max-height:430px){#job p:not(.cur){display:none}#job{min-width:0}#endTurn{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 12.4em)}#banner b{font-size:2em}}
 #squad,#actions,#selInfo,#endTurn,#de,#job{transition:opacity .3s ease-out}
-body.cine #squad,body.cine #actions,body.cine #selInfo,body.cine #endTurn,body.cine #de,body.cine #job,body.cine #tags .tag{opacity:0}
+body.cine #recenter,body.cine #padHelp,body.cine #squad,body.cine #actions,body.cine #selInfo,body.cine #endTurn,body.cine #de,body.cine #job,body.cine #tags .tag{opacity:0}
 #callout{position:absolute;left:0;top:0;display:none;flex-direction:column;align-items:center;min-width:9em;max-width:22em;padding:.35em .9em .45em;background:radial-gradient(120% 90% at 30% 20%,rgba(255,250,235,.5),transparent 60%),linear-gradient(#ead9b4,#d6bf8e);color:#2a1a0e;box-shadow:inset 0 0 14px rgba(110,70,25,.45),0 6px 20px rgba(0,0,0,.6)!important;border:2px solid #7a2a1e;border-radius:5px;box-shadow:0 6px 20px rgba(0,0,0,.6);text-align:center;pointer-events:none;z-index:3}
 #callout.on{display:flex}#callout.mine{border-color:#3d5f86}
 #callout b{font-family:Rye,serif;font-weight:400;font-size:1em;color:#8f2a22}
@@ -174,6 +183,8 @@ body.cine .dtag{opacity:0}
  </div>
  <button id="endTurn" class="plate">End Turn</button>
  <button id="mute" class="plate" aria-label="Sound"></button>
+ <button id="recenter" class="plate" title="Recenter (C)">Recenter</button>
+ <div id="padHelp" class="plate" aria-hidden="true"><p><kbd class="a">A</kbd>Target</p><p><kbd class="x">X</kbd>Fire</p><p><kbd class="y">Y</kbd>Dead Eye</p><p><kbd class="b">B</kbd>Cancel Dead Eye</p><p><kbd class="rb">RB</kbd>Next Outlaw</p><p><kbd class="rs">R3</kbd>Recenter</p></div>
  <div id="de" class="plate"><label>Dead Eye</label><div class="fill"></div></div>
  <div id="dePanel" class="plate"><b>Dead Eye</b><span id="deHint">Tap Up To 3 Lawmen</span><button id="deFire" class="btn">Fire</button><button id="deCancel" class="btn2">Cancel</button></div>
 </div>
@@ -186,7 +197,7 @@ body.cine .dtag{opacity:0}
 <div id="loading"><div id="loadFill"></div></div>
 <div id="changes"></div>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
-<script type="module" src="game.js?v=0.6.2"></script>
+<script type="module" src="game.js?v=0.6.3"></script>
 <script>window.JSS_CFG={slug:'dead-mans-hand',title:'#title:not(.gone)',orient:'landscape',uiSfx:true};</script>
 <!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
      1) Showcase chip: always top-right, title screen only, studio site only.

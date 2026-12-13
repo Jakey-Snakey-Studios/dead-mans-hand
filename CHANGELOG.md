@@ -1,5 +1,11 @@
 # Dead Man's Hand Changelog
 
+## 0.6.3 (Dec 12, 2026)
+Bloom on, Recenter, gamepad prompts:
+- **Bloom is on for high-end devices** (6+ cores; `?nobloom` turns it off, `?bloom` forces it on). Threshold 1.0, so only the sun, glints on metal, lanterns, muzzle flashes and dynamite glow. Fixed the 0.6.2 grey grid: the move grid, selection ring, aim and throw arcs and the ricochet mark now sit on their own layer and are drawn after tone mapping, into the finished picture, so they look the same with or without bloom. They still hide behind buildings and men (the finished picture is copied back into the buffer that holds the scene depth). Muzzle flashes, sparks and lantern glow are pushed brighter when bloom is on.
+- **Recenter button** (also the C key, and a click on the right stick): the camera glides back to your selected outlaw at the default angle and zoom. Dragging, turning or zooming cancels the glide.
+- **Gamepad prompts:** while a pad is connected, an on-screen list shows A Target, X Fire, Y Dead Eye, B Cancel Dead Eye, RB Next Outlaw, R3 Recenter. X now fires the normal shot too (it only fired in Dead Eye before).
+
 ## 0.6.2 (Dec 12, 2026)
 Asset pass, step 1:
 - The eight characters and three guns now carry 1024 px textures (colour, normal, roughness/metal) instead of 512. They are taken from the Meshy masters in Game Assets and fitted onto the same game meshes (same UVs). Checked in close-up: no seams or shifts.

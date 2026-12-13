@@ -1,6 +1,6 @@
 # Dead Man's Hand Backlog
 
-Stage: Vertical Slice → Alpha   Current version: 0.6.2
+Stage: Vertical Slice → Alpha   Current version: 0.6.3
 
 Jacob's verdict after a full round (Dec 12, 2026): "I liked it. We can really do something here."
 
@@ -10,7 +10,6 @@ Polish means (Jacob, Dec 12 15:52): check textures for breaks and lighting; chec
 
 ## P1 (Fix Now)
 - [ ] Revolver hold: in the aim pose the revolver can float clear of an open hand (IK on top of the Meshy 'Alert' clip). Fix with a retargeted Mixamo pistol aim and shoot clip (no pistol pack in Game Assets yet; needs Jacob's Adobe sign-in to download) — Dec 12, QA
-- [ ] Bloom: built in (`?bloom`), but it greyed the move-grid overlay; keep the overlay out of the bloomed pass (or render it after OutputPass) before turning it on — Dec 12, QA
 - [ ] Jacob's iPad mini sign-off of 0.2.0: free camera feel (drag/pinch/twist), shot and kill cameras, new sounds — Dec 12, QA
 
 ## P2 (Jacob Asked)
@@ -27,8 +26,6 @@ Polish means (Jacob, Dec 12 15:52): check textures for breaks and lighting; chec
 - [ ] Graphics 2: wood and paint detail textures on the Meshy buildings (ambientCG Planks / Paint via triplanar), dust motes in the sunbeams, heat haze — Dec 12, Jacob ("wood and paint texture")
 
 ## P3 (Polish And Ideas)
-- [ ] Recenter button for the free camera (today: tap a Wanted poster to snap back) — after Jacob's playtest
-- [ ] Gamepad on-screen prompts (A target, X fire, Y Dead Eye, RB next outlaw) — pad works but isn't explained
 - [ ] Enemy turn: skip moves of lawmen the player can't see (XCOM 2 option) — if the turn still feels long
 
 ## Proposals: Gun Sound And Combat (Dec 12)
@@ -70,6 +67,9 @@ Jacob asked "let's add more". Pick any; each is a MINOR version.
   - Dusk and night jobs (lantern light, muzzle flashes light the street), rain and mud (slower moves, quieter footsteps), dust storms (shorter sight lines).
 
 ## Done
+- [x] Bloom on for high-end devices; the move grid and other overlays are drawn after tone mapping so they stay crisp (`?nobloom` turns it off) — 0.6.3
+- [x] Recenter button for the free camera (also the C key and right stick click) — 0.6.3
+- [x] Gamepad on-screen prompts (A Target, X Fire, Y Dead Eye, B Cancel, RB Next Outlaw, R3 Recenter) — 0.6.3
 - [x] 1024 px textures on the characters and guns (from the Meshy masters) — 0.6.2
 - [x] Long guns use recorded Pro Rifle Pack motion (idle, aim, crouch, walk, run) on every rifle and shotgun carrier — 0.6.1
 - [x] Graphics polish pass 1: weathered wood and tin detail, contact shadows, boardwalk, debris, edge-faded street wear, warm/cool light, dust haze, sun and lantern glow, film grade, hanging smoke, footfall dust, aged-paper posters and shot card; high/low device settings — 0.6.0
