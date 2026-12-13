@@ -109,6 +109,9 @@ Jacob asked "let's add more". Pick any; each is a MINOR version.
 - [x] (0.8.3) Music (title, each job, Dead Eye); Dead Eye keeps its colour; flipped table stays on its tile
 - [x] (0.8.4) Bank town round the Gilded Spur (Jacob, Dec 13)
 - [x] (0.8.5) Mixamo directional hit reactions on every body (deaths were already Mixamo)
+- [x] (0.8.9) Thumbs down on the grip (Jacob: "finger down next to the rest on the handle")
+- [ ] Saloon test: one run in three missed "The pot is $1,800 and taken" and "The carrier goes down" (reruns clean): find the flake
+- [ ] Revolver kneel aim: the support hand hangs open below the gun in the front view; check it reaches the grip
 - [x] (0.8.8) Mixamo rifle hit reactions (mixamo.com rifle Hit Reaction set, by direction, plus crouched)
 - [x] (0.8.7) Rifle stance elbows: the aim code overrode the Mixamo arms at rest
 - [x] (0.8.8) Mixamo pistol kneel for overwatch in cover (Pistol Handgun pack downloaded; its aimed walks and runs are filed in Game Assets, unused while revolvers holster at rest)

@@ -2,7 +2,8 @@
 // One row per clip and view, `samples` frames across the clip (or across `secs` for looping clips).
 // Run in the game page after the job has started (manual mode):
 //   await (await import('/tools/qa/clips.js')).sheet('mae', ['R Rifle Hit Front', 'R Idle'])
-export async function sheet(id, names, { samples = 6, w = 200, views = ['side', 'front'], at = [8, 8], rest = null, aim = false } = {}) {
+export async function sheet(id, names, { samples = 6, w = 200, views = ['side', 'front'], at = [8, 8], rest = null, aim = false, hand = false } = {}) {
+  // hand: close-up on the gun hand (views 'side' = from his right, 'front', 'left' = from his left)
   const D = window.__dmh, src = document.querySelector('canvas'), u = D.units.find(u => u.id === id), T = D.tiles;
   const tick = async n => { for (let k = 0; k < n; k++) { D.tick(1 / 60); if (k % 4 === 0) await new Promise(r => setTimeout(r, 0)); } };
   const h = Math.round(w * 1.1), rows = names.length * views.length;
@@ -19,7 +20,9 @@ export async function sheet(id, names, { samples = 6, w = 200, views = ['side', 
     for (let s = 0; s < samples; s++) {
       if (s) await tick(step); else await tick(1);
       const p = u.g.position, side = v === 'side';
-      D.camera.position.set(p.x + (side ? -2.3 : 0.4), 1.2, p.z + (side ? 0.3 : 2.3)); D.camera.lookAt(p.x, 0.85, p.z);
+      if (hand) { const hp = u.bones.RightHand.getWorldPosition(p.clone()), o = v === 'side' ? [-0.55, 0.15, 0.15] : v === 'left' ? [0.55, 0.15, 0.15] : [0.1, 0.12, 0.55];
+        D.camera.position.set(hp.x + o[0], hp.y + o[1], hp.z + o[2]); D.camera.lookAt(hp.x, hp.y, hp.z + 0.04); D.camera.fov = 30; D.camera.updateProjectionMatrix(); }
+      else D.camera.position.set(p.x + (side ? -2.3 : 0.4), 1.2, p.z + (side ? 0.3 : 2.3)), D.camera.lookAt(p.x, 0.85, p.z);
       D.render(); x.drawImage(src, (src.width - src.height * w / h) / 2, 0, src.height * w / h, src.height, s * w, row * h, w, h);
       x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(s * w, row * h, w, 16); x.fillStyle = '#ffd34d';
       x.fillText(`${name.replace(/^R /, '')} ${v} ${act.time.toFixed(2)}s`, s * w + 3, row * h + 12);

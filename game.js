@@ -10,8 +10,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.8.8';
+export const VERSION = '0.8.9';
 export const CHANGES = [
+  ['0.8.9', 'Thumbs: every hand that holds a gun now lays its thumb down on the grip beside the fingers, instead of sticking straight up off the gun'],
   ['0.8.8', 'Riflemen take hits with Mixamo rifle hit reactions, gun kept in both hands, reeling away from the side the shot came from (and a flinch of their own when hit in cover). Gunslingers on overwatch in cover kneel with both hands on the revolver (Mixamo Pistol Kneeling Idle)'],
   ['0.8.7', 'Riflemen stand, crouch and walk in the recorded Mixamo rifle stances: both hands on the gun, elbows bent the natural way (a scripted arm pose was overriding them every frame)'],
   ['0.8.6', 'Riflemen no longer use the new hit reactions (their elbows bent the wrong way round the rifle); revolver men keep them'],
@@ -684,6 +685,7 @@ async function makeUnit(d) {
   // knuckles first: the copies share geometry already weighted to them, and sizing him reads the skin
   const hb = {}; m.traverse(o => { if (o.isBone) hb[o.name] = o; });
   const knR = hb.RightHand && addKnuckles(m, hb.RightHand, 'Right'), knL = hb.LeftHand && addKnuckles(m, hb.LeftHand, 'Left');
+  const thR = knR && addThumb(m, hb.RightHand, 'Right', knR), thL = knL && addThumb(m, hb.LeftHand, 'Left', knL);   // after both knuckles, in the same order on every man
   prep(m, d.side); fitHeight(m, d.h);
   // one man to a tile (Jacob): riders are made together and each waits on its model and clips before it joins the
   // list, so a tile is claimed the moment it's chosen, or two riders could both pick it
@@ -748,7 +750,7 @@ async function makeUnit(d) {
   const hand = bones.RightHand;
   const u = Object.assign({}, d, { C, g, m, mixer, acts, hand, bones, aimW: 0, aimGoal: 0, aimAt: new THREE.Vector3(), kick: 0, springs: [], jl: new Map(), i, j, max: d.hp, ap: 2, ammo: GUN[d.gun].ammo, alive: true, down: false, ow: false, hunker: false, cur: null, muzzle: null, tag: null });
   u.muzzle = await attachGun(hand, d.gun);
-  u.knR = knR; u.knL = knL; seatGun(u);
+  u.knR = knR; u.knL = knL; u.thR = thR; u.thL = thL; seatGun(u);
   u.disc = new THREE.Mesh(DISC_GEO, d.side === 'o' ? DISC_O : DISC_L); u.disc.rotation.x = -Math.PI / 2; u.disc.renderOrder = 3; scene.add(u.disc);
   u.contact = new THREE.Mesh(DISC_GEO, CONTACT); u.contact.rotation.x = -Math.PI / 2; u.contact.scale.setScalar(0.62); u.contact.renderOrder = 3; scene.add(u.contact);
   u.hip0 = bones.Hips.getWorldPosition(new THREE.Vector3()).y - g.position.y;   // standing hips height (rest pose)
@@ -831,6 +833,64 @@ function addKnuckles(root, hand, side) {
   });
   return F;
 }
+// The thumb. The hands are modelled with it standing straight up off the palm (+Z), so on the gun it stuck up above the
+// hammer (Jacob, 0.8.8: "finger down next to the rest on the handle"). Each body's thumb sits differently, so it is found
+// on the mesh: its tip is the vertex furthest out past the palm on the thumb side, and the thumb is every vertex within a
+// thumb's length of the tip along the surface (UV seams joined), softened over the last of it so the root bends rather
+// than tears. A bone at the root takes those vertices; turning it lays the thumb down.
+function addThumb(root, hand, side, kn) {
+  let T = null;
+  root.traverse(m => {
+    if (T || !m.isSkinnedMesh) return; const sk = m.skeleton, hi = sk.bones.indexOf(hand), ki = sk.bones.indexOf(kn); if (hi < 0) return;
+    const geo = m.geometry, pos = geo.attributes.position, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight;
+    const kd = (geo.userData.knuckles ||= {}), key = side + 'Thumb', L = kn.userData.L, sx = side === 'Right' ? -1 : 1;
+    let td = kd[key];
+    if (!td) {
+      const B = new THREE.Matrix4().copy(sk.boneInverses[hi]).multiply(m.bindMatrix), p = new THREE.Vector3();
+      const P = new Map(), hw = k => { let w = 0; for (let c = 0; c < 4; c++) { const b = si.getComponent(k, c); if (b === hi || b === ki) w += sw.getComponent(k, c); } return w; };
+      for (let k = 0; k < pos.count; k++) if (hw(k) > 0.3) P.set(k, p.fromBufferAttribute(pos, k).applyMatrix4(B).clone());
+      let tip = -1, best = -Infinity;
+      for (const [k, q] of P) if (q.y > 0.25 * L && q.y < 0.64 * L && sx * q.x > 0) { const sc = q.z + 0.5 * sx * q.x; if (sc > best) { best = sc; tip = k; } }
+      if (tip < 0) return;
+      // seams: vertices at one spot are one vertex
+      const grp = new Map(), gk = q => `${Math.round(q.x * 1e3)},${Math.round(q.y * 1e3)},${Math.round(q.z * 1e3)}`;
+      for (const [k, q] of P) { const g = gk(q); (grp.get(g) || grp.set(g, []).get(g)).push(k); }
+      const nb = new Map(), link = (a, b) => { if (!P.has(a) || !P.has(b)) return; (nb.get(a) || nb.set(a, []).get(a)).push(b); };
+      const idx = geo.index, nT = idx ? idx.count : pos.count, at = i => idx ? idx.getX(i) : i;
+      for (let i = 0; i < nT; i += 3) { const a = at(i), b = at(i + 1), c = at(i + 2); link(a, b); link(b, a); link(b, c); link(c, b); link(a, c); link(c, a); }
+      for (const ks of grp.values()) for (const a of ks) for (const b of ks) if (a !== b) link(a, b);
+      // distance from the tip along the surface (Dijkstra, a few hundred vertices)
+      const D = new Map([[tip, 0]]), open = [tip], R = 0.42 * L;
+      while (open.length) {
+        let bi = 0; for (let i = 1; i < open.length; i++) if (D.get(open[i]) < D.get(open[bi])) bi = i;
+        const a = open.splice(bi, 1)[0], da = D.get(a); if (da > R) continue;
+        for (const b of nb.get(a) || []) { const d = da + P.get(a).distanceTo(P.get(b)); if (d < (D.get(b) ?? Infinity)) { if (!D.has(b)) open.push(b); D.set(b, d); } }
+      }
+      const W = new Map(); let root = new THREE.Vector3(), rn = 0;
+      for (const [k, d] of D) { const f = clamp((R - d) / (0.14 * L), 0, 1); if (f > 0) W.set(k, f); if (d > R - 0.14 * L && d <= R) { root.add(P.get(k)); rn++; } }
+      if (!rn) return; root.divideScalar(rn);
+      td = kd[key] = { W, piv: root, ti: -1, done: false };
+    }
+    const piv = td.piv;
+    T = new THREE.Bone(); T.name = side + 'Thumb'; T.position.copy(piv); hand.add(T);
+    const ti = sk.bones.length; sk.bones.push(T);
+    sk.boneInverses = sk.boneInverses.slice(0, ti);
+    sk.boneInverses.push(new THREE.Matrix4().makeTranslation(-piv.x, -piv.y, -piv.z).multiply(sk.boneInverses[hi]));
+    sk.boneMatrices = new Float32Array(sk.bones.length * 16); if (sk.boneTexture) { sk.boneTexture.dispose(); sk.boneTexture = null; }
+    if (td.done) { if (td.ti !== ti) console.warn('thumb bone index differs', side); return; }
+    td.done = true; td.ti = ti;
+    for (const [k, f] of td.W) {
+      let free = -1; for (let c = 0; c < 4; c++) if (sw.getComponent(k, c) === 0) free = c;
+      for (let c = 0; c < 4; c++) {
+        const b = si.getComponent(k, c), w = sw.getComponent(k, c); if (w <= 0 || (b !== hi && b !== ki)) continue;
+        if (f >= 1 || free < 0) { if (f >= 0.5) si.setComponent(k, c, ti); }
+        else { sw.setComponent(k, c, w * (1 - f)); si.setComponent(k, free, ti); sw.setComponent(k, free, w * f); free = -1; }
+      }
+    }
+    si.needsUpdate = true; sw.needsUpdate = true;
+  });
+  return T;
+}
 // The gun in the fist: the grip in the palm under the curled fingers, the barrel along the knuckles, the top of the gun
 // on the thumb side (it was hung 7 cm off the wrist bone, so it floated beside the hand on most bodies)
 function seatGun(u) {
@@ -853,6 +913,8 @@ function handCurl(u, dt) {
   if (!u.alive) r = l = 0.5;
   if (inHand) { curlSide(u, u.knR); if (l > 0.5) curlSide(u, u.knL); }
   const k = Math.min(1, dt * 10);
+  // the thumb folds down beside the fingers whenever that hand holds the gun (0.8.8; mirrored for the left hand)
+  for (const [T, on, sz] of [[u.thR, r > 1, -1], [u.thL, l > 0.5, 1]]) if (T) { const R = T.rotation, q = on ? 1 : 0; R.x += (-0.9 * q - R.x) * k; R.z += (0.55 * sz * q - R.z) * k; }
   u.knR.rotation.x += (r * (u.knR.userData.s || -1) - u.knR.rotation.x) * k;
   if (u.knL) {   // on a long gun's fore-end the left hand closes about Z (see gripLongGun), otherwise as before
     const z = u.knL.userData.ax === 'z' && u.gun !== 'revolver', K = u.knL.rotation;

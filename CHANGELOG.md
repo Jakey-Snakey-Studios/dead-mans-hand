@@ -3,6 +3,12 @@
 
 
 
+## 0.8.9 (Dec 13, 2026)
+- Jacob circled Cole's gun hand in the overwatch kneel: "finger down next to the rest on the handle". The thumb: the hands are modelled flat with the thumb standing straight up off the palm, and only the four fingers had a joint (the knuckle bone), so on the gun it stuck up above the hammer on every man.
+- Every hand now gets a thumb bone at load. The thumb is found on each body's mesh: its tip is the vertex furthest out past the palm on the thumb side, and the thumb is every vertex within a thumb's length of the tip along the surface (UV-seam duplicates joined), softened over the root. A fixed box worked on Cole but tore on the deputy, the heavy, the sheriff and Elias, where the thumbs sit differently.
+- When a hand holds the gun the thumb folds down beside the fingers (the support hand too, mirrored). Checked close up from his right and his left on all eight men, kneeling and aiming: thumbs down, no tearing.
+- Tests: mechanics 99/99; saloon 27/27 (one run of three missed 2 pot checks; two reruns clean).
+
 ## 0.8.8 (Dec 13, 2026)
 - Downloaded from mixamo.com through Jacob's signed-in Edge (Game Assets/Mixamo/Packs: Rifle Hit Reactions, Pistol Handgun Locomotion Pack, Pistol Extras): Hit Reaction While Holding A Rifle at Direction 0, 50 and 100, Left Reaction To Front Hit Holding A Rifle, Hit Reaction From Rifle Crouched, the Pistol/Handgun Locomotion Pack (20 clips), Pistol Kneeling Idle and the pistol hit reaction. Retargeted onto all eight bodies with the new tools/retarget/rt_mix.html.
 - Riflemen (rifle and shotgun men) now react with the rifle clips, chosen by where the shot came from, measured by where each clip throws the head: front (big hits straight back), from his left, from his right or behind. Hit in cover, they flinch kneeling and stay down. Played at 1.3x so they finish before he settles (about 1.8 s). Mirrored clips were not used: Mixamo's Mirror swaps the rifle into the left hand.
