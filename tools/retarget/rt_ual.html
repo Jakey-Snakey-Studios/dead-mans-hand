@@ -7,9 +7,11 @@
 import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 window.THREE = THREE; const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); window.glb = p => gl.loadAsync(p);
 const CLIPS = ['Pistol_Idle_Loop', 'Pistol_Aim_Neutral', 'Pistol_Aim_Up', 'Pistol_Aim_Down', 'Pistol_Shoot', 'Pistol_Reload'];
-window.runAll = async files => { const out = {}; for (const f of files) {
-  const js = await retargetUAL(`../../assets/models/${f}.glb`, 'ual/UAL1.glb', CLIPS);
-  const body = JSON.stringify(js); await fetch(`/assets/anim/${f}_pistol.json`, { method: 'PUT', body });
+// runAll(files) makes <file>_pistol.json; runAll(files, HITS, 'hit') makes <file>_hit.json (crouch and hit reactions, every man)
+window.HITS = ['Crouch_Idle_Loop', 'Crouch_Fwd_Loop', 'Hit_Chest', 'Hit_Head'];
+window.runAll = async (files, clips = CLIPS, kind = 'pistol') => { const out = {}; for (const f of files) {
+  const js = await retargetUAL(`../../assets/models/${f}.glb`, 'ual/UAL1.glb', clips);
+  const body = JSON.stringify(js); await fetch(`/assets/anim/${f}_${kind}.json`, { method: 'PUT', body });
   out[f] = js.clips.map(c => c.name).join(', ') + ' ' + (body.length / 1024 | 0) + 'KB'; } return out; };
 window.__ready = true;
 </script></body></html>

@@ -10,8 +10,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.6.9';
+export const VERSION = '0.6.10';
 export const CHANGES = [
+  ['0.6.10', 'Animation review: revolver men crouch in cover with the gun held low in both hands (no more archery crouch) and creep in the same way; they aim and fire one-handed with the free hand at the side and the wrist as recorded; head hits snap the head back; a near-miss crack at the camera no longer stops the turn'],
   ['0.6.9', 'New deaths: a recorded death picked by where the shot came from (front, back, left, right, head, or from a crouch), then physics takes over as his knees go, so he falls the way the shot pushed him and lands on what is really there.'],
   ['0.6.8', 'Smoother camera: eased dives into and out of the action camera, the kill cam swings round to the falling man instead of cutting and slowly circles him, slow motion ramps in and out, and shots wait for the camera to land. Snappier turns.'],
   ['0.6.7', 'Ragdolls fixed: arms and legs no longer fold through the body, a shot man goes over instead of sitting up, and he lands sprawled instead of in a heap.'],
@@ -253,9 +254,9 @@ function sfx(name, vol = 1, rate = 1, at = null, { echo = 0, delay = 0, lp = 0, 
   const g = C.createGain(); let v = vol, node = s;
   if (lp) { const f = C.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; node.connect(f); node = f; }
   node.connect(g); node = g;
-  if (at) {
+  if (at) {   // (a sound at the camera itself projects to NaN: centre it)
     const d = at.distanceTo(camera.position); v *= clamp(1.5 - d / 45, 0.35, 1);
-    if (C.createStereoPanner) { const pn = C.createStereoPanner(); _va.copy(at).project(camera); pn.pan.value = clamp(_va.x * 0.7, -0.8, 0.8); node.connect(pn); node = pn; }
+    if (C.createStereoPanner) { const pn = C.createStereoPanner(); _va.copy(at).project(camera); pn.pan.value = Number.isFinite(_va.x) ? clamp(_va.x * 0.7, -0.8, 0.8) : 0; node.connect(pn); node = pn; }
   }
   g.gain.value = v; node.connect(audio.master);
   if (echo && audio.echo) { const e = C.createGain(); e.gain.value = echo; node.connect(e); e.connect(open ? audio.echoOpen : audio.echo); }
@@ -553,6 +554,20 @@ async function makeUnit(d) {
     // with tools/retarget/rt_ual.html) so the arm and the grip come from real motion, not IK on top of the Alert clip
     const pc = await animClips(d.file, 'pistol');
     if (pc) { for (const c of pc) acts[c.name] = mixer.clipAction(c); C = { ...C, aim: 'P Pistol Aim Neutral', fire: 'P Pistol Shoot', reload: 'P Pistol Reload', creload: 'P Pistol Reload', pistol: true }; }
+    // In cover and creeping into it: a real crouch (Quaternius) with the gun held low and ready in both hands, in
+    // place of the archery crouch whose arms spread wide and empty
+    const hc = await animClips(d.file, 'hit'), pi = acts['P Pistol Idle'];
+    if (hc && pi) {
+      for (const c of hc) acts[c.name] = mixer.clipAction(c);
+      const ci = acts['P Crouch Idle'], cf = acts['P Crouch Fwd'];
+      if (ci) { const c = withArms(ci.getClip(), pi.getClip(), 'P Crouch Pistol'); acts[c.name] = mixer.clipAction(c); C.cover = c.name; }
+      if (cf) { const c = withArms(cf.getClip(), pi.getClip(), 'P Crouch Walk Pistol'); acts[c.name] = mixer.clipAction(c); C.sneak = c.name; }
+    }
+    // Aim and fire one-handed, the gunslinger way: the recorded two-hand aim left the empty left hand hanging in the air
+    // by his face; it now stays down at his side
+    const rest = acts[C.idle];
+    if (rest) for (const k of ['aim', 'fire']) { const a = acts[C[k]]; if (!a) continue;
+      const c = withArms(a.getClip(), rest.getClip(), C[k] + ' One Hand', ARMB.slice(0, 4)); acts[c.name] = mixer.clipAction(c); C[k] = c.name; }
   } else {
     const rc = await animClips(d.file, 'rifle');
     if (rc) { for (const c of rc) acts[c.name] = mixer.clipAction(c); C = { ...C, idle: 'R Idle', alert: 'R Idle', cover: 'R Idle Crouching', walk: 'R Walk Forward', run: 'R Run Forward', sneak: 'R Walk Crouching Forward', aim: 'R Idle Aiming', rifle: true }; }
@@ -560,6 +575,7 @@ async function makeUnit(d) {
   // Recorded deaths for every man: front, back, side and head shots, and one from a crouch (Mixamo Pro Rifle Pack and
   // Pro Magic Pack, retargeted with tools/retarget/rt_death.html); physics takes over partway through each one
   animClips(d.file, 'death').then(dc => { if (dc) for (const c of dc) acts[c.name] = mixer.clipAction(c); });   // in the background: not needed until someone dies
+  if (d.gun !== 'revolver') animClips(d.file, 'hit').then(hc => { if (hc) for (const c of hc) if (!acts[c.name]) acts[c.name] = mixer.clipAction(c); });   // head and chest hit reactions
   const bones = {}; m.traverse(o => { if (o.isBone) bones[o.name] = o; });
   for (const k of ['walk', 'run', 'sneak']) if (acts[C[k]]) flattenTravel(acts[C[k]].getClip());
   const hand = bones.RightHand;
@@ -600,6 +616,14 @@ function natSpeed(u, name) {
   return k;
 }
 const rcCache = {};
+// A body clip with the arms (shoulders down to the hands) held in another clip's pose, e.g. a crouch with the gun up
+const ARMB = ['LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand'];
+function withArms(body, arms, name, bones = ARMB) {
+  const isArm = t => bones.some(b => t.name === b + '.quaternion');
+  const tracks = body.tracks.filter(t => !isArm(t)).map(t => t.clone());
+  for (const t of arms.tracks) if (isArm(t)) { const v = t.values.slice(0, 4); tracks.push(new THREE.QuaternionKeyframeTrack(t.name, [0, body.duration], [...v, ...v])); }
+  return new THREE.AnimationClip(name, body.duration, tracks);
+}
 function animClips(file, kind) { return (rcCache[file + kind] ||= fetch(`assets/anim/${file}_${kind}.json`).then(r => r.ok ? r.json() : null).then(j => j && j.clips.map(c => THREE.AnimationClip.parse(c))).catch(() => null)); }
 async function attachGun(hand, kind) {
   const fit = GUN[kind];
@@ -811,6 +835,24 @@ function applyAim(u, dt) {
   const hp = B.RightHand.getWorldPosition(new THREE.Vector3()), mz = u.muzzle.getWorldPosition(new THREE.Vector3());
   const tgt = aimPt.clone().addScaledVector(up, 0.35 * u.kick);
   const d0 = mz.sub(hp).normalize(), d1 = tgt.sub(hp).normalize();
+  if (u.C.pistol) {
+    // Recorded pistol clips already hold the grip right: keep the wrist as recorded and turn the gun in the hand
+    // instead (twisting the wrist bent it back, fingers pointing up)
+    const piv = u.muzzle.parent; if (!piv.userData.q0) piv.userData.q0 = piv.quaternion.clone();
+    piv.quaternion.copy(piv.userData.q0); piv.updateMatrixWorld(true);
+    const p0 = piv.getWorldPosition(new THREE.Vector3()), m0 = u.muzzle.getWorldPosition(new THREE.Vector3()).sub(p0).normalize();
+    const m1 = aimPt.clone().addScaledVector(up, 0.35 * u.kick).sub(p0).normalize();
+    const pw = piv.getWorldQuaternion(new THREE.Quaternion());
+    let nw = new THREE.Quaternion().setFromUnitVectors(m0, m1).multiply(pw);
+    // and upright: roll about the barrel so the top of the gun faces up
+    const gUp = new THREE.Vector3(0, 1, 0).applyQuaternion(nw), want = UP.clone().addScaledVector(m1, -UP.dot(m1)).normalize();
+    gUp.addScaledVector(m1, -gUp.dot(m1)).normalize();
+    let ang = Math.acos(clamp(gUp.dot(want), -1, 1)); if (new THREE.Vector3().crossVectors(gUp, want).dot(m1) < 0) ang = -ang;
+    if (Number.isFinite(ang)) nw = new THREE.Quaternion().setFromAxisAngle(m1, ang).multiply(nw);
+    const lq = piv.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(nw);
+    piv.quaternion.slerp(lq, w); piv.updateMatrixWorld(true);
+    return;
+  }
   const q = new THREE.Quaternion().setFromUnitVectors(d0, d1).multiply(B.RightHand.getWorldQuaternion(new THREE.Quaternion()));
   const lq = B.RightHand.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q);
   B.RightHand.quaternion.slerp(lq, w); B.RightHand.updateMatrixWorld(true);
@@ -1036,10 +1078,11 @@ async function shoot(a, t, mod = 0, opt = {}) {
       else {
         hitReact(t, a.g.position, zone, a.gun);
         knockback(t, a.g.position, a.gun === 'shotgun' ? (opt.both ? 0.7 : 0.4) : zone === 'leg' ? 0.05 : 0.15, 0.25);
-        // Body hits also play a recorded reaction; head and leg hits stay procedural so they read differently
+        // Body and head hits play a recorded reaction (the head snaps back, the body doubles); leg hits stay procedural
         const crouchedT = t.cur && t.cur.getClip().name === t.C.cover;   // a recorded hit would stand him up out of cover
-        if (!crouchedT && (zone === 'chest' || zone === 'gut' || a.gun === 'shotgun'))
-          play(t, (zone === 'gut' ? clipLike(t, 'Hit Reaction to Waist') : clipLike(t, 'Gunshot Reaction', 'Hit Reaction', 'Hit Reaction 1')) || CLIP.hit, { loop: false, fade: 0.06, speed: rnd(0.95, 1.15) });
+        if (!crouchedT && zone === 'head' && t.acts['P Hit Head']) play(t, 'P Hit Head', { loop: false, fade: 0.05, speed: rnd(0.9, 1.05) });   // the head snaps back
+        else if (!crouchedT && (zone === 'chest' || zone === 'gut' || a.gun === 'shotgun'))
+          play(t, (zone === 'gut' ? clipLike(t, 'Hit Reaction to Waist') : clipLike(t, 'Gunshot Reaction', 'Hit Reaction', 'Hit Reaction 1', 'P Hit Chest')) || CLIP.hit, { loop: false, fade: 0.06, speed: rnd(0.95, 1.15) });
         wait(1300).then(() => { if (t.alive) { snapToTile(t); setIdle(t); } });
       }
     } else {

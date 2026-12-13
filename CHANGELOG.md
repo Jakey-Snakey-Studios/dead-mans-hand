@@ -1,5 +1,13 @@
 # Dead Man's Hand Changelog
 
+
+## 0.6.10 (Dec 12, 2026)
+- Revolver men crouch in cover holding the gun low in both hands, in place of the archery crouch with arms spread wide and empty; they creep into cover in the same crouch.
+- They aim and fire one-handed: the free hand hangs at the side, and the gun turns in the hand instead of bending the wrist back.
+- Head hits play a recorded head-snap reaction; chest hits can use a recorded flinch.
+- Fixed: a near-miss crack heard right at the camera could stop the turn (the sound's pan was not a number).
+- Pistol, crouch and hit clips (Quaternius Universal Animation Library) retargeted for every man.
+
 ## 0.6.9 (Dec 12, 2026)
 Deaths rebuilt (Jacob: "the ragdoll deaths are utter shit"). The physics-only ragdoll dropped men in place like a puppet with its strings cut, with no reaction to the shot.
 - **Recorded death first, physics second** (the XCOM 2 / Hard West 2 hand-off). Ten Mixamo deaths (Pro Rifle Pack, Pro Magic Pack) are retargeted onto every character (tools/retarget/rt_death.html). The game picks one by where the shot came from (front, back, his left or right), head shots, and whether he was crouched, so a man in cover no longer jumps into the middle of a standing fall.
