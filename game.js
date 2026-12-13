@@ -10,8 +10,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.8.6';
+export const VERSION = '0.8.7';
 export const CHANGES = [
+  ['0.8.7', 'Riflemen stand, crouch and walk in the recorded Mixamo rifle stances: both hands on the gun, elbows bent the natural way (a scripted arm pose was overriding them every frame)'],
   ['0.8.6', 'Riflemen no longer use the new hit reactions (their elbows bent the wrong way round the rifle); revolver men keep them'],
   ['0.8.5', 'Recorded hit reactions: a man reels away from the side he was hit on (front, back, left or right), a big stagger for heavy hits, and riflemen keep both hands on the rifle while they reel'],
   ['0.8.4', 'The Gilded Spur stands on Main Street in the bank town: the Assay Office on one side, the Bank on the other, the water tower behind, the stagecoach and wagon out front'],
@@ -728,7 +729,7 @@ async function makeUnit(d) {
   animClips(d.file, 'death').then(dc => { if (dc) for (const c of dc) { trimDeath(c); acts[c.name] = mixer.clipAction(c); } });   // in the background: not needed until someone dies
   animClips(d.file, 'react').then(rc => { if (rc) for (let c of rc) {   // Mixamo Pro Magic Pack hit reactions
     const h = c.tracks[0] && c.tracks[0].times; if (h && h.length > 2) { c.duration = h[h.length - 2]; c.trim(); }   // (the last key snaps back to the first: cut)
-    if (acts['R Idle']) continue;   // riflemen: these are spell-casting reactions; grafting the rifle arms on bent the elbows wrong (Jacob, 0.8.5). They keep their rifle reaction until a rifle hit-reaction set comes from Mixamo
+    if (acts['R Idle']) continue;   // riflemen: these are spell-casting reactions; even with the rifle arms grafted on, the rifle swings down and back as he bends. They keep their rifle reaction until a rifle hit-reaction set comes from Mixamo
     acts[c.name] = mixer.clipAction(c); } });
   animClips(d.file, 'drop').then(dc => { if (dc) { dc[0].name = 'Drop To Crouch'; acts[dc[0].name] = mixer.clipAction(dc[0]); } });   // run into cover: drop into the crouch (Mixamo Standing Idle To Crouch)
   animClips(d.file, 'throw').then(tc => { if (!tc) return; const c = tc[0];
@@ -1167,9 +1168,12 @@ function applyAim(u, dt) {
     u.muzzle.userData.holder.visible = u.alive && (u.aimW > 0.2 || (!!n && /^P .*(Pistol|Aim)/.test(n)));
   }
   if (!u.alive || !u.bones.RightArm) return;
-  if (!long && u.aimW < 0.01) return;
-  // Long guns are always held with both hands: low ready when not aiming, shouldered when aiming
-  const B = u.bones, w = long ? 1 : u.aimW;
+  // Riflemen with the Mixamo rifle clips (Pro Rifle Pack) hold the gun as recorded: idle, crouch, walk. This used to pull
+  // every long-gun arm to a scripted low-ready at full weight, every frame, over the recorded pose, so idle and aiming
+  // looked the same and the elbows bent wrong (Jacob: "elbows", "broken", 0.8.6). Now it only comes in as he aims.
+  const rec = long && u.C.rifle;
+  if ((!long || rec) && u.aimW < 0.01) return;
+  const B = u.bones, w = long && !rec ? 1 : u.aimW;
   u.m.updateMatrixWorld(true);
   const sh = B.RightArm.getWorldPosition(new THREE.Vector3());
   const ry = u.g.rotation.y, fwd = new THREE.Vector3(Math.sin(ry), 0, Math.cos(ry));

@@ -110,7 +110,7 @@ Jacob asked "let's add more". Pick any; each is a MINOR version.
 - [x] (0.8.4) Bank town round the Gilded Spur (Jacob, Dec 13)
 - [x] (0.8.5) Mixamo directional hit reactions on every body (deaths were already Mixamo)
 - [ ] Mixamo rifle hit reactions (Pro Rifle Pack has none; the Magic ones bent riflemen's elbows, pulled in 0.8.6)
-- [ ] Check rifle stance elbows (Jacob: "elbows"), side views of R Idle / Aiming / Crouching
+- [x] (0.8.7) Rifle stance elbows: the aim code overrode the Mixamo arms at rest
 - [ ] Mixamo pistol stances and crouches (needs the Pistol Handgun Pack from mixamo.com: Jacob signs in in the browser pane)
 - [ ] Fan test: the fan waits on real-time timers, so its 0.45 s gap check depends on machine load
 - [x] (0.8.2) Support-hand fingers wrap the fore-end; saloon exterior (front, porch, roof) on the title and walk-in

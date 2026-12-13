@@ -3,6 +3,11 @@
 
 
 
+## 0.8.7 (Dec 13, 2026)
+- Jacob circled the riflemen's arms in idle, aiming and crouch ("elbows", "broken"). Cause: the aim code pulled every long gun's right arm to a scripted low-ready by the hip and turned the hand to point the barrel 30 degrees down across the body, at full weight, every frame, on top of the recorded Mixamo clip (Pro Rifle Pack). So idle and aiming looked identical and the elbows bent wrong. The support-hand fix was not the cause (same pose with it off). Now riflemen with the recorded clips hold the gun as recorded at rest, in a crouch and walking; the scripted shoulder pose only blends in as they aim. Checked side and front on Mae and Elias.
+- Tried the rifle arms on the Magic-pack reactions again: the rifle still swings down and back as the body bends, so riflemen stay off them.
+- Tests: saloon 27/27; mechanics 98/99 (the known fan-timing check).
+
 ## 0.8.6 (Dec 13, 2026)
 - Jacob on 0.8.5 ("all the wrong way", "elbows"): the reactions are the Pro Magic Pack's spell-casting ones; with the rifle arms grafted on, the riflemen's elbows bent the wrong way round the gun as the body reeled. Riflemen go back to their 0.8.4 reaction; revolver men (holstered, empty hands when hit) keep the directional Mixamo reactions. The Pro Rifle Pack in Game Assets has stances, moves, turns, jumps and deaths but no hit reactions: rifle (and pistol) hit reactions and pistol stances need new clips from mixamo.com.
 
