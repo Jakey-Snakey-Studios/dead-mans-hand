@@ -10,8 +10,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.6.6';
+export const VERSION = '0.6.7';
 export const CHANGES = [
+  ['0.6.7', 'Ragdolls fixed: arms and legs no longer fold through the body, a shot man goes over instead of sitting up, and he lands sprawled instead of in a heap.'],
   ['0.6.6', 'Sound is back (0.6.4 and 0.6.5 played nothing).'],
   ['0.6.5', 'Real ragdoll deaths: a man who is shot goes limp under physics, pushed away from the shot (harder for rifles, buckshot and dynamite), knees buckling, landing against whatever is there.'],
   ['0.6.4', 'Smooth movement: one easy speed curve from start to stop, no stutter at each tile, legs matched to the ground (no more skating or rubber-banding on rifle men).',
@@ -1123,7 +1124,7 @@ const RAGL = [['Hips', 'Spine02'], ['Spine02', 'Head'], ['Spine02', 'LeftArm'], 
   ['LeftArm', 'LeftForeArm'], ['LeftForeArm', 'LeftHand'], ['RightArm', 'RightForeArm'], ['RightForeArm', 'RightHand'],
   ['LeftUpLeg', 'LeftLeg'], ['LeftLeg', 'LeftFoot'], ['RightUpLeg', 'RightLeg'], ['RightLeg', 'RightFoot']];
 // [a, b, shortest it may get (share of its length at death)]: the back barely bends, knees and elbows fold
-const RAGM = [['LeftUpLeg', 'LeftFoot', 0.5], ['RightUpLeg', 'RightFoot', 0.5], ['LeftArm', 'LeftHand', 0.45], ['RightArm', 'RightHand', 0.45], ['Hips', 'Head', 0.88], ['LeftFoot', 'RightFoot', 0.4], ['Hips', 'LeftFoot', 0.55], ['Hips', 'RightFoot', 0.55], ['Hips', 'LeftArm', 0.82], ['Hips', 'RightArm', 0.82]];
+const RAGM = [['LeftUpLeg', 'LeftFoot', 0.66], ['RightUpLeg', 'RightFoot', 0.66], ['LeftArm', 'LeftHand', 0.45], ['RightArm', 'RightHand', 0.45], ['Hips', 'Head', 0.88], ['LeftFoot', 'RightFoot', 0.4], ['Hips', 'LeftFoot', 0.72], ['Hips', 'RightFoot', 0.72], ['Hips', 'LeftArm', 0.82], ['Hips', 'RightArm', 0.82]];
 // bones driven by a point pair: [bone, from point, to point]; the rest follow their parent
 const RAGB = [['LeftArm', 'LeftArm', 'LeftForeArm'], ['LeftForeArm', 'LeftForeArm', 'LeftHand'], ['RightArm', 'RightArm', 'RightForeArm'], ['RightForeArm', 'RightForeArm', 'RightHand'],
   ['LeftUpLeg', 'LeftUpLeg', 'LeftLeg'], ['LeftLeg', 'LeftLeg', 'LeftFoot'], ['RightUpLeg', 'RightUpLeg', 'RightLeg'], ['RightLeg', 'RightLeg', 'RightFoot']];
@@ -1139,7 +1140,7 @@ function startRagdoll(u, from, zone, gun) {
   const P = RAGP.map(([n, r]) => { const x = B[n].getWorldPosition(new THREE.Vector3()); return { x, p: x.clone(), r, n }; });
   // the shove: away from the shooter, harder for long guns, buckshot and dynamite; where it lands decides what moves
   const d = new THREE.Vector3(u.g.position.x - from.x, 0, u.g.position.z - from.z).normalize();
-  const F = { revolver: 2.4, lever_rifle: 3.0, shotgun: 3.8, blast: 5.5 }[gun] || 2.4, up = gun === 'blast' ? 3.2 : 0.35, h = 1 / 120;
+  const F = { revolver: 3.2, lever_rifle: 3.8, shotgun: 4.6, blast: 6 }[gun] || 3.2, up = gun === 'blast' ? 3.2 : 0.35, h = 1 / 120;
   const W = zone === 'head' ? { Head: 1.4, Spine02: 0.6, LeftArm: 0.5, RightArm: 0.5 } : zone === 'gut' ? { Hips: 1, Spine02: 0.35, LeftUpLeg: 0.7, RightUpLeg: 0.7 }
     : zone === 'leg' ? { [Math.random() < 0.5 ? 'LeftLeg' : 'RightLeg']: 1.6, Hips: 0.3 } : { Spine02: 1, Head: 0.8, LeftArm: 0.8, RightArm: 0.8, Hips: 0.35 };
   for (const q of P) { const k = (W[q.n] || 0) + 0.25; q.p.addScaledVector(d, -F * k * h); q.p.y -= up * (gun === 'blast' ? 1 : k) * h; }
@@ -1150,6 +1151,7 @@ function startRagdoll(u, from, zone, gun) {
   ragBasis(P, 'Hips', 'Spine02', 'LeftUpLeg', 'RightUpLeg', R.hips0).invert(); ragBasis(P, 'Spine02', 'Head', 'LeftArm', 'RightArm', R.chest0).invert();
   R.d0 = {}; for (const [bn, a, b] of RAGB) R.d0[bn] = new THREE.Vector3().subVectors(P[RAGI[b]].x, P[RAGI[a]].x).normalize();
   R.head0 = new THREE.Vector3().subVectors(P[RAGI.Head].x, P[RAGI.Spine02].x).normalize();
+  R.push = d.clone().multiplyScalar(F * 5); R.pushOn = Object.keys(W).map(n => RAGI[n]);   // follow-through: keeps driving the hit part for a moment
   u.rag = R; u.springs.length = 0;
   return true;
 }
@@ -1158,11 +1160,15 @@ function ragStep(u, dt) {
   const P = R.P, n = Math.min(8, Math.ceil(dt / (1 / 120))), h = dt / n;
   for (let s = 0; s < n; s++) {
     R.t += h; const tone = Math.max(0, 0.55 * Math.exp(-R.t / 0.3));
+    const push = R.t < 0.22 ? (1 - R.t / 0.22) * h * h : 0;
     for (const q of P) { const vx = q.x.x - q.p.x, vy = q.x.y - q.p.y, vz = q.x.z - q.p.z; q.p.copy(q.x); q.x.x += vx * 0.996; q.x.y += vy * 0.996 - 9.8 * h * h; q.x.z += vz * 0.996; }
+    if (push) for (const i of R.pushOn) P[i].x.addScaledVector(R.push, push);
+    R.grip = R.t < 0.35 ? 0.1 : 0.35;
     for (let it = 0; it < 6; it++) {
       for (const [a, b, l] of R.L) stick(P[a].x, P[b].x, l, 1);
       for (const [a, b, l, mn] of R.M) { const cur = P[a].x.distanceTo(P[b].x); if (cur < l * mn) stick(P[a].x, P[b].x, l * mn, 1); else if (tone > 0.01) stick(P[a].x, P[b].x, l, tone); }
-      for (const q of P) collide(q);
+      for (const q of P) collide(q, R.grip);
+      ragSelf(P);
     }
   }
   // settle: on the ground and barely moving for half a second
@@ -1176,9 +1182,9 @@ function stick(a, b, l, k) {
   const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, d = Math.hypot(dx, dy, dz) || 1e-6, f = (d - l) / d * 0.5 * k;
   a.x += dx * f; a.y += dy * f; a.z += dz * f; b.x -= dx * f; b.y -= dy * f; b.z -= dz * f;
 }
-function collide(q) {
+function collide(q, grip = 0.35) {
   const x = q.x, r = q.r;
-  if (x.y < r) { x.y = r; q.p.x += (x.x - q.p.x) * 0.35; q.p.z += (x.z - q.p.z) * 0.35; }      // ground, with friction
+  if (x.y < r) { x.y = r; q.p.x += (x.x - q.p.x) * grip; q.p.z += (x.z - q.p.z) * grip; }      // ground, with friction
   for (const pr of props) {
     if (!pr.alive || !pr.box) continue; const b = pr.box;
     const inside = v => v.x > b.min.x - r && v.x < b.max.x + r && v.z > b.min.z - r && v.z < b.max.z + r && v.y < b.max.y + r && v.y > b.min.y - r;
@@ -1190,6 +1196,28 @@ function collide(q) {
     else if (pv.x >= b.max.x + r) { x.x = b.max.x + r; q.p.x = x.x; }
     else if (pv.z <= b.min.z - r) { x.z = b.min.z - r; q.p.z = x.z; }
     else { x.z = b.max.z + r; q.p.z = x.z; }
+  }
+}
+// limbs can't pass through the body: elbows, hands, knees and feet are kept outside the torso (a capsule from hips to
+// chest) and the head, and the two legs are kept apart
+const RAGLIMB = ['LeftForeArm', 'LeftHand', 'RightForeArm', 'RightHand', 'LeftLeg', 'LeftFoot', 'RightLeg', 'RightFoot'].map(n => RAGI[n]);
+const _sa = new THREE.Vector3(), _sb = new THREE.Vector3();
+function ragSelf(P) {
+  const A = P[RAGI.Hips].x, Bc = P[RAGI.Spine02].x, H = P[RAGI.Head].x;
+  for (const i of RAGLIMB) {
+    const q = P[i], x = q.x;
+    // torso capsule
+    _sa.subVectors(Bc, A); const L2 = _sa.lengthSq() || 1e-6, t = clamp(_sb.subVectors(x, A).dot(_sa) / L2, 0, 1);
+    const cx = A.x + _sa.x * t, cy = A.y + _sa.y * t, cz = A.z + _sa.z * t, rr = 0.17 + q.r;
+    let dx = x.x - cx, dy = x.y - cy, dz = x.z - cz, d = Math.hypot(dx, dy, dz);
+    if (d < rr && d > 1e-5) { const k = (rr - d) / d; x.x += dx * k * 0.7; x.y += dy * k * 0.7; x.z += dz * k * 0.7; A.addScaledVector(_sb.set(dx, dy, dz), -k * 0.15 * (1 - t)); Bc.addScaledVector(_sb.set(dx, dy, dz), -k * 0.15 * t); }
+    // head
+    const hr = 0.13 + q.r; dx = x.x - H.x; dy = x.y - H.y; dz = x.z - H.z; d = Math.hypot(dx, dy, dz);
+    if (d < hr && d > 1e-5) { const k = (hr - d) / d; x.x += dx * k * 0.8; x.y += dy * k * 0.8; x.z += dz * k * 0.8; H.x -= dx * k * 0.2; H.y -= dy * k * 0.2; H.z -= dz * k * 0.2; }
+  }
+  for (const [a, b] of [['LeftLeg', 'RightLeg'], ['LeftFoot', 'RightFoot'], ['LeftLeg', 'RightFoot'], ['RightLeg', 'LeftFoot']]) {
+    const p = P[RAGI[a]].x, q = P[RAGI[b]].x, m = 0.16, d = p.distanceTo(q);
+    if (d < m && d > 1e-5) stick(p, q, m, 1);
   }
 }
 function ragPose(u) {

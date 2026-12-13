@@ -1,5 +1,11 @@
 # Dead Man's Hand Changelog
 
+## 0.6.7 (Dec 12, 2026)
+Ragdoll fixes (Jacob: "the ragdoll broke the body when it fell and it clipped all together"):
+- **No limbs through the body.** Elbows, hands, knees and feet are kept outside the torso and head, and the legs are kept apart (they folded into the chest and face before).
+- **He goes over.** A stronger shove with a short follow-through on the part that was hit, and less grip on the ground in the first instant, so a crouched man topples instead of sitting up straight.
+- **Lands sprawled, not in a heap.** Knees and hips can't fold all the way under him (that also stopped long coats tearing at the thighs).
+
 ## 0.6.6 (Dec 12, 2026)
 - **Sound is back.** 0.6.4 put a code comment in the middle of the line that connects the mixer to the speakers, so the rest of that line (the connection) became part of the comment and nothing reached the output in 0.6.4 and 0.6.5. Restored.
 
