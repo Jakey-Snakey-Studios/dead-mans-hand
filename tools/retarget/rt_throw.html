@@ -1,7 +1,7 @@
 <!DOCTYPE html><html><body>
 <!-- Retarget page for the Mixamo overhand throw clip. Put three r170 in tools/retarget/node_modules (npm i --no-save three@0.170.0)
      and goalkeeper overhand throw.fbx in tools/retarget/fbx (Game Assets/Mixamo/Packs/Soccer Game Pack),
-     serve the repo root with tools/retarget/serve.py, open /tools/retarget/rt_throw.html, then run:
+     serve the repo root with tools/retarget/serve.py, open /tools/retarget/rt_throw.html, then run (other clips: runAll(files, ['Standing Idle To Crouch'], 'drop') from Packs/Pro Magic Pack):
      await runAll(['outlaw', 'young_outlaw', 'sheriff', 'pinkerton', 'deputy', 'sharpshooter', 'old_gunslinger', 'pinkerton_heavy']) -->
 <script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
 <script src="retarget.js"></script>
@@ -9,9 +9,9 @@
 import * as THREE from 'three'; import { FBXLoader } from 'three/addons/loaders/FBXLoader.js'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 window.THREE = THREE; window.fbx = p => new FBXLoader().loadAsync(p); const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); window.glb = p => gl.loadAsync(p);
 const CLIPS = ['goalkeeper overhand throw'];
-window.runAll = async files => { const out = {}; for (const f of files) {
-  const js = await retarget(`../../assets/models/${f}.glb`, CLIPS);
-  const body = JSON.stringify(js); await fetch(`/assets/anim/${f}_throw.json`, { method: 'PUT', body });
+window.runAll = async (files, clips = CLIPS, kind = 'throw') => { const out = {}; for (const f of files) {
+  const js = await retarget(`../../assets/models/${f}.glb`, clips);
+  const body = JSON.stringify(js); await fetch(`/assets/anim/${f}_${kind}.json`, { method: 'PUT', body });
   out[f] = js.clips.length + ' clips ' + (body.length / 1024 | 0) + 'KB'; } return out; };
 window.__ready = true;
 </script></body></html>

@@ -55,7 +55,13 @@ export async function run() {
     place(sher, ...hc); place(cole, hc[0] + 6, hc[1]);
     ok('Half cover facing the shooter: −20', part(cole, sher, 'Half Cover') === -20, D.hitParts(cole, sher).parts);
     sher.hunker = true; ok('Hunkered in half cover: −15 more', part(cole, sher, 'Hunkered') === -15, D.hitParts(cole, sher).parts); sher.hunker = false;
-    place(cole, hc[0] + 2, hc[1] + 1);
+    // Half cover breaks under fire: three misses and it is gone (the odds line counts down)
+    { park(); place(sher, ...hc); place(cole, hc[0] + 6, hc[1]); sher.hp = 99; const k = T.K(hc[0] + 1, hc[1]); const lines = [];
+      for (let n = 0; n < 3; n++) { D.game.side = 'o'; D.game.busy = false; cole.ap = 2; cole.ammo = 6; D.select(cole.id); D.target(sher.id); lines.push(document.querySelector('#selOdds').textContent); const un = rig(0.99); await until(D.act('shoot')); un(); await tick(30); }
+      ok('Half cover: three misses shoot it away', !D.tiles.coverOf[k] && part(cole, sher, 'Half Cover') === undefined, { cover: D.tiles.coverOf[k], parts: D.hitParts(cole, sher).parts });
+      ok('Odds line counts down the cover (Breaks In 2, then 1)', /Breaks In 2/.test(lines[1]) && /Breaks In 1/.test(lines[2]) && !/Breaks/.test(lines[0]), lines);
+      park(); }
+    place(sher, ...hc); place(cole, hc[0] + 2, hc[1] + 1);
     ok('Close range (under 4 tiles): +15', part(cole, sher, 'Close') === 15, D.hitParts(cole, sher).parts);
   }
   // Open-ground range rules, on a clear lane
@@ -123,9 +129,9 @@ export async function run() {
       ok('Dynamite: standing overhand throw used', !!kid.acts['Throw Overhand'], Object.keys(kid.acts).filter(k => /hrow/.test(k)));
     }
     // Low cover in the blast is blown away (barrels, crates); the tile beside it loses its cover
-    if (hc) { park(); await tick(10); const k = T.K(hc[0] + 1, hc[1]); const before = D.tiles.coverOf[k];
-      kid.ap = 2; D.game.side = 'o'; await until(D.throwAt(kid.id, hc[0] + 1, hc[1]));
-      ok('Dynamite: blows away low cover', before === 1 && !D.tiles.coverOf[k] && !D.tiles.hasCover(hc[0], hc[1]), { before, after: D.tiles.coverOf[k] }); }
+    { const h2 = coverSpot(1); if (h2) { park(); await tick(10); const k = T.K(h2[0] + 1, h2[1]); const before = D.tiles.coverOf[k];
+      kid.ap = 2; D.game.side = 'o'; await until(D.throwAt(kid.id, h2[0] + 1, h2[1]));
+      ok('Dynamite: blows away low cover', before === 1 && !D.tiles.coverOf[k] && !D.tiles.hasCover(h2[0], h2[1]), { before, after: D.tiles.coverOf[k] }); } else ok('Found a second half-cover spot', false, null); }
   }
   // ---- Movement (through the same code as a player's two taps) ----
   park(); await tick(30); D.game.auto = true;   // auto: stops the turn passing to the lawmen when the man runs out of actions
@@ -176,6 +182,7 @@ export async function run() {
     if (l) { place(l, i + 10, j); place(m, i, j); l.ammo = 5; l.ow = true; m.hp = 99; m.ap = 2; D.game.side = 'o'; D.game.busy = false; const un = rig(0.99);
       const r = await until(D.go(m.id, i + 4, j)); un();
       ok('Walking into a lawman\'s Overwatch: he fires once and stands down', r === true && l.ammo === 4 && !l.ow, { r, ammo: l.ammo, ow: l.ow }); } }
+  ok('Every man can drop into cover at the end of a run', D.units.every(u => u.acts['Drop To Crouch']), D.units.filter(u => !u.acts['Drop To Crouch']).map(u => u.id));
   D.game.auto = false;
   return out;
 }

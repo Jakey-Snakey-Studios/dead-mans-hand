@@ -10,8 +10,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.6.14';
+export const VERSION = '0.6.15';
 export const CHANGES = [
+  ['0.6.15', 'Running into cover he drops into the crouch at the end of the run, boots kicking up dirt, gun still in his hands. When you aim at a man behind half cover that has been shot at, the odds line says how many more misses it takes to break it (Breaks In 2, Breaks In 1)'],
   ['0.6.14', 'Dynamite is thrown standing: he rises from cover, lights the stick, winds back and lobs it overhand, letting go at the top of the swing (it used to be a slow crouched toss)'],
   ['0.6.13', 'The odds line now shows what a hit will do: the damage range, "Can Kill" when a hit could finish him, and the 50% critical chance when you have him flanked (it used to just say Flanked). On phones it wraps to two lines so it never runs under the Wanted cards'],
   ['0.6.12', 'Upright screens: the action bar sits at the bottom with the Wanted cards above it and the name panel above them, with End Turn and Dead Eye moved up on the right (they used to overlap and hide the name)'],
@@ -582,6 +583,7 @@ async function makeUnit(d) {
   // Recorded deaths for every man: front, back, side and head shots, and one from a crouch (Mixamo Pro Rifle Pack and
   // Pro Magic Pack, retargeted with tools/retarget/rt_death.html); physics takes over partway through each one
   animClips(d.file, 'death').then(dc => { if (dc) for (const c of dc) acts[c.name] = mixer.clipAction(c); });   // in the background: not needed until someone dies
+  animClips(d.file, 'drop').then(dc => { if (dc) { dc[0].name = 'Drop To Crouch'; acts[dc[0].name] = mixer.clipAction(dc[0]); } });   // run into cover: drop into the crouch (Mixamo Standing Idle To Crouch)
   animClips(d.file, 'throw').then(tc => { if (!tc) return; const c = tc[0];
     // the source is a goalkeeper's throw with a run-up: pin the hips over his tile (height kept) so he throws from where he stands
     for (const t of c.tracks) if (t.name === 'Hips.position') { const v = t.values; for (let k = 0; k < v.length; k += 3) { v[k] = v[0]; v[k + 2] = v[2]; } }
@@ -958,7 +960,7 @@ function ricochet(a, t) {
   }
   return best;
 }
-const oddsText = (a, t) => shotParts(a, t).parts.filter(x => x[1] || x[0] === 'Flanked').map(([k, v]) => k === 'Flanked' ? 'Flanked (Crit 50%)' : k + (k === 'Aim' ? ' ' + v : v ? ` ${v > 0 ? '+' : '−'}${Math.abs(v)}` : '')).join(' · ');
+const oddsText = (a, t) => shotParts(a, t).parts.filter(x => x[1] || x[0] === 'Flanked').map(([k, v]) => k === 'Flanked' ? 'Flanked (Crit 50%)' : k === 'Half Cover' && (coverProp(t, a.g.position) || {}).hits ? `Half Cover −20 (Breaks In ${3 - coverProp(t, a.g.position).hits})` : k + (k === 'Aim' ? ' ' + v : v ? ` ${v > 0 ? '+' : '−'}${Math.abs(v)}` : '')).join(' · ');
 // What a hit will do: damage range (shotgun falls off past 4 tiles; a flanking crit adds 2), and whether it can kill
 function dmgRange(a, t, both) {
   let [lo, hi] = GUN[a.gun].dmg;
@@ -1018,7 +1020,7 @@ async function moveUnit(u, path) {
     const p = curve.getPoint(tt); u.g.position.x = p.x; u.g.position.z = p.z;
     const d = curve.getTangent(tt); if (d.lengthSq() > 1e-6) u.faceTo = Math.atan2(d.x, d.z);
     if (u.cur === act) act.timeScale = clamp(vAt(t) / nat, 0.45, 2.2);
-    if (run && intoCover && !coverOn && t > T - 0.3) { coverOn = true; if (u.alive) play(u, u.C.cover, { fade: 0.35 }); }
+    if (run && intoCover && !coverOn && t > T - 0.42) { coverOn = true; if (u.alive) { const dn = dropClip(u); play(u, dn || u.C.cover, dn ? { loop: false, fade: 0.15, from: 0.25, speed: 1.6 } : { fade: 0.35 }); skidFx(u); } }
   };
   let coverOn = false;
   camFollow = u; camChase = run && (u.side === 'o' || Math.random() < 0.5) ? 1 : 0.4;
@@ -1048,6 +1050,19 @@ async function moveUnit(u, path) {
   if (u.alive && next > segs) await reactionFire(u);
   if (camFollow === u) { camFollow = null; camChase = 0; }
   if (u.alive) setIdle(u);
+}
+// Running into cover: he drops into the crouch (recorded Standing Idle To Crouch, played quick from where the knees
+// start to bend) with the arms held as in his own cover pose so the gun stays in his hands, and his boots kick up dirt
+function dropClip(u) {
+  const src = u.acts['Drop To Crouch'], cv = u.acts[u.C.cover]; if (!src || !cv) return null;
+  const nm = 'Drop ' + u.C.cover; if (!u.acts[nm]) u.acts[nm] = u.mixer.clipAction(withArms(src.getClip(), cv.getClip(), nm));
+  return nm;
+}
+function skidFx(u) {
+  if (sprites.length > 150) return;
+  const f = new THREE.Vector3(Math.sin(u.faceTo), 0, Math.cos(u.faceTo));
+  for (let k = 0; k < 7; k++) sprite(TX.smoke, new THREE.Vector3(u.g.position.x + rnd(-.2, .2), 0.1, u.g.position.z + rnd(-.2, .2)),
+    { size: rnd(0.3, 0.5), grow: 3, life: rnd(0.9, 1.4), rise: 0.2, color: 0xc49a6c, opacity: 0.55, drift: f.clone().multiplyScalar(rnd(1.2, 2.4)).add(new THREE.Vector3(rnd(-.4, .4), 0, rnd(-.4, .4))) });
 }
 async function reactionFire(mover) {
   for (const w of enemiesOf(mover)) {

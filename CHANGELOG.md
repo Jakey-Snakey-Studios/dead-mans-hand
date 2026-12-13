@@ -3,6 +3,12 @@
 
 
 
+## 0.6.15 (Dec 12, 2026)
+- Running into cover: he drops into the crouch as he arrives, his boots kicking up a skid of dirt. It's a recorded Mixamo drop (Standing Idle To Crouch) with the arms kept in his own cover pose, so the gun stays in his hands. Before, he just faded into the crouch.
+- Half cover that has been shot at shows on the odds line: "Half Cover −20 (Breaks In 2)", then 1. Three misses still shoot it away.
+- Mechanics test: 48 checks, now including cover breaking under fire, the countdown and the drop into cover.
+- Known: the revolver hand stays open. The character rigs have no finger bones, so a grip needs the characters re-rigged.
+
 ## 0.6.14 (Dec 12, 2026)
 - Dynamite is thrown standing. He rises out of cover, lights the stick with both hands, winds his arm back and lobs it overhand, and the stick leaves his hand at the top of the swing. It used to be a slow crouched toss played sped up. The new throw is a recorded Mixamo clip retargeted onto every character (tools/retarget/rt_throw.html), with the thrower's run-up removed so he stays on his tile.
 - Mechanics test: 45 checks, now including the standing throw and dynamite blowing away low cover.
