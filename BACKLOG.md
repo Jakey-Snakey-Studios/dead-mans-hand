@@ -9,6 +9,10 @@ Target devices (Jacob, Dec 12 15:14): higher-end iOS (iPad Pro / iPad Air M-seri
 Polish means (Jacob, Dec 12 15:52): check textures for breaks and lighting; check models for disconnected parts and accessories; smooth motion and gameplay; camera work and shaders consistent throughout. Ask "does it look like it's supposed to, and what is it supposed to look like?", compare with RDR2, Hard West, Desperados III and XCOM. Polished = finished and release-ready; say so when it isn't.
 
 ## P1 (Fix Now)
+- [ ] Gun holding: revolvers onto recorded pistol clips (Quaternius Universal Animation Library in Game Assets has Pistol Idle, Aim Down/Neutral/Up, Shoot, Reload; CC0; Rigify DEF- bones, needs a bone-name map in tools/retarget), long guns checked again in close-up while firing — Dec 12, Jacob ("we have to fix gun holding")
+- [ ] Real Wild West gun sounds: recorded single-action revolver, lever-action rifle and side-by-side shotgun (cock, shot, distant, lever, break-open), replacing the Desert Eagle, Dragunov and SPAS-12 takes. None in Game Assets; source CC0/licensed recordings (Freesound CC0, a Sonniss GDC bundle) — Dec 12, Jacob ("we need some real wild west gun sounds")
+- [ ] Movement smoothness: walk/run/crouch-walk transitions, turning on the path, start and stop, foot sliding — Dec 12, Jacob ("the movement animations are not smooth at all")
+- [ ] Performance pass across the game (frame time on the high-end iPad profile and the lighter setting: draw calls, shadows, bloom cost, texture memory, per-frame allocations) — Dec 12, Jacob ("a lot of this game needs to be optimized for performance")
 - [ ] Revolver hold: in the aim pose the revolver can float clear of an open hand (IK on top of the Meshy 'Alert' clip). Fix with a retargeted Mixamo pistol aim and shoot clip (no pistol pack in Game Assets yet; needs Jacob's Adobe sign-in to download) — Dec 12, QA
 - [ ] Jacob's iPad mini sign-off of 0.2.0: free camera feel (drag/pinch/twist), shot and kill cameras, new sounds — Dec 12, QA
 
