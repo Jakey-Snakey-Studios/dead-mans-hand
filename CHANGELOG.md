@@ -3,6 +3,10 @@
 
 
 
+## 0.6.14 (Dec 12, 2026)
+- Dynamite is thrown standing. He rises out of cover, lights the stick with both hands, winds his arm back and lobs it overhand, and the stick leaves his hand at the top of the swing. It used to be a slow crouched toss played sped up. The new throw is a recorded Mixamo clip retargeted onto every character (tools/retarget/rt_throw.html), with the thrower's run-up removed so he stays on his tile.
+- Mechanics test: 45 checks, now including the standing throw and dynamite blowing away low cover.
+
 ## 0.6.13 (Dec 12, 2026)
 - The odds line shows what a hit will do: the damage range (shotgun drop-off counted) and "Can Kill" when a hit could finish him.
 - Flanked now reads "Flanked (Crit 50%)", so the bonus for getting round his cover is on screen. A crit adds 2 damage.

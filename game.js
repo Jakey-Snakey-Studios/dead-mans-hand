@@ -10,8 +10,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.6.13';
+export const VERSION = '0.6.14';
 export const CHANGES = [
+  ['0.6.14', 'Dynamite is thrown standing: he rises from cover, lights the stick, winds back and lobs it overhand, letting go at the top of the swing (it used to be a slow crouched toss)'],
   ['0.6.13', 'The odds line now shows what a hit will do: the damage range, "Can Kill" when a hit could finish him, and the 50% critical chance when you have him flanked (it used to just say Flanked). On phones it wraps to two lines so it never runs under the Wanted cards'],
   ['0.6.12', 'Upright screens: the action bar sits at the bottom with the Wanted cards above it and the name panel above them, with End Turn and Dead Eye moved up on the right (they used to overlap and hide the name)'],
   ['0.6.11', 'Overwatch and Hunker now show on the man: on watch he kneels over cover with the gun up and on the nearest foe (lowered when the watch ends); hunkered he folds down behind cover with his head tucked. The dynamite now leaves the hand on the throw, not a second before the arm moves'],
@@ -581,6 +582,10 @@ async function makeUnit(d) {
   // Recorded deaths for every man: front, back, side and head shots, and one from a crouch (Mixamo Pro Rifle Pack and
   // Pro Magic Pack, retargeted with tools/retarget/rt_death.html); physics takes over partway through each one
   animClips(d.file, 'death').then(dc => { if (dc) for (const c of dc) acts[c.name] = mixer.clipAction(c); });   // in the background: not needed until someone dies
+  animClips(d.file, 'throw').then(tc => { if (!tc) return; const c = tc[0];
+    // the source is a goalkeeper's throw with a run-up: pin the hips over his tile (height kept) so he throws from where he stands
+    for (const t of c.tracks) if (t.name === 'Hips.position') { const v = t.values; for (let k = 0; k < v.length; k += 3) { v[k] = v[0]; v[k + 2] = v[2]; } }
+    c.name = 'Throw Overhand'; acts[c.name] = mixer.clipAction(c); });   // standing overhand throw (Mixamo, retargeted with tools/retarget/rt_throw.html)
   if (d.gun !== 'revolver') animClips(d.file, 'hit').then(hc => { if (hc) for (const c of hc) if (!acts[c.name]) acts[c.name] = mixer.clipAction(c); });   // head and chest hit reactions
   const bones = {}; m.traverse(o => { if (o.isBone) bones[o.name] = o; });
   for (const k of ['walk', 'run', 'sneak']) if (acts[C[k]]) flattenTravel(acts[C[k]].getClip());
@@ -1416,10 +1421,11 @@ async function downUnit(t, from, zone = 'chest', gun = 'revolver') {
 async function throwDynamite(u, i, j) {
   game.dyn--; u.ap = 0;
   u.faceTo = Math.atan2(tx(i) - u.g.position.x, tz(j) - u.g.position.z);
-  // The recorded throw is slow (wind-back 2.5 s in, arm snaps forward at 3.55 s): start just before the wind-back,
-  // a touch quicker, and let go of the stick on the snap (it used to fly a second before the arm moved)
-  const T0 = 1.7, SP = 1.25, REL = 3.55;
-  play(u, CLIP.throw, { loop: false, fade: 0.15, from: T0, speed: SP });
+  // Standing overhand throw: he rises, winds back (0.6–1.33 s) and lets go at the top of the forward snap (1.47 s).
+  // Fallback while it loads: the recorded crouch throw, started just before its wind-back and released on its snap.
+  const over = !!u.acts['Throw Overhand'];
+  const [T0, SP, REL] = over ? [0.5, 1.05, 1.47] : [1.7, 1.25, 3.55];
+  play(u, over ? 'Throw Overhand' : CLIP.throw, { loop: false, fade: 0.2, from: T0, speed: SP });
   sfx('click1', 0.4, 0.7, u.g.position, { delay: 0.2 });   // strike the match
   await wait((REL - T0) / SP * 1000);
   const from = u.hand.getWorldPosition(new THREE.Vector3()), to = new THREE.Vector3(tx(i), 0.15, tz(j));

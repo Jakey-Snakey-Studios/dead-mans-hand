@@ -120,7 +120,12 @@ export async function run() {
       ok('Dynamite: −4 in the blast, none outside', l1.hp === 16 && l2.hp === 20, { inBlast: l1.hp, outside: l2.hp });
       ok('Dynamite: hurts outlaws caught in the blast too', mae.hp === 16, { mae: mae.hp });
       ok('Dynamite: uses the turn', kid.ap === 0, { ap: kid.ap });
+      ok('Dynamite: standing overhand throw used', !!kid.acts['Throw Overhand'], Object.keys(kid.acts).filter(k => /hrow/.test(k)));
     }
+    // Low cover in the blast is blown away (barrels, crates); the tile beside it loses its cover
+    if (hc) { park(); await tick(10); const k = T.K(hc[0] + 1, hc[1]); const before = D.tiles.coverOf[k];
+      kid.ap = 2; D.game.side = 'o'; await until(D.throwAt(kid.id, hc[0] + 1, hc[1]));
+      ok('Dynamite: blows away low cover', before === 1 && !D.tiles.coverOf[k] && !D.tiles.hasCover(hc[0], hc[1]), { before, after: D.tiles.coverOf[k] }); }
   }
   // ---- Movement (through the same code as a player's two taps) ----
   park(); await tick(30); D.game.auto = true;   // auto: stops the turn passing to the lawmen when the man runs out of actions
