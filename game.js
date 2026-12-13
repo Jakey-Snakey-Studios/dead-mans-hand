@@ -10,8 +10,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.8.9';
+export const VERSION = '0.8.10';
 export const CHANGES = [
+  ['0.8.10', 'Overwatch kneel: the free hand now wraps around the gun hand, so revolver men hold the gun in both hands instead of letting the other hand hang open below it'],
   ['0.8.9', 'Thumbs: every hand that holds a gun now lays its thumb down on the grip beside the fingers, instead of sticking straight up off the gun'],
   ['0.8.8', 'Riflemen take hits with Mixamo rifle hit reactions, gun kept in both hands, reeling away from the side the shot came from (and a flinch of their own when hit in cover). Gunslingers on overwatch in cover kneel with both hands on the revolver (Mixamo Pistol Kneeling Idle)'],
   ['0.8.7', 'Riflemen stand, crouch and walk in the recorded Mixamo rifle stances: both hands on the gun, elbows bent the natural way (a scripted arm pose was overriding them every frame)'],
@@ -908,7 +909,7 @@ function handCurl(u, dt) {
   let r = inHand ? 1.3 : 0.35, l = 0.35;
   if (inHand && u.knL) {
     const d = u.bones.LeftHand.getWorldPosition(_gr1).distanceTo(u.hand.getWorldPosition(_gr2));
-    if (u.gun !== 'revolver') l = d > 0.12 && d < 0.8 ? 1.15 : 0.35; else l = d < 0.2 ? 0.8 : 0.35;
+    if (u.gun !== 'revolver') l = d > 0.12 && d < 0.8 ? 1.15 : 0.35; else l = d < 0.2 ? (d < 0.11 ? TWOHAND.curl : 0.8) : 0.35;   // wrapped round the gun hand (gripTwoHand) closes fully
   }
   if (!u.alive) r = l = 0.5;
   if (inHand) { curlSide(u, u.knR); if (l > 0.5) curlSide(u, u.knL); }
@@ -917,8 +918,8 @@ function handCurl(u, dt) {
   for (const [T, on, sz] of [[u.thR, r > 1, -1], [u.thL, l > 0.5, 1]]) if (T) { const R = T.rotation, q = on ? 1 : 0; R.x += (-0.9 * q - R.x) * k; R.z += (0.55 * sz * q - R.z) * k; }
   u.knR.rotation.x += (r * (u.knR.userData.s || -1) - u.knR.rotation.x) * k;
   if (u.knL) {   // on a long gun's fore-end the left hand closes about Z (see gripLongGun), otherwise as before
-    const z = u.knL.userData.ax === 'z' && u.gun !== 'revolver', K = u.knL.rotation;
-    if (z) { K.z += (l * u.knL.userData.s - K.z) * k; K.x += (0 - K.x) * k; } else { K.x += (l * (u.knL.userData.s || 1) - K.x) * k; K.z += (0 - K.z) * k; }
+    const wrap = u.gun === 'revolver' && l >= TWOHAND.curl, z = wrap ? TWOHAND.ax === 'z' : u.knL.userData.ax === 'z' && u.gun !== 'revolver', K = u.knL.rotation;
+    if (z) { K.z += (l * (wrap ? TWOHAND.zs : u.knL.userData.s) - K.z) * k; K.x += (0 - K.x) * k; } else { K.x += (l * (u.knL.userData.s || 1) - K.x) * k; K.z += (0 - K.z) * k; }
   }
 }
 // Which way a hand closes: the rigs don't agree (the deputy's left hand opened away from the barrel), so the first time
@@ -982,6 +983,20 @@ function setIdle(u, instant) {
 // mount is the same for every man, but the rigs' hand bones sit at different angles, so on the Pinkerton body the
 // rifle hung straight down from one hand (Jacob: "posse is holding his rifle wrong")
 const _gr1 = new THREE.Vector3(), _gr2 = new THREE.Vector3(), _gr3 = new THREE.Vector3(), _grq = new THREE.Quaternion(), _grq2 = new THREE.Quaternion(), _grq3 = new THREE.Quaternion();
+// Revolver held in both hands (the overwatch kneel, Mixamo Pistol Kneeling Idle): the recorded support hand was made for a
+// thicker hand and on these bodies hung open 12-17 cm off the gun hand (0.8.10). Bring the left wrist in beside the
+// right one, a little under it, so the left hand wraps the gun hand and closes (handCurl closes it within 20 cm).
+function gripTwoHand(u) {
+  if (u.gun !== 'revolver' || !u.alive || u.rag || !u.cur || u.cur.getClip().name !== 'P Pistol Kneel Aim') return;
+  const B = u.bones, lh = B.LeftHand, rh = B.RightHand; if (!lh || !rh || !B.LeftArm) return;
+  const w = clamp(u.cur.getEffectiveWeight(), 0, 1); if (w < 0.01) return;
+  u.m.updateMatrixWorld(true);
+  const r = rh.getWorldPosition(new THREE.Vector3()), side = lh.getWorldPosition(new THREE.Vector3()).sub(r), len = side.length(); if (len < 1e-4) return;
+  const tgt = r.addScaledVector(side, Math.min(1, TWOHAND.gap / len)).addScaledVector(UP, TWOHAND.down);
+  const pole = B.LeftArm.getWorldPosition(new THREE.Vector3()).addScaledVector(UP, -0.6);
+  twoBoneIK(B.LeftArm, B.LeftForeArm, lh, tgt, pole, w);
+}
+const TWOHAND = { gap: 0.07, down: -0.02, curl: 1.2, ax: 'z', zs: -1 };   // the left hand wraps the gun hand closing about its Z (checked on all four revolver men)
 function gripLongGun(u) {
   if (u.gun === 'revolver' || !u.alive || u.rag || !u.muzzle) return;
   const h = u.muzzle.userData.holder, lh = u.bones.LeftHand, B = u.bones; if (!h || !h.visible || h.parent !== u.hand || !lh) return;
@@ -3153,7 +3168,7 @@ function step(dt) {
     u.mixer.update(gdt);
     applyAim(u, gdt);
     applyFlinch(u, gdt);
-    gripLongGun(u);
+    gripLongGun(u); gripTwoHand(u);
     handCurl(u, gdt);
     idleLife(u, gdt);
     if (u.faceTo !== undefined && u.alive) { let d = u.faceTo - u.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); u.g.rotation.y += d * Math.min(1, gdt * 8); }
@@ -3542,7 +3557,7 @@ window.__dmh = {
   aimW: id => units.find(u => u.id === id).aimW,
   dbg: () => ({ clock, timers: timers.map(t => +(t.t - clock).toFixed(2)), tweens: tweens.length, cam: !!camOverride, follow: !!camFollow, callout: calloutOn && calloutOn.name, slowT, hit: hitStopT, fast: game.fast }),
   shoot: (a, t) => shoot(units.find(u => u.id === a), units.find(u => u.id === t)),
-  grip: id => { const u = units.find(x => x.id === id); gripLongGun(u); return u; }, foreEnd,
+  twoHand: TWOHAND, grip: id => { const u = units.find(x => x.id === id); gripLongGun(u); return u; }, foreEnd,
 };
 window.__mi = {
   G: { get manual() { return manual; }, set manual(v) { manual = v; }, get state() { return game.over ? 'end' : game.state; } },

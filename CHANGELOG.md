@@ -3,6 +3,12 @@
 
 
 
+## 0.8.10 (Dec 13, 2026)
+- Revolver overwatch kneel (Mixamo Pistol Kneeling Idle): the recorded support hand was made for a bigger hand, and on our men it hung open 12-17 cm off the gun hand. New gripTwoHand pulls the left wrist in beside the right one (7 cm, a little under it) with the arm IK, so the hands are 8 cm apart on all four revolver men.
+- With the left hand on the gun hand it closes fully, about its Z axis (about X it only splayed the fingers sideways; checked both ways and both signs on Cole, the Kid, the Sheriff and the Pinkerton).
+- Only this clip is changed; the one-hand aim and the riflemen are as they were.
+- Tests: mechanics 99/99; saloon 27/27 twice.
+
 ## 0.8.9 (Dec 13, 2026)
 - Jacob circled Cole's gun hand in the overwatch kneel: "finger down next to the rest on the handle". The thumb: the hands are modelled flat with the thumb standing straight up off the palm, and only the four fingers had a joint (the knuckle bone), so on the gun it stuck up above the hammer on every man.
 - Every hand now gets a thumb bone at load. The thumb is found on each body's mesh: its tip is the vertex furthest out past the palm on the thumb side, and the thumb is every vertex within a thumb's length of the tip along the surface (UV-seam duplicates joined), softened over the root. A fixed box worked on Cole but tore on the deputy, the heavy, the sheriff and Elias, where the thumbs sit differently.
