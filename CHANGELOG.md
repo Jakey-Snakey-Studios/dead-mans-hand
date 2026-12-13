@@ -3,6 +3,14 @@
 
 
 
+## 0.7.0 (Dec 13, 2026)
+- Unseen opening (Jacob: "I got slaughtered", in rounds 1-3): the starting lines are only about 11 m apart, so the law's first turn was a full return volley and the bot gang had lost about 2 of 4 men by round 3. Now the gang starts unseen. The law keeps watch and does nothing until the alarm goes up: a gang member fires, dynamite or the vault goes off, a gang member ends a move in the open (no cover from that lawman) within 6 tiles and in his sight, the posse rides in, or the law's round-2 turn comes (word reaches the sheriff). The log and an "Alerted" tag show it.
+- Ambush +15 on shots at a lawman who hasn't been alerted (the whole first volley, Fan included); it shows in the odds breakdown.
+- Round 1 banner: "Unseen: Shots From Hiding +15". `?noambush` turns all of it off for comparison.
+- Bot games (10): 5 won (3-4 before). The bot opens fire on its first turn so it barely uses the opening; a player who gets into cover first gains more.
+- Portrait: the odds line wraps and sits left of End Turn instead of running under it.
+- Mechanics test: 95 checks (7 new: Ambush, spotted in the open, unseen past 6 tiles, the law holds still and hurts nobody while unaware, alarm by round 2).
+
 ## 0.6.22 (Dec 13, 2026)
 - Deaths (Jacob: "the ragdoll are not working, can we motion capture anything? use animations?"): every death now plays its recorded Mixamo fall (front, back, left, right, head shots, from a crouch) start to finish, held on the last frame. The physics ragdoll that took over once the knees went is off (still there behind `?ragdoll`). Falls are paced up to 1.3x instead of 1.9x so the whole fall reads, and the blood pools under where his body lands.
 - Fixed in the recordings: 6 of the 10 death clips (on all 8 bodies) ended on a copy of their first frame, a loop closure from the retarget, so a man fell, lay down and stood back up. Each death is now cut at its last frame with the hips down.

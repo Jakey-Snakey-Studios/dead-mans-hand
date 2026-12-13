@@ -10,8 +10,11 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.6.22';
+export const VERSION = '0.7.0';
 export const CHANGES = [
+  ['0.7.0', 'The job opens unseen: the law doesn\'t know you\'re in town until you fire, something blows, or one of your men stops in the open within 6 tiles of a lawman. Use it to get into cover first',
+    'Shots from hiding get Ambush +15. By the law\'s round-2 turn word has reached the sheriff anyway, and the posse always knows',
+    'The odds line in portrait wraps and no longer runs under End Turn'],
   ['0.6.22', 'Deaths play the recorded falls all the way to the ground (no more ragdoll taking over mid-fall), and the blood pools under where he lands',
     'Fixed: six of the ten falls stood the man back up on their last frame',
     'Less black flicker at the start of a game: the resolution no longer drops and climbs back while the game is warming up'],
@@ -137,6 +140,10 @@ const QS = location.search + location.hash;
 // Deaths play the recorded Mixamo falls start to finish (Jacob: "the ragdoll are not working ... use animations?");
 // the physics ragdoll that used to take over mid-fall is kept behind ?ragdoll
 const RAGDOLL = /ragdoll/.test(QS);
+// The job opens unseen (Jacob: "I got slaughtered" in rounds 1-3, the law's return volley from 11 m): the law
+// doesn't know the gang is in town until a shot, a blast, or one of them ends a move in the open close to a lawman,
+// and by the law's round-2 turn word has reached the sheriff anyway. Shots from hiding get +15 (Ambush). ?noambush: off
+const NOAMBUSH = /noambush/.test(QS);
 const BLOOM = /nobloom/.test(QS) ? false : HIGH || /bloom/.test(QS);
 const HDR = BLOOM ? 2.2 : 1;   // bright sources (muzzle flashes, sparks, lantern glow) are pushed past the bloom threshold
 renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? (HIGH ? 1.6 : 1.2) : 1.5));
@@ -1001,6 +1008,7 @@ function hitParts(a, t) {
   if (a.rattled) parts.push(['Rattled', -10]);
   if (a.wound === 'arm') parts.push(['Wounded Arm', -15]);
   if (deadEye.firing && a.side === 'o') parts.push(['Dead Eye', 35]);
+  if (!game.alarm && a.side === 'o' && t.side === 'l') parts.push(['Ambush', 15]);
   const p = Math.round(clamp(parts.reduce((s, x) => s + x[1], 0), 0, 95));
   return { p, parts };   // always the straight shot; a ricochet is only ever an explicit choice (see shotParts)
 }
@@ -1055,7 +1063,7 @@ function damageRoll(a, t, crit = flanked(a, t) && Math.random() < 0.5) {
 const game = {
   state: 'title', round: 1, side: 'o', sel: null, tgt: null, mode: 'move', busy: false,
   vault: 0,     // 0 untouched, 1 charge planted, 2 blown, 3 looted
-  dyn: 2, loot: 0, reinf: false, over: false, log: [], posseAt: 4, posseWave: 0, posseN: 0,   // posseAt: the round the next riders come in auto: SHOWCASE,
+  dyn: 2, loot: 0, reinf: false, over: false, alarm: NOAMBUSH, log: [], posseAt: 4, posseWave: 0, posseN: 0,   // posseAt: the round the next riders come in auto: SHOWCASE,
 };
 const deadEye = { meter: 40, on: false, marks: [], by: new Map(), firing: false };
 const enemiesOf = u => units.filter(o => o.alive && o.side !== u.side);
@@ -1066,6 +1074,22 @@ const standing = u => u.alive || (u.surrendered && !u.down);
 
 // Movement: one smooth curve through the tiles (no stop-start at each tile), quicker than before, the camera rides along.
 // Short hops into cover use the cautious crouch-walk; runs ease into the cover crouch at the end.
+// Concealment: one lawman sees a gang member who ends his move within 6 tiles, in his line of sight, with no cover from him
+function spotCheck(u) {
+  if (game.alarm) return;
+  for (const l of alive('l')) {
+    const d = Math.hypot(l.g.position.x - u.g.position.x, l.g.position.z - u.g.position.z) / TS;
+    if (d <= 6 && los(l.g.position.x, l.g.position.z, u.g.position.x, u.g.position.z) && coverAt(u.i, u.j, l.g.position.x, l.g.position.z) === 0) {
+      floatText(u, 'Spotted', '#ff9c7a'); raiseAlarm(`${nm(l)} Spots ${nm(u)}`); return;
+    }
+  }
+}
+function raiseAlarm(why) {
+  if (game.alarm) return; game.alarm = true;
+  logLine(`${why} · The Law Is Onto You`, 'l');
+  for (const l of alive('l')) floatText(l, 'Alerted', '#ff9c7a');
+  sfx('wood', 0.2, 0.9); hud.refresh();
+}
 async function moveUnit(u, path) {
   if (path.length < 2) return;
   const run = path.length > 3, dest = path[path.length - 1], intoCover = hasCover(dest[0], dest[1]);
@@ -1119,6 +1143,7 @@ async function moveUnit(u, path) {
     }, r: () => r(halt >= 0 ? halt : T) }; w.t0 = clock - from; tweens.push(w); });
     if (next <= segs) { await reactionFire(u); }
   }
+  if (u.alive && u.side === 'o') spotCheck(u);
   if (u.alive && next > segs) await reactionFire(u);
   if (camFollow === u) { camFollow = null; camChase = 0; }
   if (u.alive) setIdle(u);
@@ -1166,6 +1191,7 @@ async function shoot(a, t, mod = 0, opt = {}) {
   if (!a.alive || !shootable(t)) return false;
   const sp = opt.rico ? (ricochet(a, t) || hitParts(a, t)) : hitParts(a, t);
   const p = clamp(sp.p + mod, 0, 95);
+  if (a.side === 'o') raiseAlarm(`${nm(a)} Opens Fire`);
   // 1) Show the target and its status before anything happens
   focusOn(t); focusSpeed = 3.5;
   const FAN_PEN = 15; callout(t, a, opt.fan ? clamp(p - FAN_PEN, 0, 95) : p);
@@ -1603,6 +1629,7 @@ async function throwDynamite(u, i, j) {
   setIdle(u);
 }
 async function explode(at, radius, dmg, spare = null) {   // spare: a side the blast doesn't hurt
+  raiseAlarm('The Blast Wakes The Town');
   explosionFx(at); sfx('dynamite', 1, rnd(0.95, 1.05)); shake(0.9); hitStop(60);
   for (const p of props) if (p.alive && p.o.cover && !p.o.bank && !p.o.big && !p.o.pole) {
     const c = p.box.getCenter(new THREE.Vector3()); if (Math.hypot(c.x - at.x, c.z - at.z) < radius * TS * 0.75) { p.alive = false; debrisFx(p); }
@@ -2189,7 +2216,8 @@ async function endPlayerTurn() {
   for (const u of alive('o')) u.rattled = false;
   for (const u of alive('l')) { u.ap = 2; u.hunker = false; u.ow = false; }
   logLine(`Round ${game.round} · Lawmen`, 'h');
-  hud.refresh(); banner('Lawmen Turn', 'The law returns fire', 'law');
+  if (!game.alarm && game.round >= 2) raiseAlarm('Word Reaches The Sheriff');
+  hud.refresh(); banner('Lawmen Turn', game.alarm ? 'The law returns fire' : 'They haven\'t seen you yet', 'law');
   await wait(1400);
   await enemyTurn();
 }
@@ -2249,6 +2277,7 @@ async function posse() {
   game.posseAt = game.round + POSSE_EVERY;
   if (alive('l').length >= POSSE_CAP) return;
   const east = game.posseWave++ % 2 === 0, x = east ? 21.6 : -19.2;
+  raiseAlarm('The Posse Rides In');
   banner('Posse Rides In', east ? 'From the east road' : 'From the west road', 'law');
   sfx('horse', 0.8);
   const men = [];
@@ -2300,6 +2329,7 @@ async function aiUnit(u) {
   hud.refresh(); await wait(300);
 }
 async function enemyTurn() {
+  if (!game.alarm) { logLine('The Law Keeps Watch, Unaware', 'l'); for (const u of alive('l')) u.ap = 0; await wait(600); await startPlayerTurn(); return; }
   for (const u of alive('l')) { if (game.over) return; await aiUnit(u); if (await checkEnd()) return; }
   await wait(500);
   await startPlayerTurn();
@@ -2780,7 +2810,7 @@ function start() {
   introGoal = 0;
   wait(SHOWCASE ? 50 : 1300).then(() => {
     document.documentElement.classList.remove('sc-wait');
-    banner('Outlaw Turn', 'Round 1 · Blow the vault, grab the money'); logLine('Round 1 · Outlaws', 'h');
+    banner('Outlaw Turn', game.alarm ? 'Round 1 · Blow the vault, grab the money' : 'Round 1 · Unseen: Shots from hiding +15'); logLine('Round 1 · Outlaws', 'h');
     select(units.find(u => u.id === 'kid'));
     if (game.auto) autoOutlaws();
   });
@@ -2944,7 +2974,7 @@ window.__dmh = {
   act, endTurn: () => endPlayerTurn(), skipIntro() { cam.intro = 0; introGoal = 0; }, look(y, p) { cam.yaw = y; cam.pitch = p; },
   setCam(p, l) { manual = true; camera.position.set(...p); camera.lookAt(...l); }, hitChance,
   tiles: { tx, tz, ti, tj, K, blocked, coverOf, NX, NZ, hasCover, door: () => doorTile, reach },
-  checkSurrender, checkEnd, ragdoll: RAGDOLL,
+  checkSurrender, checkEnd, ragdoll: RAGDOLL, spotCheck,
   tapTile(i, j) { const v = new THREE.Vector3(tx(i), 0, tz(j)).project(camera); tapGround((v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight); },
   auto(on) { game.auto = on; if (on && game.side === 'o' && !game.busy) autoOutlaws(); },
   prof(n) { const ts = []; let h0 = performance.memory ? performance.memory.usedJSHeapSize : 0, alloc = 0, last = h0; for (let i = 0; i < n; i++) { const t0 = performance.now(); step(1 / 60); hud.place(); ts.push(performance.now() - t0); if (performance.memory) { const h = performance.memory.usedJSHeapSize; if (h > last) alloc += h - last; last = h; } } ts.sort((a, b) => a - b); return { med: +ts[n >> 1].toFixed(2), p95: +ts[(n * 0.95) | 0].toFixed(2), max: +ts[n - 1].toFixed(2), allocKBperFrame: +(alloc / n / 1024).toFixed(1), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, mixers: units.length, sprites: sprites.length, chunks: chunks.length, tweens: tweens.length }; },

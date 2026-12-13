@@ -364,6 +364,27 @@ export async function run() {
       ok('A surrendered man can still be shot', D.hitParts(c, s).p > 0, D.hitParts(c, s));
     }
   }
+  // ---- The job opens unseen: no law fire until he's alerted; shots from hiding +15; spotted in the open up close ----
+  { const g = D.game, c = U('cole'), l = D.units.find(u => u.side === 'l' && u.alive && !u.surrendered);
+    park(); await tick(5);
+    for (const u of D.units) if (u.side === 'l') u.surrendered = false;
+    c.alive = true; c.down = false; l.alive = true; l.down = false;
+    g.alarm = false; place(c, 5, 10); place(l, 9, 10); await tick(2);
+    ok('A shot from hiding gets Ambush +15', part(c, l, 'Ambush') === 15, D.hitParts(c, l).parts);
+    D.spotCheck(c);
+    ok('Ending a move in the open within 6 tiles of a lawman gets him spotted', g.alarm === true, null);
+    ok('Once spotted, no more Ambush', part(c, l, 'Ambush') === undefined, D.hitParts(c, l).parts);
+    g.alarm = false; place(l, 17, 10); await tick(2); D.spotCheck(c);
+    ok('Out past 6 tiles he stays unseen', g.alarm === false, null);
+    // a whole law turn while unaware: nobody moves or shoots
+    const hp = D.units.filter(u => u.side === 'o' && u.alive).map(u => u.hp), pos = D.units.filter(u => u.side === 'l' && u.alive).map(u => u.i + ',' + u.j).join(' ');
+    const nLog = g.log.length; g.round = 1; g.side = 'o'; g.busy = false; g.over = false; g.posseAt = 99; g.vault = 0;
+    await until(D.endTurn());
+    const lawLines = g.log.slice(nLog).map(x => x.text).filter(t => /Shoots At|Moves|Quick Draw/.test(t) && !/^(Cole|Mae|Kid|Elias)/.test(t));
+    ok('Unaware, the law holds still for its turn: no shots, no moves', !lawLines.length && D.units.filter(u => u.side === 'l' && u.alive).map(u => u.i + ',' + u.j).join(' ') === pos, lawLines);
+    ok('Unaware, nobody in the gang is hurt', D.units.filter(u => u.side === 'o' && u.alive).map(u => u.hp).join() === hp.join(), null);
+    ok('By the law\'s round-2 turn the alarm is up regardless', await (async () => { g.side = 'o'; g.busy = false; await until(D.endTurn()); return g.alarm; })(), g.log.slice(-4).map(x => x.text));
+  }
   // ---- Combat log and buttons ----
   ok('The combat log names shooter, target, odds and result', D.game.log.some(l => /^Cole Shoots At Sheriff Hale \(\d+%\): (Miss|Hit|Critical|Head Shot)/.test(l.text)), D.game.log.slice(-3).map(l => l.text));
   ok('The combat log records moves, dynamite and the posse', ['Moves', 'Throws Dynamite', 'Posse Rides In'].every(w => D.game.log.some(l => l.text.includes(w))), null);
