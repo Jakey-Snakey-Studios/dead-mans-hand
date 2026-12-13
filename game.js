@@ -10,8 +10,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.6.5';
+export const VERSION = '0.6.6';
 export const CHANGES = [
+  ['0.6.6', 'Sound is back (0.6.4 and 0.6.5 played nothing).'],
   ['0.6.5', 'Real ragdoll deaths: a man who is shot goes limp under physics, pushed away from the shot (harder for rifles, buckshot and dynamite), knees buckling, landing against whatever is there.'],
   ['0.6.4', 'Smooth movement: one easy speed curve from start to stop, no stutter at each tile, legs matched to the ground (no more skating or rubber-banding on rifle men).',
     'Real Wild West guns: a black-powder .44 revolver, Marlin and Winchester lever rifles and a 20-gauge, with a real hammer cock and lever. No more double shots.',
@@ -220,7 +221,7 @@ function audioInit() {
   if (audio.ctx) { if (audio.ctx.state === 'suspended') audio.ctx.resume(); return; }
   try { audio.ctx = new AC(); } catch (e) { return; }
   const C = audio.ctx;
-  const comp = C.createDynamicsCompressor(); comp.threshold.value = -8; comp.ratio.value = 3; comp.attack.value = 0.006;   // lets the crack of a shot through comp.release.value = 0.25; comp.connect(C.destination);
+  const comp = C.createDynamicsCompressor(); comp.threshold.value = -8; comp.ratio.value = 3; comp.attack.value = 0.006; comp.release.value = 0.25; comp.connect(C.destination);   // gentle: lets the crack of a shot through
   audio.master = C.createGain(); audio.master.gain.value = 0.85; audio.master.connect(comp);
   // Echo bus: the shot slaps off the false fronts on both sides of the street, then rolls away down the valley
   // Two spaces: 'tight' (between the false fronts: quick hard slap-back off both walls) and 'open' (out in the street

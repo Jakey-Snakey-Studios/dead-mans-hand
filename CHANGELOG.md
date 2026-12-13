@@ -1,5 +1,8 @@
 # Dead Man's Hand Changelog
 
+## 0.6.6 (Dec 12, 2026)
+- **Sound is back.** 0.6.4 put a code comment in the middle of the line that connects the mixer to the speakers, so the rest of that line (the connection) became part of the comment and nothing reached the output in 0.6.4 and 0.6.5. Restored.
+
 ## 0.6.5 (Dec 12, 2026)
 Ragdoll:
 - **Real ragdoll deaths.** A man who is killed now goes limp under physics instead of playing a canned fall: a small built-in Verlet body (15 joints, braced torso, gravity, ground friction, collision with crates, troughs, porches and walls; no library, still offline). The shot shoves him away from the shooter, harder for rifles, buckshot and dynamite, and the hit decides what moves first: a head shot snaps the head back, a chest shot drives the shoulders, a gut shot folds him at the hips, a leg shot takes that leg out from under him. Muscle holds for a moment and then lets go, so his knees buckle and he crumples. The back stays stiff (no folding in half); knees and elbows fold. He kicks up dust where he lands, comes to rest in about a second and a half, and the blood pools under his hips.
