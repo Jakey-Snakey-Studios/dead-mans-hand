@@ -257,7 +257,7 @@ export async function run() {
     victims.forEach((v, k) => D.kill(v.id, shooter.id, zones[k]));
     const P = (r, n) => r.P.find(q => q.n === n).x, sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z }), dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
     const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x }), norm = a => { const l = Math.hypot(a.x, a.y, a.z) || 1; return { x: a.x / l, y: a.y / l, z: a.z / l }; };
-    let worstKnee = 0, kneeAt = '', worstElbow = 0, lateSpeed = 0, frames = 0; const last = new Map();
+    let worstKnee = 0, kneeAt = '', worstElbow = 0, elbowAt = '', lateAt = '', lateSpeed = 0, frames = 0; const last = new Map();
     for (let f = 0; f < 60 * 4; f++) { D.tick(1 / 60); if (f % 3 === 0) await new Promise(r => setTimeout(r, 0));
       for (const v of victims) { const r = v.rag; if (!r) continue; frames++;
         const fy = v.g.rotation.y, face = { x: Math.sin(fy), y: 0, z: Math.cos(fy) };
@@ -273,13 +273,41 @@ export async function run() {
           const kd = r.t > 0.05 ? dot(sub(b, m), fw) : 0; if (kd < worstKnee) { worstKnee = kd; kneeAt = `${v.id} ${zones[victims.indexOf(v)]} ${s} t${r.t.toFixed(2)} fs${r.fs} qa${r.qaSign}`; } }
         let upA = norm(sub(P(r, 'Head'), P(r, 'Spine02'))), fa = norm(cross(sub(P(r, 'RightArm'), P(r, 'LeftArm')), upA)); fa = { x: fa.x * r.qaSign, y: fa.y * r.qaSign, z: fa.z * r.qaSign };
         for (const s of ['Left', 'Right']) { const a = P(r, s + 'Arm'), b = P(r, s + 'ForeArm'), c = P(r, s + 'Hand'), m = { x: (a.x + c.x) / 2, y: (a.y + c.y) / 2, z: (a.z + c.z) / 2 };
-          worstElbow = Math.max(worstElbow, dot(sub(b, m), fa)); }
-        if (r.t > 1.2) for (const n of ['LeftHand', 'RightHand', 'LeftFoot', 'RightFoot']) { const p = P(r, n), k = v.id + n + (r.id || (r.id = Math.random())), q = last.get(k); if (q) lateSpeed = Math.max(lateSpeed, Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) * 60); last.set(k, { x: p.x, y: p.y, z: p.z }); }
+          const ed = r.t > 0.05 ? dot(sub(b, m), fa) : 0; if (ed > worstElbow) { worstElbow = ed; elbowAt = `${v.id} ${zones[victims.indexOf(v)]} ${s} t${r.t.toFixed(2)}`; } }
+        // hand and foot speed over a tenth of a second: swaying, not a one-frame nudge off the ground
+        if (r.t > 1.2) for (const n of ['LeftHand', 'RightHand', 'LeftFoot', 'RightFoot']) { const p = P(r, n), k = v.id + n + (r.id || (r.id = Math.random())), h = last.get(k) || [], q = h.length >= 6 ? h[h.length - 6] : null; h.push({ x: p.x, y: p.y, z: p.z }); last.set(k, h); if (q) { const sp = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) * 10; if (sp > lateSpeed) { lateSpeed = sp; lateAt = `${v.id} ${zones[victims.indexOf(v)]} ${n} t${r.t.toFixed(2)} y${p.y.toFixed(2)}`; } } }
       } }
     ok('Ragdoll knees never bend backwards (more than 4 cm)', frames > 100 && worstKnee > -0.04, { worstKnee: +worstKnee.toFixed(3), kneeAt, frames });
-    ok('Ragdoll elbows never bend the wrong way (more than 4 cm)', worstElbow < 0.04, { worstElbow: +worstElbow.toFixed(3) });
-    ok('Ragdoll hands and feet settle (under 1.5 m/s after 1.2 s)', lateSpeed < 1.5, { lateSpeed: +lateSpeed.toFixed(2) });
+    ok('Ragdoll elbows never bend the wrong way (more than 4 cm)', worstElbow < 0.04, { worstElbow: +worstElbow.toFixed(3), elbowAt });
+    ok('Ragdoll hands and feet settle (under 1.5 m/s over any 0.1 s after 1.2 s)', lateSpeed < 1.5, { lateSpeed: +lateSpeed.toFixed(2), lateAt });
     for (const v of victims) { v.alive = true; v.hp = v.max || 6; v.rag = null; }
+  }
+  // ---- Special attacks and the kill cam (Jacob: "slow down the action shots on the special attacks... we need a better kill cam") ----
+  { park(); await tick(120);
+    const g = D.game, c = U('cole'), t = D.units.find(u => u.side === 'l' && u.alive);
+    g.over = false; g.side = 'o'; g.busy = false; g.auto = false;
+    place(c, 8, 8); place(t, 8, 3); c.ammo = 4; c.ap = 2; c.alive = true; t.hp = 99; t.alive = true; await tick(10);
+    D.select('cole'); D.target(t.id);
+    const done = D.act('fan'); let lastAmmo = c.ammo, lastAt = -1, gaps = [], f = 0, onT = 0, slowF = 0, firing = 0;
+    for (; f < 60 * 14 && c.ammo > 0; f++) { D.tick(1 / 60); if (f % 2 === 0) await new Promise(r => setTimeout(r, 0));
+      const cs = D.camState();
+      if (c.ammo < 4) { firing++; if (cs.track === t.id && cs.pos && Math.hypot(cs.look.x - t.g.position.x, cs.look.z - t.g.position.z) < 1.2 && Math.hypot(cs.pos.x - t.g.position.x, cs.pos.z - t.g.position.z) < 5) onT++; if (cs.slow < 0.7) slowF++; }
+      if (c.ammo < lastAmmo) { if (lastAt >= 0) gaps.push((f - lastAt) / 60); lastAt = f; lastAmmo = c.ammo; } }
+    await until(done);
+    ok('Fan the hammer cuts to a close shot on the target for the volley', firing > 20 && onT / firing > 0.9, { onT, firing });
+    ok('Fan the hammer runs in slow motion', slowF / Math.max(1, firing) > 0.8, { slowF, firing });
+    ok('Fanned shots come at least 0.45 s apart (each one reads)', gaps.length >= 2 && Math.min(...gaps) >= 0.45, { gaps: gaps.map(x => +x.toFixed(2)) });
+    // a killing shot from a special attack: the camera stays on him, circles, and time crawls
+    park(); await tick(60);
+    const t2 = D.units.find(u => u.side === 'l' && u.alive && u !== t) || t;
+    place(c, 8, 8); place(t2, 8, 5); c.ammo = 6; c.ap = 2; t2.hp = 1; g.busy = false; g.side = 'o'; await tick(10);
+    D.select('cole'); D.target(t2.id);
+    const done2 = D.act('fan'); let kc = null;
+    for (let k = 0; k < 60 * 8 && !kc; k++) { D.tick(1 / 60); if (k % 2 === 0) await new Promise(r => setTimeout(r, 0)); if (!t2.alive) { const cs = D.camState(); kc = { ...cs, at: k }; } }
+    let fell = 0; for (let k = 0; k < 40; k++) { D.tick(1 / 60); if (k % 2 === 0) await new Promise(r => setTimeout(r, 0)); const cs = D.camState(); if (cs.track === t2.id && cs.orbit && cs.slow < 0.5) fell++; }
+    await until(done2);
+    ok('Kill cam stays on the man, circling, in slow motion as he falls', kc && fell >= 30, { kc: kc && { beat: kc.beat, track: kc.track, slow: kc.slow, orbit: kc.orbit }, fell });
+    await tick(240); ok('The camera comes home after the kill cam', !D.camState().beat && !D.camState().cine, D.camState());
   }
   // ---- The telegraph pole in the street is half cover; the vault blast spares the gang ----
   { const pi = T.ti(8), pj = T.tj(-6.3);

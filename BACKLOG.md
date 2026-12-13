@@ -103,3 +103,5 @@ Jacob asked "let's add more". Pick any; each is a MINOR version.
 - [x] Graphics: punchier light and contrast, saturated props, dry earth and burnt grass in the street, ruts, hoofprints and straw, grass tufts; the tall orange glow is gone; readable lawman tags (names only on the target); team-coloured light under every man; closer default camera — 0.2.0
 - [x] Flow: quicker turns and banners, lawmen turn runs faster, shorter shot holds, click-to-move on desktop with hover preview, move preview says Move/Dash, cover and how many lawmen can see you there; move area drawn as clean borders with cover bars — 0.2.0
 - [x] Town build-out: the street runs on at both ends (assay office, livery, hotel, barber), horses at more rails, lanterns, poker table, wagons, cacti and a telegraph line — 0.2.0
+- [x] (0.6.18) Ragdoll arms and legs calmer; vault blast spares the gang; telegraph pole is cover; balance pass (+1 outlaw health, balance harness)
+- [x] (0.6.19) Special attacks in slow motion on the target; better kill cam

@@ -10,8 +10,11 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.6.18';
+export const VERSION = '0.6.19';
 export const CHANGES = [
+  ['0.6.19', 'Special attacks (Fan The Hammer, Both Barrels, Dead Eye, Quickdraw): once the gun is up the camera cuts to a close shot of the target and time slows, so every shot lands on screen; fanned shots come one at a time, about 0.7 s apart',
+    'Better kill cam: when a shot kills, time drops to a crawl and the camera stays close on him, slowly circling as he goes down (after a special attack it keeps the same shot; otherwise it swings in low and close)',
+    'Ragdolls settle sooner: no twitching on the ground, and every body is at rest within 3.5 s'],
   ['0.6.18', 'Ragdolls calmer: knees only bend forward and elbows only back, hands and feet stop swinging once he is down, and a dead man no longer keeps sliding',
     'The vault blast no longer hurts the gang (they set it); it still catches lawmen at the door',
     'The telegraph pole in the street is half cover',
@@ -1126,6 +1129,9 @@ async function shoot(a, t, mod = 0, opt = {}) {
   for (let n = 0; n < 30 && camOverride && cam.bk < 1; n++) await wait(30);
   if (camOverride && !opt.quick) await wait(120);
   if (!a.alive) { a.aimGoal = 0; return false; }
+  // special attacks: cut to the target and slow time for the whole volley, so every shot reads
+  const special = a.side === 'o' && (opt.fan || opt.both || opt.quick || deadEye.firing);
+  if (special) { if (targetCam(a, t)) await wait(opt.quick ? 90 : 200); slowmo(opt.fan ? 0.5 : 0.38, opt.fan ? Math.max(1, a.ammo) * 0.72 + 0.6 : 1.1); }
   // 3) Fire. Fanning the hammer fires every round left, fast, each one wilder; both barrels is one big blast.
   const shots = opt.fan ? Math.max(1, a.ammo) : 1;
   let killed = false, result; const tally = { n: 0, hits: 0, dmg: 0, crit: false, head: false };
@@ -1184,7 +1190,7 @@ async function shoot(a, t, mod = 0, opt = {}) {
       if (a.side === 'o') tip('rattled', 'Near Miss: A Rattled Man Takes −10 Aim On His Next Shot');
       else tip('rattled2', 'Near Miss: You Are Rattled (−10 Aim On Your Next Shot)');
     }
-    if (opt.fan && n < shots - 1) { callout(t, a, pN, result); await wait(240); }
+    if (opt.fan && n < shots - 1) { callout(t, a, pN, result); await wait(special ? 300 : 240); }   // (in slow motion: one shot at a time, clearly)
   }
   callout(t, a, p, result);
   if (tally.n) {
@@ -1316,7 +1322,7 @@ function ragStep(u, dt) {
   for (let s = 0; s < n; s++) {
     R.t += h; const tone = Math.max(0, (R.anim ? 0.7 : 0.55) * Math.exp(-R.t / (R.anim ? 0.45 : 0.3)));
     const push = R.t < 0.22 && !R.anim ? (1 - R.t / 0.22) * h * h : 0;
-    const late = R.t > 0.9 ? Math.max(0.9, 1 - (R.t - 0.9) * 0.12) : 1;   // once he's down, the body loses its last motion: no slow sliding or sitting up
+    const late = R.t > 0.9 ? Math.max(0.8, 1 - (R.t - 0.9) * 0.25) : 1;   // once he's down, the body loses its last motion: no slow sliding or sitting up
     for (const q of P) { const limb = q.r < 0.065, k = (limb ? (R.t > 0.8 ? 0.95 : 0.985) : 0.995) * late;   // hands, feet, forearms and shins lose speed faster (much faster once he's down): no flailing or swaying legs
       const vx = q.x.x - q.p.x, vy = q.x.y - q.p.y, vz = q.x.z - q.p.z; q.p.copy(q.x); q.x.x += vx * k; q.x.y += vy * k - 9.8 * h * h; q.x.z += vz * k; }
     if (push) for (const i of R.pushOn) P[i].x.addScaledVector(R.push, push);
@@ -1332,7 +1338,7 @@ function ragStep(u, dt) {
   let mv = 0; for (const q of P) mv = Math.max(mv, q.x.distanceTo(q.p) / h);
   const chest = P[RAGI.Spine02].x;
   if (!R.landed && chest.y < 0.32) { R.landed = true; dustFx(new THREE.Vector3(chest.x, 0, chest.z)); sfx('wood', 0.3, rnd(0.5, 0.65), chest); }
-  R.still = mv < 0.12 && R.t > 1 ? R.still + dt : 0; if (R.still > 0.5) R.sleep = true;
+  R.still = mv < 0.12 && R.t > 1 ? R.still + dt : 0; if (R.still > 0.5 || R.t > 3.5) R.sleep = true;   // and never longer than 3.5 s: no twitching on the ground
   ragPose(u);
 }
 function stick(a, b, l, k) {
@@ -2316,25 +2322,45 @@ function shotCamTry(a, t, big, attempt) {
   const o = camOverride; camOverride = null;
   return setShotCam(o);
 }
-// Kill cam: glide (no cut) to a close angle on the man going down, slowly circle him as he falls (Hard West 2,
-// RDR2), keep his body in frame, and ease time down to a crawl and back
+// Special attacks (Jacob: "slow down the action shots on the special attacks to get all the shots clearly out and the
+// camera on the target properly"): once the gun is up, cut to the target, close and from the shooter's side, so the
+// shots come at him through the frame and every hit lands on screen (shot, reverse shot: Hard West 2, Zero Company)
+function targetCam(a, t) {
+  const dx = t.g.position.x - a.g.position.x, dz = t.g.position.z - a.g.position.z, d = Math.hypot(dx, dz) || 1, fx = dx / d, fz = dz / d, rx = -fz, rz = fx;
+  const look = new THREE.Vector3(t.g.position.x, t.h * 0.6, t.g.position.z), s0 = Math.random() < 0.5 ? 1 : -1;
+  // from the shooter's side first; if his cover hides him from there, side-on; last, a high close angle over him
+  for (const [sd, back, side, h, loose] of [[s0, 2.5, 2.0, 1.35], [-s0, 2.5, 2.0, 1.35], [s0, 3.4, 2.6, 2.0], [-s0, 3.4, 2.6, 2.0], [s0, 0.6, 3.2, 1.6], [-s0, 0.6, 3.2, 1.6],
+    [s0, 2.2, 2.2, 3.4, true], [-s0, 2.2, 2.2, 3.4, true]]) {
+    const pos = new THREE.Vector3(t.g.position.x - fx * Math.min(back, d * 0.6) + rx * side * sd, h, t.g.position.z - fz * Math.min(back, d * 0.6) + rz * side * sd);
+    if (setShotCam({ pos, look, dolly: new THREE.Vector3(fx * 0.35, -0.1, fz * 0.35), t0: clock, dur: 4, fov: 40, track: t, beat: 'target', loose })) {
+      cam.ovFresh = true; cam.tr = null; document.body.classList.add('cine'); return true; }
+  }
+  return false;
+}
+// Kill cam (Jacob: "we need a better kill cam"): already close on him from a special attack, stay on him and start a
+// slow circle as he goes down; otherwise swing in low and close (no cut) and circle him as he falls (Hard West 2, RDR2).
+// Either way time drops to a crawl for the hit and the fall, and the body stays in frame
 function killCam(a, t) {
+  if (onBeat('target') && camOverride.track === t) {
+    const o = camOverride; o.orbit = (Math.random() < 0.5 ? 1 : -1) * 0.24; o.orbit0 = clock; o.dur = Math.max(o.dur, clock - o.t0 + 2.5);
+    o.beat = 'kill'; slowmo(0.2, 1.6); return;
+  }
   const dx = t.g.position.x - a.g.position.x, dz = t.g.position.z - a.g.position.z, d = Math.hypot(dx, dz) || 1;
   const fx = dx / d, fz = dz / d, side = Math.random() < 0.5 ? 1 : -1;
   const look = new THREE.Vector3(t.g.position.x + fx * 0.6, 0.75, t.g.position.z + fz * 0.6);
   let ok = false;
-  for (const [sd, back, h] of [[side, 3.4, 1.3], [-side, 3.4, 1.3], [side, 2.6, 2.4], [-side, 2.6, 2.4]]) {
+  for (const [sd, back, h] of [[side, 2.9, 1.05], [-side, 2.9, 1.05], [side, 2.6, 2.2], [-side, 2.6, 2.2], [side, 3.6, 3.0], [-side, 3.6, 3.0]]) {
     const p = new THREE.Vector3(t.g.position.x - fz * back * sd + fx * 1.2, h, t.g.position.z + fx * back * sd + fz * 1.2);
     // pick a circling direction that keeps posts and walls out of the shot for the whole hold
     const dol = new THREE.Vector3(fx * 0.4, -0.35, fz * 0.4), end = p.clone().add(dol);
     const orb = [0.22 * sd, -0.22 * sd, 0].find(w => { for (const tt of [1, 2, 3]) { const a = w * tt, c = Math.cos(a), sn = Math.sin(a), rx = end.x - look.x, rz = end.z - look.z;
       if (!camClear(_tv.set(look.x + rx * c - rz * sn, end.y, look.z + rx * sn + rz * c), look)) return false; } return true; });
     if (orb === undefined) continue;
-    if (setShotCam({ pos: p, look, dolly: dol, t0: clock, dur: 2.2, fov: 42, track: t, orbit: orb })) { ok = true; break; }
+    if (setShotCam({ pos: p, look, dolly: dol, t0: clock, dur: 2.6, fov: 40, track: t, orbit: orb, beat: 'kill' })) { ok = true; break; }
   }
   if (!ok) return;          // keep the shot camera already up
   document.body.classList.add('cine');
-  slowmo(0.28, 1.0);
+  slowmo(0.24, 1.4);
 }
 function slowmo(k, sec) { slowK = k; slowT = sec; slowAge = 0; }
 // Camera beats (after Star Wars Zero Company and XCOM 2): short, skippable set-ups that land on what changed in the
@@ -2412,7 +2438,7 @@ function placeCamera(dt) {
     _cp.copy(o.pos).addScaledVector(o.dolly, e); _ovL.copy(o.look);
     if (o.track && o.track.rag) { const hp = o.track.rag.P[RAGI.Hips].x; _ovL.lerp(_tv.set(hp.x, Math.max(0.35, hp.y + 0.15), hp.z), 0.85); }  // keep the falling body framed
     if (o.follow) _ovL.lerp(_tv.set(o.follow.g.position.x, 1.1, o.follow.g.position.z), 0.9);   // pan with a running man
-    if (o.orbit) { const a = o.orbit * (clock - o.t0), c = Math.cos(a), sn = Math.sin(a), rx = _cp.x - _ovL.x, rz = _cp.z - _ovL.z; _cp.x = _ovL.x + rx * c - rz * sn; _cp.z = _ovL.z + rx * sn + rz * c; }
+    if (o.orbit) { const a = o.orbit * Math.max(0, clock - (o.orbit0 ?? o.t0)), c = Math.cos(a), sn = Math.sin(a), rx = _cp.x - _ovL.x, rz = _cp.z - _ovL.z; _cp.x = _ovL.x + rx * c - rz * sn; _cp.z = _ovL.z + rx * sn + rz * c; }
     if (!cam.ovP || cam.bk < 0.02 || cam.ovFresh) { cam.ovP = (cam.ovP || new THREE.Vector3()).copy(_cp); cam.ovLook = (cam.ovLook || new THREE.Vector3()).copy(_ovL); cam.ovFov = o.fov || 50; cam.ovFresh = false; cam.tr = null; }
     else if (cam.tr) {   // swing from one set-up to the next: an eased 0.7 s move that arcs up over the action, never a whip
       const tr = cam.tr; tr.t += rdt; const k = clamp(tr.t / 0.7, 0, 1), e = k * k * (3 - 2 * k);
@@ -2815,7 +2841,7 @@ window.__dmh = {
   go(id, i, j) { const u = units.find(x => x.id === id); if (game.sel !== u) select(u); game.mode = 'move'; drawTiles(); if (game.side !== 'o' || game.busy || u.ap <= 0 || !curReach || !inGrid(i, j) || !isFinite(curReach.dist[K(i, j)]) || (i === u.i && j === u.j)) return Promise.resolve(false); return commitMove(u, i, j).then(() => true); },
   reachOf(id) { const u = units.find(x => x.id === id), one = u.move || 6; return reach(u, u.ap >= 2 ? one * 2 : one); },   // { dist, prev } (prev: the step before each tile on its path)
   posse: () => posse(), newRound: () => startPlayerTurn(),
-  camState: () => ({ beat: camOverride && camOverride.beat || null, cine: document.body.classList.contains('cine'), fov: camOverride ? camOverride.fov : camera.fov, pos: camOverride ? { x: camOverride.pos.x, y: camOverride.pos.y, z: camOverride.pos.z } : null, look: camOverride ? { x: _ovL.x, y: _ovL.y, z: _ovL.z } : null }), horses: () => horseTile(), objective: id => objectiveAction(units.find(x => x.id === id)),
+  camState: () => ({ slow: slowT > 0 ? slowK : 1, orbit: camOverride && camOverride.orbit || 0, track: camOverride && camOverride.track ? camOverride.track.id : null, beat: camOverride && camOverride.beat || null, cine: document.body.classList.contains('cine'), fov: camOverride ? camOverride.fov : camera.fov, pos: camOverride ? { x: camOverride.pos.x, y: camOverride.pos.y, z: camOverride.pos.z } : null, look: camOverride ? { x: _ovL.x, y: _ovL.y, z: _ovL.z } : null }), horses: () => horseTile(), objective: id => objectiveAction(units.find(x => x.id === id)),
   throwAt: (id, i, j) => throwDynamite(units.find(x => x.id === id), i, j), get clock() { return clock; },
   aimW: id => units.find(u => u.id === id).aimW,
   dbg: () => ({ clock, timers: timers.map(t => +(t.t - clock).toFixed(2)), tweens: tweens.length, cam: !!camOverride, follow: !!camFollow, callout: calloutOn && calloutOn.name, slowT, hit: hitStopT, fast: game.fast }),

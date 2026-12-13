@@ -3,6 +3,12 @@
 
 
 
+## 0.6.19 (Dec 13, 2026)
+- Special attacks (Jacob: "slow down the action shots on the special attacks to get all the shots clearly out and the camera on the target properly"): Fan The Hammer, Both Barrels, Dead Eye and Quickdraw show the outlaw bringing his gun up, then cut to a close shot of the target from the shooter's side (side-on or a high close angle when his cover blocks that) and run in slow motion. Fanned shots are spaced 0.7 to 0.8 s apart in real time, so each one can be counted.
+- Kill cam (Jacob: "we need a better kill cam"): on a killing shot, time drops to 0.2 to 0.24 speed. Already close on him from a special attack, the camera keeps that shot and starts a slow circle as he falls; otherwise it swings in lower (1 m) and closer than before. Either way it tracks the body until it lands.
+- Ragdolls: motion bleeds off harder once he is down, and every body is at rest by 3.5 s (one test fall kept a foot moving 2 m/s on the ground).
+- Mechanics test: 82 checks, adding the fan's close shot on the target, its slow motion, the gap between shots, the kill cam staying on the man (circling, slowed) and the camera coming home. The limb-settling check now measures over 0.1 s, so it catches swaying but not a one-frame nudge off the ground.
+
 ## 0.6.18 (Dec 13, 2026)
 - Ragdolls (Jacob: "the arms and legs still get a little too funny"): knees and elbows are now hinges (a knee keeps the side it was bent to when he died, an elbow only bends back), hands, feet, forearms and shins lose speed faster and much faster once he is down, and the whole body bleeds off its last motion after about a second, so nobody slides or sways on the ground.
 - The vault blast spares the gang (Jacob: "I don't think we do"); lawmen beside the door still get hurt.
