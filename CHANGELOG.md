@@ -3,6 +3,13 @@
 
 
 
+## 0.6.18 (Dec 13, 2026)
+- Ragdolls (Jacob: "the arms and legs still get a little too funny"): knees and elbows are now hinges (a knee keeps the side it was bent to when he died, an elbow only bends back), hands, feet, forearms and shins lose speed faster and much faster once he is down, and the whole body bleeds off its last motion after about a second, so nobody slides or sways on the ground.
+- The vault blast spares the gang (Jacob: "I don't think we do"); lawmen beside the door still get hurt.
+- The telegraph pole in the street is half cover (Jacob: "that pole is cover"). Poles don't get shot away or blown up.
+- Balance pass, measured with a new harness (`tools/qa/balance.js`: plays whole jobs with the bot outlaws and reads the combat log). Baseline 20 jobs: the gang won 4, often wiped out by round 3 at one or two hits each. Changes: the vault blast and pole above, and +1 health for each outlaw (Cole 8, Mae 6, Kid 6, Elias 8). After: 8 of 20, average 5.5 rounds. The bot plants the charge in the open on round 1, which a player won't, so real odds are better.
+- Mechanics test: 77 checks, adding knees, elbows and limbs settling in four kinds of death, the pole as cover and the vault blast sparing the gang.
+
 ## 0.6.17 (Dec 13, 2026)
 - Camera 3, after Star Wars Zero Company (Jacob: "some additional camera work to close out rounds, focus on reinforcements"). Four short, skippable camera beats that land on what changed:
   - Round close: each new round opens on a high wide look over everyone still standing, sliding slowly across, swinging the other way each round, with a "Round N" banner giving outlaws and lawmen left and "Riders Next Round" when they are due.

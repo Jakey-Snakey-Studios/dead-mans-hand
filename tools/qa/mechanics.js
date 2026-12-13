@@ -250,6 +250,48 @@ export async function run() {
     ok('A tap skips the round look', hit && !afterSkip.beat, afterSkip);
     g.fast = 1;
   }
+  // ---- Ragdolls: knees never bend backwards, elbows never forwards, and limbs settle instead of flailing ----
+  { park(); await tick(180);   // let earlier tests' runs, ride-ins and turns finish first
+    const shooter = U('cole'), victims = D.units.filter(u => u.side === 'l' && u.alive).slice(0, 4), zones = ['chest', 'head', 'gut', 'leg'];
+    victims.forEach((v, k) => { place(v, 4 + k * 5, 6); v.g.rotation.y = 0; v.faceTo = undefined; }); place(shooter, 6, 10); await tick(10);
+    victims.forEach((v, k) => D.kill(v.id, shooter.id, zones[k]));
+    const P = (r, n) => r.P.find(q => q.n === n).x, sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z }), dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+    const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x }), norm = a => { const l = Math.hypot(a.x, a.y, a.z) || 1; return { x: a.x / l, y: a.y / l, z: a.z / l }; };
+    let worstKnee = 0, kneeAt = '', worstElbow = 0, lateSpeed = 0, frames = 0; const last = new Map();
+    for (let f = 0; f < 60 * 4; f++) { D.tick(1 / 60); if (f % 3 === 0) await new Promise(r => setTimeout(r, 0));
+      for (const v of victims) { const r = v.rag; if (!r) continue; frames++;
+        const fy = v.g.rotation.y, face = { x: Math.sin(fy), y: 0, z: Math.cos(fy) };
+        // body frames from the points, signed by which way he faced
+        let up = norm(sub(P(r, 'Spine02'), P(r, 'Hips'))), fw = norm(cross(sub(P(r, 'RightUpLeg'), P(r, 'LeftUpLeg')), up));
+        // the sign is settled on the first frame of each ragdoll (while he still faces his way) and kept after
+        // forward = the side his knees were bent to as the ragdoll took over (or, legs straight, the way he faced then):
+        // the game keeps it as r.fs. This checks each knee holds that side the whole fall; the contact sheets are the
+        // check that the side is right (a recorded death can turn him, so where he faces later is no guide)
+        if (!r.qaSign) r.qaSign = r.fs || (dot(fw, face) < 0 ? -1 : 1);
+        fw = { x: fw.x * r.qaSign, y: fw.y * r.qaSign, z: fw.z * r.qaSign };
+        for (const s of ['Left', 'Right']) { const a = P(r, s + 'UpLeg'), b = P(r, s + 'Leg'), c = P(r, s + 'Foot'), m = { x: (a.x + c.x) / 2, y: (a.y + c.y) / 2, z: (a.z + c.z) / 2 };
+          const kd = r.t > 0.05 ? dot(sub(b, m), fw) : 0; if (kd < worstKnee) { worstKnee = kd; kneeAt = `${v.id} ${zones[victims.indexOf(v)]} ${s} t${r.t.toFixed(2)} fs${r.fs} qa${r.qaSign}`; } }
+        let upA = norm(sub(P(r, 'Head'), P(r, 'Spine02'))), fa = norm(cross(sub(P(r, 'RightArm'), P(r, 'LeftArm')), upA)); fa = { x: fa.x * r.qaSign, y: fa.y * r.qaSign, z: fa.z * r.qaSign };
+        for (const s of ['Left', 'Right']) { const a = P(r, s + 'Arm'), b = P(r, s + 'ForeArm'), c = P(r, s + 'Hand'), m = { x: (a.x + c.x) / 2, y: (a.y + c.y) / 2, z: (a.z + c.z) / 2 };
+          worstElbow = Math.max(worstElbow, dot(sub(b, m), fa)); }
+        if (r.t > 1.2) for (const n of ['LeftHand', 'RightHand', 'LeftFoot', 'RightFoot']) { const p = P(r, n), k = v.id + n + (r.id || (r.id = Math.random())), q = last.get(k); if (q) lateSpeed = Math.max(lateSpeed, Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) * 60); last.set(k, { x: p.x, y: p.y, z: p.z }); }
+      } }
+    ok('Ragdoll knees never bend backwards (more than 4 cm)', frames > 100 && worstKnee > -0.04, { worstKnee: +worstKnee.toFixed(3), kneeAt, frames });
+    ok('Ragdoll elbows never bend the wrong way (more than 4 cm)', worstElbow < 0.04, { worstElbow: +worstElbow.toFixed(3) });
+    ok('Ragdoll hands and feet settle (under 1.5 m/s after 1.2 s)', lateSpeed < 1.5, { lateSpeed: +lateSpeed.toFixed(2) });
+    for (const v of victims) { v.alive = true; v.hp = v.max || 6; v.rag = null; }
+  }
+  // ---- The telegraph pole in the street is half cover; the vault blast spares the gang ----
+  { const pi = T.ti(8), pj = T.tj(-6.3);
+    ok('The telegraph pole in the street is half cover', T.coverOf[T.K(pi, pj)] === 1 && T.blocked[T.K(pi, pj)] === 1, { pi, pj, cover: T.coverOf[T.K(pi, pj)] });
+    const g = D.game, door = T.door(), m = U('mae'), l = D.units.find(u => u.side === 'l' && u.alive);
+    park(); await tick(5);
+    place(m, door[0] - 1, door[1]); place(l, door[0] + 1, door[1]); m.hp = 50; l.hp = 50; const mh = m.hp, lh = l.hp;
+    g.over = false; g.side = 'l'; g.busy = false; g.vault = 1; g.reinf = true; g.posseAt = 99;
+    await until(D.newRound());
+    ok('The vault blast spares an outlaw beside the door', m.alive && m.hp === mh, { hp: m.hp });
+    ok('The vault blast still catches a lawman beside the door', l.hp < lh, { hp: l.hp });
+  }
   // ---- Combat log and buttons ----
   ok('The combat log names shooter, target, odds and result', D.game.log.some(l => /^Cole Shoots At Sheriff Hale \(\d+%\): (Miss|Hit|Critical|Head Shot)/.test(l.text)), D.game.log.slice(-3).map(l => l.text));
   ok('The combat log records moves, dynamite and the posse', ['Moves', 'Throws Dynamite', 'Posse Rides In'].every(w => D.game.log.some(l => l.text.includes(w))), null);

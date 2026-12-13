@@ -10,8 +10,12 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.6.17';
+export const VERSION = '0.6.18';
 export const CHANGES = [
+  ['0.6.18', 'Ragdolls calmer: knees only bend forward and elbows only back, hands and feet stop swinging once he is down, and a dead man no longer keeps sliding',
+    'The vault blast no longer hurts the gang (they set it); it still catches lawmen at the door',
+    'The telegraph pole in the street is half cover',
+    'Balance: each outlaw has 1 more health (Cole and Elias 8, Mae and the Kid 6). In test games the gang went from winning 1 in 5 to about 2 in 5'],
   ['0.6.17', 'Camera beats: each new round opens on a wide look over the street with the round, how many are left and any riders coming; riders get a low roadside camera that pans with them as they run in; the vault blowing gets its own low shot on the bank door; riding out ends on a shot of him at the horses. Tap to skip any of them',
     'The Ride Out spot is now beside the horse (he used to stand inside it)'],
   ['0.6.16', 'Reinforcements: from round 4, every 3 rounds two more lawmen ride in from the east or west road (not while 6 are already up), and the camera follows them in. The turn bar counts them down (Riders In 2, Riders Next Round)',
@@ -335,7 +339,7 @@ const PROPS = [
   ['general_store', { h: 7.2, x: 15.5, z: -12.0, ry: -0.03, cover: 'full', big: true }],
   ['sheriff_office', { h: 6, x: 29, z: -10.5, ry: -0.18 }],
   ['water_tower', { h: 12, x: -31, z: -23.5, ry: 0.4 }],
-  ['telegraph_pole', { h: 8, x: -24, z: -5.8, ry: 0 }], ['telegraph_pole', { h: 8, x: 8, z: -6.3, ry: 0 }], ['telegraph_pole', { h: 8, x: 38, z: -8, ry: 0 }],
+  ['telegraph_pole', { h: 8, x: -24, z: -5.8, ry: 0, cover: 'half', pole: true }], ['telegraph_pole', { h: 8, x: 8, z: -6.3, ry: 0, cover: 'half', pole: true }], ['telegraph_pole', { h: 8, x: 38, z: -8, ry: 0 }],
   ['cactus', { h: 5.5, x: -38, z: 2.0, ry: 0.5 }], ['cactus', { h: 4.2, x: 41, z: -1.0, ry: 2 }],
   ['outhouse', { h: 2.6, x: 23, z: -19.5, ry: 0.3 }],
   ['horse', { h: 1.75, x: -14, z: 9.5, ry: -1.9 }],
@@ -390,10 +394,10 @@ const PROPS = [
 const SIGNS = { bank: 'Dry Creek Bank', saloon: 'Saloon', general_store: 'General Store', sheriff_office: 'Sheriff' };
 // Units. aim: base hit %. gun: revolver | lever_rifle | shotgun
 const ROSTER = [
-  { id: 'cole', file: 'outlaw', side: 'o', name: 'Cole Harlan', role: 'Gunslinger', h: 1.82, x: -2.6, z: 4.2, gun: 'revolver', hp: 7, aim: 72 },
-  { id: 'mae', file: 'sharpshooter', side: 'o', name: 'Mae Turner', role: 'Sharpshooter', h: 1.7, x: 9.3, z: 4.1, gun: 'lever_rifle', hp: 5, aim: 80 },
-  { id: 'kid', file: 'young_outlaw', side: 'o', name: 'Kid Reyes', role: 'Scout', h: 1.74, x: 3.6, z: 4.5, gun: 'revolver', hp: 5, aim: 66, move: 8 },
-  { id: 'elias', file: 'old_gunslinger', side: 'o', name: 'Elias Crane', role: 'Shotgunner', h: 1.78, x: -9.5, z: 6.2, gun: 'shotgun', hp: 7, aim: 64 },
+  { id: 'cole', file: 'outlaw', side: 'o', name: 'Cole Harlan', role: 'Gunslinger', h: 1.82, x: -2.6, z: 4.2, gun: 'revolver', hp: 8, aim: 72 },
+  { id: 'mae', file: 'sharpshooter', side: 'o', name: 'Mae Turner', role: 'Sharpshooter', h: 1.7, x: 9.3, z: 4.1, gun: 'lever_rifle', hp: 6, aim: 80 },
+  { id: 'kid', file: 'young_outlaw', side: 'o', name: 'Kid Reyes', role: 'Scout', h: 1.74, x: 3.6, z: 4.5, gun: 'revolver', hp: 6, aim: 66, move: 8 },
+  { id: 'elias', file: 'old_gunslinger', side: 'o', name: 'Elias Crane', role: 'Shotgunner', h: 1.78, x: -9.5, z: 6.2, gun: 'shotgun', hp: 8, aim: 64 },
   { id: 'sheriff', file: 'sheriff', side: 'l', name: 'Sheriff Hale', h: 1.85, x: -3.2, z: -6.6, gun: 'revolver', hp: 7, aim: 72 },
   { id: 'deputy', file: 'deputy', side: 'l', name: 'Deputy Pike', h: 1.8, x: 6.6, z: -6.6, gun: 'lever_rifle', hp: 5, aim: 66 },
   { id: 'pink', file: 'pinkerton', side: 'l', name: 'Agent Voss', h: 1.83, x: -9.5, z: -5.6, gun: 'revolver', hp: 6, aim: 70 },
@@ -486,6 +490,8 @@ let doorTile = null;
 function rebuildGrid() {
   gridVer++; blocked.fill(0); coverOf.fill(0);
   for (const p of props) if (p.alive && p.o.cover) {
+    // a pole is thinner than a tile: the tile it stands on is half cover (Jacob: "that pole is cover")
+    if (p.o.pole) { const c = p.box.getCenter(new THREE.Vector3()), i = ti(c.x), j = tj(c.z); if (inGrid(i, j)) { blocked[K(i, j)] = 1; coverOf[K(i, j)] = Math.max(coverOf[K(i, j)], 1); } continue; }
     const b = p.box, sh = p.o.bank ? 0.6 : 0.1, pad = TS * 0.35;
     for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
       const x = tx(i), z = tz(j);
@@ -1234,7 +1240,7 @@ function coverProp(t, from) {
   const dx = from.x - t.g.position.x, dz = from.z - t.g.position.z, dl = Math.hypot(dx, dz) || 1;
   let best = null, bd = 1e9;
   for (const p of props) {
-    if (!p.alive || p.o.cover !== 'half') continue;
+    if (!p.alive || p.o.cover !== 'half' || p.o.pole) continue;   // a pole doesn't get shot away
     const c = p.box.getCenter(new THREE.Vector3()), vx = c.x - t.g.position.x, vz = c.z - t.g.position.z, d = Math.hypot(vx, vz);
     if (d < 3.2 && (vx * dx + vz * dz) / (d * dl || 1) > 0.2 && d < bd) { bd = d; best = p; }
   }
@@ -1285,7 +1291,7 @@ function startRagdoll(u, from, zone, gun, prev, prevDt) {
   const W = zone === 'head' ? { Head: 1.4, Spine02: 0.6, LeftArm: 0.5, RightArm: 0.5 } : zone === 'gut' ? { Hips: 1, Spine02: 0.35, LeftUpLeg: 0.7, RightUpLeg: 0.7 }
     : zone === 'leg' ? { [Math.random() < 0.5 ? 'LeftLeg' : 'RightLeg']: 1.6, Hips: 0.3 } : { Spine02: 1, Head: 0.8, LeftArm: 0.8, RightArm: 0.8, Hips: 0.35 };
   for (const q of P) { const k = (W[q.n] || 0) + 0.25; q.p.addScaledVector(d, -F * k * h); q.p.y -= up * (gun === 'blast' ? 1 : k) * h; }
-  if (!prev && gun !== 'blast' && zone !== 'leg') for (const n of ['LeftFoot', 'RightFoot', 'LeftLeg', 'RightLeg']) P[RAGI[n]].p.addScaledVector(d, 0.6 * h);  // feet go the other way: he topples
+  if (!prev && gun !== 'blast' && zone !== 'leg') for (const n of ['LeftFoot', 'RightFoot', 'LeftLeg', 'RightLeg']) P[RAGI[n]].p.addScaledVector(d, 0.35 * h);  // feet go the other way: he topples
   const len = ([a, b]) => P[RAGI[a]].x.distanceTo(P[RAGI[b]].x);
   const R = { anim: !!prev, P, L: RAGL.map(e => [RAGI[e[0]], RAGI[e[1]], len(e)]), M: RAGM.map(e => [RAGI[e[0]], RAGI[e[1]], len(e), e[2]]), t: 0, still: 0, landed: false, q0: {}, hips0: new THREE.Quaternion(), chest0: new THREE.Quaternion() };
   for (const n of Object.keys(B)) R.q0[n] = B[n].getWorldQuaternion(new THREE.Quaternion());
@@ -1293,6 +1299,14 @@ function startRagdoll(u, from, zone, gun, prev, prevDt) {
   R.d0 = {}; for (const [bn, a, b] of RAGB) R.d0[bn] = new THREE.Vector3().subVectors(P[RAGI[b]].x, P[RAGI[a]].x).normalize();
   R.head0 = new THREE.Vector3().subVectors(P[RAGI.Head].x, P[RAGI.Spine02].x).normalize();
   R.push = d.clone().multiplyScalar(F * 5); R.pushOn = Object.keys(W).map(n => RAGI[n]);   // follow-through: keeps driving the hit part for a moment
+  // which way the body faces, for the knee and elbow hinges: the point frame's forward, signed by the way he faced
+  { const up = new THREE.Vector3().subVectors(P[RAGI.Spine02].x, P[RAGI.Hips].x), sd = new THREE.Vector3().subVectors(P[RAGI.RightUpLeg].x, P[RAGI.LeftUpLeg].x);
+    const fw = new THREE.Vector3().crossVectors(sd, up), ry = u.g.rotation.y; R.fs = fw.x * Math.sin(ry) + fw.z * Math.cos(ry) < 0 ? -1 : 1;
+    // better: the knees at the moment of death are bent the right way, and a death clip may have turned him from the
+    // way he stood, so read forward from the knees when they're bent enough to tell
+    let kb = 0; for (const [a, b, c] of [['LeftUpLeg', 'LeftLeg', 'LeftFoot'], ['RightUpLeg', 'RightLeg', 'RightFoot']]) {
+      const m = new THREE.Vector3().addVectors(P[RAGI[a]].x, P[RAGI[c]].x).multiplyScalar(0.5); kb += new THREE.Vector3().subVectors(P[RAGI[b]].x, m).dot(fw); }
+    R.kb = kb; if (Math.abs(kb) > 0.02) R.fs = kb < 0 ? -1 : 1; }
   u.rag = R; u.springs.length = 0;
   return true;
 }
@@ -1302,14 +1316,16 @@ function ragStep(u, dt) {
   for (let s = 0; s < n; s++) {
     R.t += h; const tone = Math.max(0, (R.anim ? 0.7 : 0.55) * Math.exp(-R.t / (R.anim ? 0.45 : 0.3)));
     const push = R.t < 0.22 && !R.anim ? (1 - R.t / 0.22) * h * h : 0;
-    for (const q of P) { const vx = q.x.x - q.p.x, vy = q.x.y - q.p.y, vz = q.x.z - q.p.z; q.p.copy(q.x); q.x.x += vx * 0.996; q.x.y += vy * 0.996 - 9.8 * h * h; q.x.z += vz * 0.996; }
+    const late = R.t > 0.9 ? Math.max(0.9, 1 - (R.t - 0.9) * 0.12) : 1;   // once he's down, the body loses its last motion: no slow sliding or sitting up
+    for (const q of P) { const limb = q.r < 0.065, k = (limb ? (R.t > 0.8 ? 0.95 : 0.985) : 0.995) * late;   // hands, feet, forearms and shins lose speed faster (much faster once he's down): no flailing or swaying legs
+      const vx = q.x.x - q.p.x, vy = q.x.y - q.p.y, vz = q.x.z - q.p.z; q.p.copy(q.x); q.x.x += vx * k; q.x.y += vy * k - 9.8 * h * h; q.x.z += vz * k; }
     if (push) for (const i of R.pushOn) P[i].x.addScaledVector(R.push, push);
     R.grip = R.t < 0.35 && !R.anim ? 0.1 : 0.35;
     for (let it = 0; it < 6; it++) {
       for (const [a, b, l] of R.L) stick(P[a].x, P[b].x, l, 1);
-      for (const [a, b, l, mn] of R.M) { const cur = P[a].x.distanceTo(P[b].x); if (cur < l * mn) stick(P[a].x, P[b].x, l * mn, 1); else if (tone > 0.01) stick(P[a].x, P[b].x, l, tone); }
+      for (const [a, b, l, mn] of R.M) { const cur = P[a].x.distanceTo(P[b].x); if (cur < l * mn) stick(P[a].x, P[b].x, l * mn, 1); else { const tn = Math.max(tone, 0.03); if (tn > 0.01) stick(P[a].x, P[b].x, l, tn); } }   // a little tone stays: limbs don't go to noodles
       for (const q of P) collide(q, R.grip);
-      ragSelf(P);
+      ragSelf(P); ragHinge(R);
     }
   }
   // settle: on the ground and barely moving for half a second
@@ -1338,6 +1354,24 @@ function collide(q, grip = 0.35) {
     else if (pv.z <= b.min.z - r) { x.z = b.min.z - r; q.p.z = x.z; }
     else { x.z = b.max.z + r; q.p.z = x.z; }
   }
+}
+// Knees and elbows are hinges: a knee always points the way he faces (it never bends backwards) and an elbow always
+// points behind (it never bends forwards), measured from the line between the joints either side of it
+const _hu = new THREE.Vector3(), _hs = new THREE.Vector3(), _hf = new THREE.Vector3(), _hm = new THREE.Vector3();
+function ragHinge(R) {
+  const P = R.P;
+  const hinge = (a, b, c, fw, sign, lim) => {
+    const A = P[RAGI[a]].x, Bp = P[RAGI[b]].x, C = P[RAGI[c]].x; _hm.addVectors(A, C).multiplyScalar(0.5);
+    const off = (Bp.x - _hm.x) * fw.x + (Bp.y - _hm.y) * fw.y + (Bp.z - _hm.z) * fw.z;
+    const bad = sign > 0 ? lim - off : off - lim; if (bad <= 0) return;
+    const m = bad * sign; Bp.addScaledVector(fw, m * 0.8); A.addScaledVector(fw, -m * 0.1); C.addScaledVector(fw, -m * 0.1);
+  };
+  _hu.subVectors(P[RAGI.Spine02].x, P[RAGI.Hips].x); _hs.subVectors(P[RAGI.RightUpLeg].x, P[RAGI.LeftUpLeg].x);
+  _hf.crossVectors(_hs, _hu).normalize().multiplyScalar(R.fs || 1);
+  hinge('LeftUpLeg', 'LeftLeg', 'LeftFoot', _hf, 1, 0.02); hinge('RightUpLeg', 'RightLeg', 'RightFoot', _hf, 1, 0.02);
+  _hu.subVectors(P[RAGI.Head].x, P[RAGI.Spine02].x); _hs.subVectors(P[RAGI.RightArm].x, P[RAGI.LeftArm].x);
+  _hf.crossVectors(_hs, _hu).normalize().multiplyScalar(R.fs || 1);
+  hinge('LeftArm', 'LeftForeArm', 'LeftHand', _hf, -1, 0.02); hinge('RightArm', 'RightForeArm', 'RightHand', _hf, -1, 0.02);
 }
 // limbs can't pass through the body: elbows, hands, knees and feet are kept outside the torso (a capsule from hips to
 // chest) and the head, and the two legs are kept apart
@@ -1478,13 +1512,13 @@ async function throwDynamite(u, i, j) {
   logLine(`${nm(u)} Throws Dynamite: ${hurt.length ? hurt.map(o => nm(o) + (o.hp <= 0 ? ' Down' : ' −4')).join(', ') : 'No One Hit'}`, u.side);
   setIdle(u);
 }
-async function explode(at, radius, dmg) {
+async function explode(at, radius, dmg, spare = null) {   // spare: a side the blast doesn't hurt
   explosionFx(at); sfx('dynamite', 1, rnd(0.95, 1.05)); shake(0.9); hitStop(60);
-  for (const p of props) if (p.alive && p.o.cover && !p.o.bank && !p.o.big) {
+  for (const p of props) if (p.alive && p.o.cover && !p.o.bank && !p.o.big && !p.o.pole) {
     const c = p.box.getCenter(new THREE.Vector3()); if (Math.hypot(c.x - at.x, c.z - at.z) < radius * TS * 0.75) { p.alive = false; debrisFx(p); }
   }
   rebuildGrid();
-  const hurt = units.filter(o => o.alive && Math.hypot(o.g.position.x - at.x, o.g.position.z - at.z) < radius * TS);
+  const hurt = units.filter(o => o.alive && o.side !== spare && Math.hypot(o.g.position.x - at.x, o.g.position.z - at.z) < radius * TS);
   for (const o of hurt) {
     o.hp = Math.max(0, o.hp - dmg); floatText(o, '-' + dmg, '#ffb070');
     if (o.hp <= 0) downUnit(o, at, 'chest', 'blast'); else { hitReact(o, at, 'chest', 'blast'); knockback(o, at, 0.6, 0.3); if (!(o.cur && o.cur.getClip().name === o.C.cover)) play(o, CLIP.hit, { loop: false }); wait(1200).then(() => { if (o.alive) { snapToTile(o); setIdle(o); } }); }
@@ -2080,7 +2114,7 @@ async function startPlayerTurn() {
     beatCam('vault', { pos: new THREE.Vector3(dx + 4.5, 1.7, dz + 7.5), look: new THREE.Vector3(dx, 1.6, dz - 0.8), dolly: new THREE.Vector3(-0.9, -0.2, -1.0), dur: 3, fov: 46 });
     banner('The Vault Blows', 'Grab the money'); logLine('The Vault Blows');
     await wait(900);
-    await explode(new THREE.Vector3(dx, 0.3, dz - 1.0), 1.6, 3);
+    await explode(new THREE.Vector3(dx, 0.3, dz - 1.0), 1.6, 3, 'o');   // the gang set it: they're clear of it (Jacob)
     await holdBeat('vault', 300); endBeat('vault');
     game.vault = 2;
     await reinforcements();
