@@ -20,10 +20,12 @@ export async function play({ dt = 1 / 30, maxSec = 900, w = window, setup = null
   await new Promise(r => setTimeout(r, 2500));
   D.skipIntro(); D.manual(true); if (setup) setup(D); D.auto(true);
   const errs = []; const onErr = e => errs.push(e.message || String(e.reason)); w.addEventListener('error', onErr); w.addEventListener('unhandledrejection', onErr);
-  let t = 0; for (; t < maxSec && !D.game.over; t += dt) { D.tick(dt); if (((t / dt) | 0) % 6 === 0) await new Promise(r => setTimeout(r, 0)); }
+  // shared tiles: two standing men (the living, and those who surrendered) on one tile, counted every few frames
+  let t = 0, shared = 0; for (let f = 0; t < maxSec && !D.game.over; t += dt, f++) { D.tick(dt); if (f % 6 === 0) await new Promise(r => setTimeout(r, 0));
+    if (f % 5 === 0) { const seen = new Set(); for (const u of D.units) if (u.alive || (u.surrendered && !u.down)) { const k = u.i + ',' + u.j; if (seen.has(k)) shared++; seen.add(k); } } }
   w.removeEventListener('error', onErr); w.removeEventListener('unhandledrejection', onErr);
   const g = D.game, shots = [], ev = {}; let round = 1;
-  const SHOT = /^(.+?) (Shoots At|Overwatch Shot At|Quickdraws On|Fans The Hammer At|Fires Both Barrels At|Ricochets At|Dead Eye On) (.+?) \((\d+)%\): (.*)$/;
+  const SHOT = /^(.+?) (Shoots At|Quick Draw Shot At|Quick Draws On|Fans The Hammer At|Fires Both Barrels At|Ricochets At|Dead Eye On) (.+?) \((\d+)%\): (.*)$/;
   for (const l of g.log) {
     const r = /^Round (\d+)/.exec(l.text); if (r) { round = +r[1]; continue; }
     const s = SHOT.exec(l.text);
@@ -36,6 +38,6 @@ export async function play({ dt = 1 / 30, maxSec = 900, w = window, setup = null
     won: w.document.querySelector('#endT').textContent === 'Job Done', over: g.over, rounds: g.round, secs: Math.round(t),
     outlawsLeft: o.filter(u => u.alive).length, outlawHp: o.map(u => `${u.id}:${u.alive ? u.hp : 'x'}`),
     lawDown: law.filter(u => !u.alive && !u.surrendered).length, surrendered: law.filter(u => u.surrendered).length, lawTotal: law.length,
-    ev, shots, errs,
+    ev, shots, errs, shared,
   };
 }

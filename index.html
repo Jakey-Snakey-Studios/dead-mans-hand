@@ -34,6 +34,10 @@ body.deadeye #look{background:radial-gradient(90% 75% at 50% 45%,transparent 35%
 body:not(.ready) #ride{opacity:.35;pointer-events:none}
 #loading{position:fixed;left:50%;bottom:16%;width:min(320px,60vw);height:6px;transform:translateX(-50%);background:rgba(0,0,0,.45);border:1px solid rgba(201,168,120,.5);border-radius:3px;z-index:21;transition:opacity .4s}
 #loading.gone{opacity:0}
+#loadTxt{position:absolute;top:12px;left:0;right:0;text-align:center;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:rgba(237,227,207,.75);white-space:nowrap}
+body:not(.ready) #c{opacity:0}
+#c{transition:filter .5s ease-out,opacity 1.2s ease-out}
+body:not(.ready){background:#1a120b}
 #loadFill{height:100%;width:0;background:var(--gold);transition:width .2s ease-out}
 #changes{position:fixed;z-index:30;left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);width:min(520px,88vw);max-height:80vh;overflow:auto;padding:18px 22px;background:#efe3c8 url() ;color:#2a1a0e;border:3px solid #6b4a2c;border-radius:6px;box-shadow:0 20px 60px rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:all .2s ease-out;text-align:left}
 #changes.on{opacity:1;pointer-events:auto;transform:translate(-50%,-50%)}
@@ -189,7 +193,7 @@ body.cine .dtag{opacity:0}
   <button class="main" id="aShoot"><img src="assets/ui/revolver.svg" alt=""><strong id="shootPct">–</strong><span>Shoot</span></button>
   <button id="aFan"><img src="assets/ui/bullets.svg" alt=""><span>Fan Hammer</span></button>
   <button id="aObj" style="display:none"><img src="assets/ui/dynamite.svg" alt=""><span>Plant Charge</span></button>
-  <button id="aOw"><img src="assets/ui/eye-target.svg" alt=""><span>Overwatch</span></button>
+  <button id="aOw"><img src="assets/ui/eye-target.svg" alt=""><span>Quick Draw</span></button>
   <button id="aReload"><img src="assets/ui/reload-gun-barrel.svg" alt=""><span>Reload</span><em class="n" id="reloadN"></em></button>
   <button id="aHunker"><img src="assets/ui/checked-shield.svg" alt=""><span>Hunker</span></button>
   <button id="aDyn"><img src="assets/ui/dynamite.svg" alt=""><span>Dynamite</span><em class="n" id="dynN">2</em></button>
@@ -208,10 +212,10 @@ body.cine .dtag{opacity:0}
  <button class="btn" id="ride">Ride In</button><br><button class="btn2" id="changesBtn">Changes</button></div>
  <div class="foot"><span id="ver"></span> · Jakey Snakey Studios</div>
 </div>
-<div id="loading"><div id="loadFill"></div></div>
+<div id="loading"><div id="loadFill"></div><div id="loadTxt">Loading The Town</div></div>
 <div id="changes"></div>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
-<script type="module" src="game.js?v=0.6.19"></script>
+<script type="module" src="game.js?v=0.6.20"></script>
 <script>window.JSS_CFG={slug:'dead-mans-hand',title:'#title:not(.gone)',orient:'landscape',uiSfx:true};</script>
 <!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
      1) Showcase chip: always top-right, title screen only, studio site only.

@@ -113,14 +113,14 @@ export async function run() {
     place(mae, i, j); ready(mae); D.target(dep.id); dep.hp = 99; mae.ammo = 5; const a1 = mae.aim; mae.aim = 300; const mv0 = dep.move || 6; un = rig(0.9);
     await until(D.act('shoot')); un(); mae.aim = a1;
     ok('Leg wound: −2 move', dep.wound === 'leg' && (dep.move || 6) === mv0 - 2, { wound: dep.wound, move: dep.move });
-    // Overwatch: the watcher fires on a lawman who moves in sight, once
+    // Quick Draw: the watcher fires on a lawman who moves in sight, once
     await tick(60); park(); dep.hp = 99;
     place(cole, i, j); place(dep, i + 7, j + 1); ready(cole); cole.ammo = 6; D.target(null);
     await until(D.act('overwatch'));
-    ok('Overwatch: on watch, turn spent, gun up', cole.ow && cole.ap === 0 && cole.owAim, { ow: cole.ow, ap: cole.ap, owAim: cole.owAim });
+    ok('Quick Draw: on watch, turn spent, gun up', cole.ow && cole.ap === 0 && cole.owAim, { ow: cole.ow, ap: cole.ap, owAim: cole.owAim });
     D.game.side = 'l'; un = rig(0.99);
     await until(D.move(dep.id, i + 5, j + 1)); un();
-    ok('Overwatch: fires when a lawman moves in sight, then stands down', cole.ammo === 5 && !cole.ow, { ammo: cole.ammo, ow: cole.ow });
+    ok('Quick Draw: fires when a lawman moves in sight, then stands down', cole.ammo === 5 && !cole.ow, { ammo: cole.ammo, ow: cole.ow });
     // Dynamite: 4 damage inside the blast, nothing outside, outlaws included
     park(); await tick(30);
     const live = D.units.filter(u => u.side === 'l' && u.alive);
@@ -147,7 +147,7 @@ export async function run() {
     place(m, i, j); D.game.side = 'o'; D.game.busy = false; m.ap = 2; m.hunker = true; m.ow = true;
     let r = await until(D.go(m.id, i + 4, j));
     ok('Move inside his move (4 tiles): 1 action, lands on the tile', r === true && m.ap === 1 && m.i === i + 4 && near(m, i + 4, j), { r, ap: m.ap, at: tileAt(m) });
-    ok('Moving ends Hunker and Overwatch', !m.hunker && !m.ow, { hunker: m.hunker, ow: m.ow });
+    ok('Moving ends Hunker and Quick Draw', !m.hunker && !m.ow, { hunker: m.hunker, ow: m.ow });
     m.ap = 2; r = await until(D.go(m.id, i + 13, j));
     ok('Dash (9 tiles): both actions', r === true && m.ap === 0 && m.i === i + 13, { r, ap: m.ap, at: tileAt(m) });
     place(m, i, j); m.ap = 2; r = await until(D.go(m.id, i + 15, j));
@@ -181,11 +181,11 @@ export async function run() {
   // Lawmen never path through the bank door
   { const door = T.door(); const l = D.units.find(u => u.side === 'l' && u.alive);
     if (door && l) { const was = [l.i, l.j]; place(l, door[0], door[1] + 1 < T.NZ ? door[1] + 1 : door[1] - 1); const dist = D.reachOf(l.id).dist; ok('Lawmen cannot step onto the bank door', !isFinite(dist[T.K(door[0], door[1])]), { door }); place(l, ...was); } }
-  // Walking into a lawman's Overwatch: he fires at −15 as the outlaw moves in sight, once
+  // Walking into a lawman's Quick Draw: he fires at −15 as the outlaw moves in sight, once
   if (lane) { park(); await tick(10); const [i, j] = lane, m = U('mae'), l = D.units.find(u => u.side === 'l' && u.alive && u.gun !== 'shotgun');
     if (l) { place(l, i + 10, j); place(m, i, j); l.ammo = 5; l.ow = true; m.hp = 99; m.ap = 2; D.game.side = 'o'; D.game.busy = false; const un = rig(0.99);
       const r = await until(D.go(m.id, i + 4, j)); un();
-      ok('Walking into a lawman\'s Overwatch: he fires once and stands down', r === true && l.ammo === 4 && !l.ow, { r, ammo: l.ammo, ow: l.ow }); } }
+      ok('Walking into a lawman\'s Quick Draw: he fires once and stands down', r === true && l.ammo === 4 && !l.ow, { r, ammo: l.ammo, ow: l.ow }); } }
   ok('Every man can drop into cover at the end of a run', D.units.every(u => u.acts['Drop To Crouch']), D.units.filter(u => !u.acts['Drop To Crouch']).map(u => u.id));
   // ---- Reinforcements: riders every few rounds, a warning the round before, and the horses to ride out on ----
   { const g = D.game; park(); await tick(5);
@@ -257,7 +257,7 @@ export async function run() {
     victims.forEach((v, k) => D.kill(v.id, shooter.id, zones[k]));
     const P = (r, n) => r.P.find(q => q.n === n).x, sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z }), dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
     const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x }), norm = a => { const l = Math.hypot(a.x, a.y, a.z) || 1; return { x: a.x / l, y: a.y / l, z: a.z / l }; };
-    let worstKnee = 0, kneeAt = '', worstElbow = 0, elbowAt = '', lateAt = '', lateSpeed = 0, frames = 0; const last = new Map();
+    let worstKnee = 0, kneeAt = '', worstSide = 0, sideAt = '', worstFold = 1, foldAt = '', worstElbow = 0, elbowAt = '', lateAt = '', lateSpeed = 0, frames = 0; const last = new Map();
     for (let f = 0; f < 60 * 4; f++) { D.tick(1 / 60); if (f % 3 === 0) await new Promise(r => setTimeout(r, 0));
       for (const v of victims) { const r = v.rag; if (!r) continue; frames++;
         const fy = v.g.rotation.y, face = { x: Math.sin(fy), y: 0, z: Math.cos(fy) };
@@ -271,6 +271,13 @@ export async function run() {
         fw = { x: fw.x * r.qaSign, y: fw.y * r.qaSign, z: fw.z * r.qaSign };
         for (const s of ['Left', 'Right']) { const a = P(r, s + 'UpLeg'), b = P(r, s + 'Leg'), c = P(r, s + 'Foot'), m = { x: (a.x + c.x) / 2, y: (a.y + c.y) / 2, z: (a.z + c.z) / 2 };
           const kd = r.t > 0.05 ? dot(sub(b, m), fw) : 0; if (kd < worstKnee) { worstKnee = kd; kneeAt = `${v.id} ${zones[victims.indexOf(v)]} ${s} t${r.t.toFixed(2)} fs${r.fs} qa${r.qaSign}`; } }
+        if (r.t > 0.05) for (const [s, a0, b0, c0, side] of [['L', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'leg'], ['R', 'RightUpLeg', 'RightLeg', 'RightFoot', 'leg'], ['L', 'LeftArm', 'LeftForeArm', 'LeftHand', 'arm'], ['R', 'RightArm', 'RightForeArm', 'RightHand', 'arm']]) {
+          const a = P(r, a0), b = P(r, b0), c = P(r, c0), ab = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), bc = Math.hypot(c.x - b.x, c.y - b.y, c.z - b.z), ac = Math.hypot(c.x - a.x, c.y - a.y, c.z - a.z);
+          // sideways: how far the knee/elbow sits off the bending plane (the plane through the limb holding the body's forward)
+          const sd = norm(cross(norm(sub(c, a)), side === 'leg' ? fw : fw)), m = { x: (a.x + c.x) / 2, y: (a.y + c.y) / 2, z: (a.z + c.z) / 2 }, lat = Math.abs(dot(sub(b, m), sd)) / (ab + bc);
+          if (side === 'leg' && lat > worstSide) { worstSide = lat; sideAt = `${v.id} ${zones[victims.indexOf(v)]} ${b0} t${r.t.toFixed(2)}`; }
+          const fold = ac / (ab + bc); if (fold < worstFold) { worstFold = fold; foldAt = `${v.id} ${zones[victims.indexOf(v)]} ${b0} t${r.t.toFixed(2)}`; }
+        }
         let upA = norm(sub(P(r, 'Head'), P(r, 'Spine02'))), fa = norm(cross(sub(P(r, 'RightArm'), P(r, 'LeftArm')), upA)); fa = { x: fa.x * r.qaSign, y: fa.y * r.qaSign, z: fa.z * r.qaSign };
         for (const s of ['Left', 'Right']) { const a = P(r, s + 'Arm'), b = P(r, s + 'ForeArm'), c = P(r, s + 'Hand'), m = { x: (a.x + c.x) / 2, y: (a.y + c.y) / 2, z: (a.z + c.z) / 2 };
           const ed = r.t > 0.05 ? dot(sub(b, m), fa) : 0; if (ed > worstElbow) { worstElbow = ed; elbowAt = `${v.id} ${zones[victims.indexOf(v)]} ${s} t${r.t.toFixed(2)}`; } }
@@ -279,6 +286,8 @@ export async function run() {
       } }
     ok('Ragdoll knees never bend backwards (more than 4 cm)', frames > 100 && worstKnee > -0.04, { worstKnee: +worstKnee.toFixed(3), kneeAt, frames });
     ok('Ragdoll elbows never bend the wrong way (more than 4 cm)', worstElbow < 0.04, { worstElbow: +worstElbow.toFixed(3), elbowAt });
+    ok('Ragdoll knees never bend out sideways (under 12% of the leg)', worstSide < 0.12, { worstSide: +worstSide.toFixed(3), sideAt });
+    ok('Ragdoll arms and legs never fold up tight (hand-shoulder and foot-hip at least 55% of the limb)', worstFold > 0.55, { worstFold: +worstFold.toFixed(2), foldAt });
     ok('Ragdoll hands and feet settle (under 1.5 m/s over any 0.1 s after 1.2 s)', lateSpeed < 1.5, { lateSpeed: +lateSpeed.toFixed(2), lateAt });
     for (const v of victims) { v.alive = true; v.hp = v.max || 6; v.rag = null; }
   }
@@ -319,6 +328,24 @@ export async function run() {
     await until(D.newRound());
     ok('The vault blast spares an outlaw beside the door', m.alive && m.hp === mh, { hp: m.hp });
     ok('The vault blast still catches a lawman beside the door', l.hp < lh, { hp: l.hp });
+  }
+  // ---- One man to a tile; a surrendered man cowers, holds his tile and can still be shot ----
+  {   // (shared tiles in real play: balance.js counts them every game)
+    const g = D.game, c = U('cole'), s = D.units.find(u => u.side === 'l' && u.alive && u.id !== 'sheriff');
+    if (s) {
+      park(); await tick(5);
+      for (const u of [c, s]) { u.alive = true; u.down = false; u.rag = null; u.surrendered = false; }   // earlier checks may have downed and revived them
+      place(c, 5, 10); place(s, 12, 10); s.hp = 2; c.ap = 2; c.ammo = 6; g.busy = false; g.round = Math.max(g.round, 2);
+      // make him give up the way the game does: sheriff down, he's the last lawman and hurt
+      const law = D.units.filter(u => u.side === 'l' && u.alive && u !== s); for (const u of law) u.alive = false;
+      for (let n = 0; n < 12 && !s.surrendered; n++) { const p = D.checkSurrender(); await tick(120); await until(p); }
+      for (const u of law) if (!u.down) u.alive = true;
+      await tick(90);
+      ok('A lawman can surrender (test setup)', s.surrendered, { surrendered: s.surrendered });
+      ok('A surrendered man cowers: crouched and folded over', s.cur && /Crouch/.test(s.cur.getClip().name) && s.hunchW > 1, { clip: s.cur && s.cur.getClip().name, hunch: s.hunchW });
+      const reach = T.reach(c, 20); ok('No one can walk onto a surrendered man\'s tile', !isFinite(reach.dist[T.K(s.i, s.j)]), null);
+      ok('A surrendered man can still be shot', D.hitParts(c, s).p > 0, D.hitParts(c, s));
+    }
   }
   // ---- Combat log and buttons ----
   ok('The combat log names shooter, target, odds and result', D.game.log.some(l => /^Cole Shoots At Sheriff Hale \(\d+%\): (Miss|Hit|Critical|Head Shot)/.test(l.text)), D.game.log.slice(-3).map(l => l.text));

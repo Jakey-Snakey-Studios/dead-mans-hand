@@ -3,6 +3,17 @@
 
 
 
+## 0.6.20 (Dec 13, 2026)
+- Load (Jacob: "There is an explosion when I load the game, and it takes a few seconds before it appears"): the start-up effect warm-up fired a real dynamite blast in the middle of the street and left a scorch mark there all game. Every warm-up effect is now taken away again before the first frame. The loading bar counts the downloads ("Loading The Town · 57%", then "Getting Ready" and "Ready") and the town fades in whole over 1.2 s instead of drawing in piece by piece behind the title.
+- Overwatch is now Quick Draw everywhere: the button, tags, tips and combat log (Jacob).
+- Fan The Hammer (Jacob: "How do you miss all 5 shots at a 70% rating"): the 70% on screen was the straight shot; each fanned shot was really 50%. Now each fanned shot is −15 (not −20), the Fan button shows that per-shot figure, the callout and log say "% Each", and after two misses in a row the next fanned shot gets +20.
+- Surrender (Jacob): a lawman who gives up drops his gun, crouches and folds over (cowering, out of the fight), keeps his tile, and can still be targeted and shot. Shooting him takes back the $300 he was worth. The bot never shoots one.
+- One man to a tile (Jacob: "2 characters in the same tile"): surrendered men counted as gone, so others could walk onto them; they now hold their tile. Riders also claim their tile the moment it's chosen. The balance harness counts shared tiles every game: 0 in 9 games.
+- Long guns (Jacob: "posse is holding his rifle wrong", "throw his dynamite with his rifle in the same hand", "looked like he held a rifle, but didn't have one"): the rifle or shotgun is turned each frame so the barrel runs through the left hand, so every body holds it two-handed (the Pinkerton rig carried it upside down in one hand). A man sets the long gun down for a dynamite throw and picks it up after. A surrendered rifleman no longer goes back to the empty rifle stance.
+- Ragdolls (Jacob: "arms and legs bent out of shape"): knees are held to their bending plane (no buckling out sideways) and no arm or leg folds tighter than 62% of its length.
+- End of the job (Jacob: "no sweeping camera cinematic to show completion"): a slow high circle over the winners (the gang, or the law), with the end card coming up over it at 3.4 s.
+- Mechanics test: 88 checks, adding knees bending sideways, limbs folding, and surrender (cowers, holds his tile, can still be shot).
+
 ## 0.6.19 (Dec 13, 2026)
 - Special attacks (Jacob: "slow down the action shots on the special attacks to get all the shots clearly out and the camera on the target properly"): Fan The Hammer, Both Barrels, Dead Eye and Quickdraw show the outlaw bringing his gun up, then cut to a close shot of the target from the shooter's side (side-on or a high close angle when his cover blocks that) and run in slow motion. Fanned shots are spaced 0.7 to 0.8 s apart in real time, so each one can be counted.
 - Kill cam (Jacob: "we need a better kill cam"): on a killing shot, time drops to 0.2 to 0.24 speed. Already close on him from a special attack, the camera keeps that shot and starts a slow circle as he falls; otherwise it swings in lower (1 m) and closer than before. Either way it tracks the body until it lands.

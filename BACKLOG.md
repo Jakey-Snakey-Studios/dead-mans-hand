@@ -105,3 +105,4 @@ Jacob asked "let's add more". Pick any; each is a MINOR version.
 - [x] Town build-out: the street runs on at both ends (assay office, livery, hotel, barber), horses at more rails, lanterns, poker table, wagons, cacti and a telegraph line — 0.2.0
 - [x] (0.6.18) Ragdoll arms and legs calmer; vault blast spares the gang; telegraph pole is cover; balance pass (+1 outlaw health, balance harness)
 - [x] (0.6.19) Special attacks in slow motion on the target; better kill cam
+- [x] (0.6.20) Load polish (no stray blast, counted bar, fade-in); Quick Draw rename; honest fan odds; surrender cower and shootable; one man per tile; two-handed long guns; ragdoll limb limits; end-of-job camera

@@ -10,8 +10,16 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.6.19';
+export const VERSION = '0.6.20';
 export const CHANGES = [
+  ['0.6.20', 'Loading: no more stray explosion in the street on load (and no scorch mark left from it); the bar counts the download, the town fades in whole once it is ready',
+    'Overwatch is now called Quick Draw',
+    'Fan The Hammer: each fanned shot is −15 aim (was −20), the button shows the real odds of each shot, and two misses in a row steady the next one (+20)',
+    'A lawman who surrenders crouches and cowers, keeps his tile and can still be shot (it costs the $300 he was worth)',
+    'One man to a tile: nobody can walk onto a surrendered man any more',
+    'Rifles and shotguns are held in both hands (the Pinkerton posse carried his upside down in one); a man sets his long gun down to throw dynamite',
+    'Ragdolls: knees can no longer buckle out sideways and arms and legs never fold up tight',
+    'The end of the job gets a slow high camera circle over whoever holds the street before the end card'],
   ['0.6.19', 'Special attacks (Fan The Hammer, Both Barrels, Dead Eye, Quickdraw): once the gun is up the camera cuts to a close shot of the target and time slows, so every shot lands on screen; fanned shots come one at a time, about 0.7 s apart',
     'Better kill cam: when a shot kills, time drops to a crawl and the camera stays close on him, slowly circling as he goes down (after a special attack it keeps the same shot; otherwise it swings in low and close)',
     'Ragdolls settle sooner: no twitching on the ground, and every body is at rest within 3.5 s'],
@@ -430,7 +438,11 @@ const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const cache = {};
 const load = f => (cache[f] ||= loader.loadAsync(`assets/models/${f}.glb`));
 let toLoad = 0, loaded = 0;
-function loadTick() { loaded++; const b = $('#loadFill'); if (b) b.style.width = (100 * loaded / toLoad) + '%'; }
+function loadBar(f, label) {   // downloads fill the bar to 90%; getting the effects ready fills the rest
+  const b = $('#loadFill'), t = $('#loadTxt'); if (b) b.style.width = (100 * f) + '%';
+  if (t) t.textContent = label || `Loading The Town · ${Math.round(100 * f)}%`;
+}
+function loadTick() { loaded++; loadBar(0.9 * loaded / toLoad); }
 function fitHeight(obj, h, floor = 0) {
   obj.updateMatrixWorld(true);
   const b = new THREE.Box3().setFromObject(obj);
@@ -528,7 +540,7 @@ function los(ax, az, bx, bz) {
 }
 function reach(u, maxCost) {
   const dist = new Float32Array(NX * NZ).fill(Infinity), prev = new Int32Array(NX * NZ).fill(-1);
-  const occ = new Set(units.filter(o => o.alive && o !== u).map(o => K(o.i, o.j)));
+  const occ = new Set(units.filter(o => standing(o) && o !== u).map(o => K(o.i, o.j)));
   const s = K(u.i, u.j); dist[s] = 0; const open = [s];
   while (open.length) {
     let bi = 0; for (let q = 1; q < open.length; q++) if (dist[open[q]] < dist[open[bi]]) bi = q;
@@ -556,13 +568,18 @@ const discTex = (() => { const c = document.createElement('canvas'); c.width = c
 const DISC_O = new THREE.MeshBasicMaterial({ map: discTex, color: 0xffc35a, transparent: true, opacity: 0.13, depthWrite: false });
 const DISC_L = new THREE.MeshBasicMaterial({ map: discTex, color: 0xff5236, transparent: true, opacity: 0.12, depthWrite: false });
 const CONTACT = new THREE.MeshBasicMaterial({ map: discTex, color: 0x000000, transparent: true, opacity: 0.42, depthWrite: false });   // soft contact shadow: plants him on the ground
+const claimed = new Set();
 async function makeUnit(d) {
   const gltf = await load(d.file);
   const m = skClone(gltf.scene); prep(m, d.side); fitHeight(m, d.h);
+  // one man to a tile (Jacob): riders are made together and each waits on its model and clips before it joins the
+  // list, so a tile is claimed the moment it's chosen, or two riders could both pick it
   let i = clamp(ti(d.x), 0, NX - 1), j = clamp(tj(d.z), 0, NZ - 1);
-  if (blocked[K(i, j)] || units.some(o => o.alive && o.i === i && o.j === j)) { // nudge to a free tile
-    outer: for (let r = 1; r < 4; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) { const ni = i + a, nj = j + b; if (inGrid(ni, nj) && !blocked[K(ni, nj)] && !units.some(o => o.alive && o.i === ni && o.j === nj)) { i = ni; j = nj; break outer; } }
+  const taken = (a, b) => blocked[K(a, b)] || claimed.has(K(a, b)) || units.some(o => standing(o) && o.i === a && o.j === b);
+  if (taken(i, j)) {
+    outer: for (let r = 1; r < 5; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) { const ni = i + a, nj = j + b; if (inGrid(ni, nj) && !taken(ni, nj)) { i = ni; j = nj; break outer; } }
   }
+  claimed.add(K(i, j));
   const g = place(m, tx(i), tz(j), d.side === 'o' ? Math.PI : 0);
   const mixer = new THREE.AnimationMixer(m);
   const acts = {}; for (const c of gltf.animations) acts[c.name] = mixer.clipAction(c);
@@ -612,7 +629,7 @@ async function makeUnit(d) {
   u.disc = new THREE.Mesh(DISC_GEO, d.side === 'o' ? DISC_O : DISC_L); u.disc.rotation.x = -Math.PI / 2; u.disc.renderOrder = 3; scene.add(u.disc);
   u.contact = new THREE.Mesh(DISC_GEO, CONTACT); u.contact.rotation.x = -Math.PI / 2; u.contact.scale.setScalar(0.62); u.contact.renderOrder = 3; scene.add(u.contact);
   u.hip0 = bones.Hips.getWorldPosition(new THREE.Vector3()).y - g.position.y;   // standing hips height (rest pose)
-  units.push(u);
+  units.push(u); claimed.delete(K(i, j));
   setIdle(u, true);
   mixer.update(Math.random() * 3);
   return u;
@@ -691,6 +708,22 @@ function setIdle(u, instant) {
 }
 // Idle life while waiting: every so often each man shifts his weight, checks his gun, glances down the street.
 // Each character gets his own timing and clip speed so no two move in step.
+// Two hands on a long gun: the rifle or shotgun is turned each frame so its barrel runs through his left hand. The
+// mount is the same for every man, but the rigs' hand bones sit at different angles, so on the Pinkerton body the
+// rifle hung straight down from one hand (Jacob: "posse is holding his rifle wrong")
+const _gr1 = new THREE.Vector3(), _gr2 = new THREE.Vector3(), _gr3 = new THREE.Vector3(), _grq = new THREE.Quaternion(), _grq2 = new THREE.Quaternion(), _grq3 = new THREE.Quaternion();
+function gripLongGun(u) {
+  if (u.gun === 'revolver' || !u.alive || u.rag || !u.muzzle) return;
+  const h = u.muzzle.userData.holder, lh = u.bones.LeftHand; if (!h || !h.visible || h.parent !== u.hand || !lh) return;
+  const pv = h.children[0]; if (!u.pv0) u.pv0 = pv.quaternion.clone();
+  pv.quaternion.copy(u.pv0); pv.updateWorldMatrix(true, false);
+  const rp = pv.getWorldPosition(_gr1), lp = lh.getWorldPosition(_gr2), d = lp.distanceTo(rp);
+  if (d < 0.12 || d > 0.8) return;   // hand off the gun (a gesture, a fall): leave it in the mount
+  const cur = _gr3.set(-1, 0, 0).transformDirection(pv.matrixWorld), want = lp.sub(rp).normalize();
+  _grq.setFromUnitVectors(cur, want);
+  pv.getWorldQuaternion(_grq2); pv.parent.getWorldQuaternion(_grq3).invert();
+  pv.quaternion.copy(_grq3.multiply(_grq.multiply(_grq2)));
+}
 function idleLife(u, dt) {
   if (!u.alive) return;
   const n = u.cur && u.cur.getClip().name, idle = n === u.C.idle || n === u.C.alert || n === u.C.cover;
@@ -764,7 +797,8 @@ function applyFlinch(u, dt) {
   // Hunkered: he folds down over his knees behind cover, head tucked, hat low (eased in and out)
   // On watch over cover (revolver): the opposite, back straightened up so the gun arm reaches over the cover
   const owUp = u.owAim && u.cur && u.cur.getClip().name === 'P Crouch Aim';
-  u.hunchW = (u.hunchW || 0) + (((u.hunker && u.alive && !u.rag) ? 1 : owUp ? -0.65 : 0) - (u.hunchW || 0)) * Math.min(1, dt * 5);
+  const cower = u.surrendered && !u.down && !u.rag;   // given up: folded right down, head in his hands' place, out of the fight
+  u.hunchW = (u.hunchW || 0) + ((cower ? 1.9 : (u.hunker && u.alive && !u.rag) ? 1 : owUp ? -0.65 : 0) - (u.hunchW || 0)) * Math.min(1, dt * 5);
   if (Math.abs(u.hunchW) > 0.002) {
     const fold = _vc.set(Math.cos(u.g.rotation.y), 0, -Math.sin(u.g.rotation.y));   // his right: bending about it folds him forward
     for (const [name, a] of HUNCH) {
@@ -934,7 +968,7 @@ const wait = ms => new Promise(r => timers.push({ t: clock + ms / 1000, r }));
 // =====================================================================
 // Hit chance and what goes into it (shown to the player: XCOM-style itemised odds)
 function hitParts(a, t) {
-  if (!t || !a || !t.alive || !a.alive) return { p: 0, parts: [] };
+  if (!t || !a || !shootable(t) || !a.alive) return { p: 0, parts: [] };
   const ax = a.g.position.x, az = a.g.position.z, bx = t.g.position.x, bz = t.g.position.z;
   const d = Math.hypot(bx - ax, bz - az) / TS;
   const c = coverAt(t.i, t.j, ax, az);
@@ -1006,6 +1040,9 @@ const game = {
 const deadEye = { meter: 40, on: false, marks: [], by: new Map(), firing: false };
 const enemiesOf = u => units.filter(o => o.alive && o.side !== u.side);
 const alive = side => units.filter(o => o.alive && o.side === side);
+// a man who has given up is out of the fight but still standing there: he keeps his tile and can still be shot (Jacob)
+const shootable = u => !!u && (u.alive || (u.surrendered && !u.down));
+const standing = u => u.alive || (u.surrendered && !u.down);
 
 // Movement: one smooth curve through the tiles (no stop-start at each tile), quicker than before, the camera rides along.
 // Short hops into cover use the cautious crouch-walk; runs ease into the cover crouch at the end.
@@ -1102,16 +1139,16 @@ async function reactionFire(mover) {
     if (hitChance(w, mover) <= 0) continue;
     w.ow = false; w.owAim = false;   // the shot takes the gun over from the watch pose
     if (w.side === 'o') { floatText(w, 'Quickdraw', '#f2c66d'); await shoot(w, mover, 0, { quick: true }); }   // outlaw overwatch: draws first, no penalty
-    else { floatText(w, 'Overwatch', '#ff9c7a'); await shoot(w, mover, -15); }
+    else { floatText(w, 'Quick Draw', '#ff9c7a'); await shoot(w, mover, -15); }
   }
 }
 async function shoot(a, t, mod = 0, opt = {}) {
-  if (!a.alive || !t.alive) return false;
+  if (!a.alive || !shootable(t)) return false;
   const sp = opt.rico ? (ricochet(a, t) || hitParts(a, t)) : hitParts(a, t);
   const p = clamp(sp.p + mod, 0, 95);
   // 1) Show the target and its status before anything happens
   focusOn(t); focusSpeed = 3.5;
-  callout(t, a, p);
+  const FAN_PEN = 15; callout(t, a, opt.fan ? clamp(p - FAN_PEN, 0, 95) : p);
   await wait(opt.quick ? 250 : deadEye.firing ? 450 : 700);
   // 2) The shooter rises, turns and brings the gun up on the target
   focusOn(a, t);
@@ -1135,14 +1172,16 @@ async function shoot(a, t, mod = 0, opt = {}) {
   // 3) Fire. Fanning the hammer fires every round left, fast, each one wilder; both barrels is one big blast.
   const shots = opt.fan ? Math.max(1, a.ammo) : 1;
   let killed = false, result; const tally = { n: 0, hits: 0, dmg: 0, crit: false, head: false };
-  for (let n = 0; n < shots && t.alive && a.alive; n++) {
+  for (let n = 0; n < shots && shootable(t) && a.alive; n++) {
     tally.n++;
-    const pN = clamp(p - (opt.fan ? 20 : 0), 0, 95);
+    // fanning: −15 a shot (was −20), and in a volley two misses running lean the next shot +20 (Jacob: "How do you miss all 5 shots at 70%")
+    const pN = clamp(p - (opt.fan ? FAN_PEN : 0) + (opt.fan && tally.miss2 ? 20 : 0), 0, 95);
     // Streak breaker (outlaws only): after two misses on good odds, the next good shot leans their way
     const roll = a.side === 'o' && (game.streak || 0) >= 2 && pN >= 60 ? Math.min(95, pN + 20) : pN;
     const hit = Math.random() * 100 < roll;
     if (a.side === 'o' && pN >= 60) game.streak = hit ? 0 : (game.streak || 0) + 1;
     a.rattled = false;
+    if (opt.fan) tally.miss2 = !hit && (tally.lastMiss || false), tally.lastMiss = !hit;
     a.ammo = Math.max(0, a.ammo - (opt.both ? 2 : 1));
     const from = a.muzzle.getWorldPosition(new THREE.Vector3());
     const crit0 = flanked(a, t) && Math.random() < 0.5, zone = hitZone(crit0);
@@ -1167,6 +1206,7 @@ async function shoot(a, t, mod = 0, opt = {}) {
       floatText(t, (zone === 'head' ? 'Head Shot  ' : crit ? 'Critical  ' : '') + '-' + d, crit ? '#ffcf6a' : '#ff8a70');
       if (a.side === 'o' && !deadEye.firing) deadEye.meter = Math.min(100, deadEye.meter + (opt.fan ? 8 : 22));
       onWound(t, zone, a);
+      if (t.hp <= 0 && t.surrendered) { t.surrendered = false; game.loot = Math.max(0, game.loot - 300); logLine(`${nm(a)} Guns Down ${nm(t)}, Who Had Surrendered (−$300)`, a.side); }
       if (t.hp <= 0) { killed = true; result = 'Down'; hitStop(zone === 'head' ? 80 : 50); downUnit(t, a.g.position, zone, opt.both ? 'shotgun' : a.gun); killCam(a, t); }
       else {
         hitReact(t, a.g.position, zone, a.gun);
@@ -1194,9 +1234,9 @@ async function shoot(a, t, mod = 0, opt = {}) {
   }
   callout(t, a, p, result);
   if (tally.n) {
-    const verb = opt.fan ? 'Fans The Hammer At' : opt.both ? 'Fires Both Barrels At' : opt.quick ? 'Quickdraws On' : mod < 0 ? 'Overwatch Shot At' : opt.rico ? 'Ricochets At' : deadEye.firing ? 'Dead Eye On' : 'Shoots At';
+    const verb = opt.fan ? 'Fans The Hammer At' : opt.both ? 'Fires Both Barrels At' : opt.quick ? 'Quick Draws On' : mod < 0 ? 'Quick Draw Shot At' : opt.rico ? 'Ricochets At' : deadEye.firing ? 'Dead Eye On' : 'Shoots At';
     const res = !tally.hits ? 'Miss' : (opt.fan ? `${tally.hits} Of ${tally.n} Hit, ` : '') + (tally.head ? 'Head Shot ' : tally.crit ? 'Critical ' : 'Hit ') + '−' + tally.dmg + (killed ? ', Down' : '');
-    logLine(`${nm(a)} ${verb} ${nm(t)} (${p}%): ${res}`, a.side);
+    logLine(`${nm(a)} ${verb} ${nm(t)} (${opt.fan ? clamp(p - FAN_PEN, 0, 95) + '% Each' : p + '%'}): ${res}`, a.side);
   }
   // 4) Hold on the result, lower the gun, then hand the camera back
   await wait(killed ? 1400 : 650);
@@ -1234,7 +1274,10 @@ async function checkSurrender() {
     if (u.id === 'sheriff' || !(u.hp <= u.max / 2 || law.length === 1) || Math.random() > 0.45) continue;
     u.alive = false; u.surrendered = true; u.ow = false; u.aimGoal = 0;
     dropGun(u); if (u.tag) u.tag.style.display = 'none';
-    play(u, CLIP.idle, { fade: 0.4 }); jolt(u, axesFor(u, alive('o')[0] ? alive('o')[0].g.position : u.g.position).fold, [['Spine01', 0.3], ['Head', 0.4]], 3, 40, 10);
+    // gun gone: never back into a rifle or pistol stance; he crouches and cowers (Jacob: "show they aren't in the battle anymore")
+    const cw = u.acts['P Crouch Idle'] ? 'P Crouch Idle' : 'Idle';
+    u.C = { ...u.C, idle: cw, cover: cw, aim: cw, alert: cw };
+    play(u, cw, { fade: 0.5 }); jolt(u, axesFor(u, alive('o')[0] ? alive('o')[0].g.position : u.g.position).fold, [['Spine01', 0.3], ['Head', 0.4]], 3, 40, 10);
     floatText(u, 'Surrenders · +$300', '#9fe28a'); game.loot += 300; logLine(`${nm(u)} Surrenders (+$300)`, 'o'); sfx('paper', 0.4);
     tip('surrender', 'With The Sheriff Down Or The Law Outnumbered, Hurt Lawmen May Give Up: No Kill, Extra Loot');
     await wait(900);
@@ -1312,7 +1355,8 @@ function startRagdoll(u, from, zone, gun, prev, prevDt) {
     // way he stood, so read forward from the knees when they're bent enough to tell
     let kb = 0; for (const [a, b, c] of [['LeftUpLeg', 'LeftLeg', 'LeftFoot'], ['RightUpLeg', 'RightLeg', 'RightFoot']]) {
       const m = new THREE.Vector3().addVectors(P[RAGI[a]].x, P[RAGI[c]].x).multiplyScalar(0.5); kb += new THREE.Vector3().subVectors(P[RAGI[b]].x, m).dot(fw); }
-    R.kb = kb; if (Math.abs(kb) > 0.02) R.fs = kb < 0 ? -1 : 1; }
+    R.kb = kb; if (Math.abs(kb) > 0.02) R.fs = kb < 0 ? -1 : 1;
+    R.len = {}; for (const [a, b, c] of [['LeftUpLeg', 'LeftLeg', 'LeftFoot'], ['RightUpLeg', 'RightLeg', 'RightFoot'], ['LeftArm', 'LeftForeArm', 'LeftHand'], ['RightArm', 'RightForeArm', 'RightHand']]) R.len[b] = P[RAGI[a]].x.distanceTo(P[RAGI[b]].x) + P[RAGI[b]].x.distanceTo(P[RAGI[c]].x); }
   u.rag = R; u.springs.length = 0;
   return true;
 }
@@ -1378,6 +1422,20 @@ function ragHinge(R) {
   _hu.subVectors(P[RAGI.Head].x, P[RAGI.Spine02].x); _hs.subVectors(P[RAGI.RightArm].x, P[RAGI.LeftArm].x);
   _hf.crossVectors(_hs, _hu).normalize().multiplyScalar(R.fs || 1);
   hinge('LeftArm', 'LeftForeArm', 'LeftHand', _hf, -1, 0.02); hinge('RightArm', 'RightForeArm', 'RightHand', _hf, -1, 0.02);
+  // a hinge only bends one way: keep each knee and elbow on its bending plane (no knee buckled out sideways) and never
+  // fold a limb tighter than 62% of its length (Jacob: "arms and legs bent out of shape")
+  for (const [a, b, c, up, l, r] of [['LeftUpLeg', 'LeftLeg', 'LeftFoot', 'Spine02', 'LeftUpLeg', 'RightUpLeg'], ['RightUpLeg', 'RightLeg', 'RightFoot', 'Spine02', 'LeftUpLeg', 'RightUpLeg'],
+    ['LeftArm', 'LeftForeArm', 'LeftHand', 'Head', 'LeftArm', 'RightArm'], ['RightArm', 'RightForeArm', 'RightHand', 'Head', 'LeftArm', 'RightArm']]) {
+    const A = P[RAGI[a]].x, Bp = P[RAGI[b]].x, C = P[RAGI[c]].x, L = (R.len && R.len[b]) || A.distanceTo(Bp) + Bp.distanceTo(C);
+    _hu.subVectors(P[RAGI[up]].x, P[RAGI[a === 'LeftUpLeg' || a === 'RightUpLeg' ? 'Hips' : 'Spine02']].x); _hs.subVectors(P[RAGI[r]].x, P[RAGI[l]].x);
+    _hf.crossVectors(_hs, _hu).normalize();                     // body forward (either sign: only the plane matters)
+    _hm.subVectors(C, A).normalize(); _hs.crossVectors(_hm, _hf).normalize();   // across the bending plane
+    _hu.addVectors(A, C).multiplyScalar(0.5);
+    const lat = (Bp.x - _hu.x) * _hs.x + (Bp.y - _hu.y) * _hs.y + (Bp.z - _hu.z) * _hs.z, lim = L * 0.08;
+    // (knees only: an arm turns at the shoulder, so its elbow can point any way)
+    if (up === 'Spine02' && Math.abs(lat) > lim) { const m = (Math.abs(lat) - lim) * Math.sign(lat); Bp.addScaledVector(_hs, -m * 0.8); A.addScaledVector(_hs, m * 0.1); C.addScaledVector(_hs, m * 0.1); }
+    if (A.distanceTo(C) < L * 0.62) stick(A, C, L * 0.62, 1);
+  }
 }
 // limbs can't pass through the body: elbows, hands, knees and feet are kept outside the torso (a capsule from hips to
 // chest) and the head, and the two legs are kept apart
@@ -1511,10 +1569,14 @@ async function throwDynamite(u, i, j) {
   const [T0, SP, REL] = over ? [0.5, 1.05, 1.47] : [1.7, 1.25, 3.55];
   play(u, over ? 'Throw Overhand' : CLIP.throw, { loop: false, fade: 0.2, from: T0, speed: SP });
   sfx('click1', 0.4, 0.7, u.g.position, { delay: 0.2 });   // strike the match
+  // a rifle or shotgun is set down for the throw, not swung round in the throwing hand (Jacob)
+  const gunH = u.gun !== 'revolver' && u.muzzle && u.muzzle.userData.holder;
+  if (gunH) wait(120).then(() => { gunH.visible = false; });
   await wait((REL - T0) / SP * 1000);
   const from = u.hand.getWorldPosition(new THREE.Vector3()), to = new THREE.Vector3(tx(i), 0.15, tz(j));
   await lobStick(from, to);
   const hurt = await explode(to, 2.4, 4);
+  if (gunH && u.alive) gunH.visible = true;
   logLine(`${nm(u)} Throws Dynamite: ${hurt.length ? hurt.map(o => nm(o) + (o.hp <= 0 ? ' Down' : ' −4')).join(', ') : 'No One Hit'}`, u.side);
   setIdle(u);
 }
@@ -1818,17 +1880,17 @@ const hud = {
         u.poster.querySelector('.ap').innerHTML = '<u></u>'.repeat(u.alive ? u.ap : 0);
         u.poster.querySelector('.am').innerHTML = u.alive ? '<i class="ch"></i>'.repeat(u.ammo) + '<i class="ch x"></i>'.repeat(Math.max(0, GUN[u.gun].ammo - u.ammo)) : 'Wounded';
       }
-      if (u.chip) { u.chip.classList.toggle('on', u === t); u.chip.classList.toggle('dn', !u.alive); }
+      if (u.chip) { u.chip.classList.toggle('on', u === t); u.chip.classList.toggle('dn', !shootable(u)); }
       if (u.tag) {
         u.tag.querySelector('.pips').innerHTML = u.alive ? pips : '';
         if (u.side === 'o') {
           const c = hasCover(u.i, u.j), img = u.tag.querySelector('img');
           img.src = `assets/ui/${c === 2 ? 'checked-shield' : 'shield'}.svg`; img.style.display = c ? '' : 'none';
-          u.tag.querySelector('.cv').textContent = u.ow ? 'Overwatch' : u.hunker ? 'Hunkered' : c === 2 ? 'Full' : c === 1 ? 'Half' : 'Exposed';
+          u.tag.querySelector('.cv').textContent = u.ow ? 'Quick Draw' : u.hunker ? 'Hunkered' : c === 2 ? 'Full' : c === 1 ? 'Half' : 'Exposed';
           u.tag.classList.toggle('exposed', !c);
         } else {
           const p = s && s.alive && game.side === 'o' ? hitChance(s, u) : -1;
-          u.tag.querySelector('.pct').textContent = p < 0 ? (u.ow ? 'Overwatch' : '') : p ? p + '%' : 'No Shot';
+          u.tag.querySelector('.pct').textContent = p < 0 ? (u.ow ? 'Quick Draw' : '') : p ? p + '%' : 'No Shot';
           u.tag.classList.toggle('on', u === t); u.tag.classList.toggle('marked', deadEye.marks.includes(u)); u.tag.classList.toggle('noshot', p === 0);
         }
       }
@@ -1845,7 +1907,8 @@ const hud = {
     $('#aOw').disabled = !(my && s.ammo > 0);
     const fanKind = s && (s.gun === 'revolver' ? 'fan' : s.gun === 'shotgun' ? 'both' : null);
     $('#aFan').style.display = fanKind ? '' : 'none';
-    if (fanKind) { $('#aFan span').textContent = fanKind === 'fan' ? 'Fan Hammer' : 'Both Barrels'; $('#aFan').disabled = !(my && t && p && s.ammo >= 2); }
+    // the fan button shows the real odds of each fanned shot
+    if (fanKind) { $('#aFan span').textContent = fanKind === 'fan' ? (t && p ? `Fan ${clamp(p - 15, 0, 95)}%` : 'Fan Hammer') : 'Both Barrels'; $('#aFan').disabled = !(my && t && p && s.ammo >= 2); }
     $('#aReload').disabled = !(my && s.ammo < GUN[s.gun].ammo);
     $('#aHunker').disabled = !(my && hasCover(s.i, s.j));
     $('#aDyn').disabled = !(my && game.dyn > 0); $('#aDyn').classList.toggle('on', game.mode === 'dynamite');
@@ -1908,7 +1971,7 @@ function updateAim() {
   const s = game.sel, t = game.tgt;
   ring.visible = !!(s && s.alive && game.side === 'o');
   if (ring.visible) { ring.position.x = s.g.position.x; ring.position.z = s.g.position.z; }
-  aimLine.visible = reticle.visible = !!(ring.visible && t && t.alive && shotParts(s, t).p > 0 && !game.busy && game.mode === 'move');
+  aimLine.visible = reticle.visible = !!(ring.visible && t && shootable(t) && shotParts(s, t).p > 0 && !game.busy && game.mode === 'move');
   const rv = aimLine.visible && ricoOn(s, t) ? ricochet(s, t).via : null;
   ricoMark.visible = !!rv; if (rv) ricoMark.position.copy(rv);
   if (aimLine.visible) {
@@ -1949,7 +2012,7 @@ function banner(text, sub, cls = '') {
 function select(u) {
   if (!u) return;
   game.sel = u; game.mode = 'move'; preview = null; game.useRico = false;
-  if (!game.tgt || !game.tgt.alive || !hitChance(u, game.tgt)) game.tgt = bestTarget(u);
+  if (!game.tgt || !shootable(game.tgt) || !hitChance(u, game.tgt)) game.tgt = bestTarget(u);
   focusOn(u); hud.refresh();
 }
 function bestTarget(u) { let b = null, bp = 0; for (const e of enemiesOf(u)) { const p = hitChance(u, e); if (p > bp) { bp = p; b = e; } } return b || enemiesOf(u)[0] || null; }
@@ -1995,16 +2058,16 @@ async function act(what) {
       const killed = await shoot(u, game.tgt, 0, { rico });
       u.ap = 0;
       if (killed) { u.ap = 1; floatText(u, 'Bravado · +1 Action', '#f2c66d'); }
-      if (!game.tgt || !game.tgt.alive) game.tgt = bestTarget(u);
+      if (!game.tgt || !shootable(game.tgt)) game.tgt = bestTarget(u);
     } else if (what === 'fan' && game.tgt && hitChance(u, game.tgt) && u.ammo >= 2) {
       u.hunker = false;
       const fan = u.gun === 'revolver';
-      tip(fan ? 'fan' : 'both', fan ? 'Fan The Hammer: Every Round Left, Fast, Each At −20 Aim. Uses Your Turn.' : 'Both Barrels: One Big Blast (+3 Damage, Bigger Knock-Back). Uses Both Shells And Your Turn.');
+      tip(fan ? 'fan' : 'both', fan ? 'Fan The Hammer: Every Round Left, Fast, Each At −15 Aim (Shown On The Button). Uses Your Turn.' : 'Both Barrels: One Big Blast (+3 Damage, Bigger Knock-Back). Uses Both Shells And Your Turn.');
       const killed = await shoot(u, game.tgt, 0, fan ? { fan: true } : { both: true });
       u.ap = 0;
       if (killed) { u.ap = 1; floatText(u, 'Bravado · +1 Action', '#f2c66d'); }
-      if (!game.tgt || !game.tgt.alive) game.tgt = bestTarget(u);
-    } else if (what === 'overwatch') { u.ow = true; u.ap = 0; setIdle(u); logLine(`${nm(u)} Goes On Overwatch`, 'o'); floatText(u, 'Quickdraw Ready', '#f2c66d'); tip('quickdraw', 'Overwatch Is A Quickdraw: He Fires First, With No Penalty, At The First Lawman Who Moves In Sight'); }
+      if (!game.tgt || !shootable(game.tgt)) game.tgt = bestTarget(u);
+    } else if (what === 'overwatch') { u.ow = true; u.ap = 0; setIdle(u); logLine(`${nm(u)} Readies A Quick Draw`, 'o'); floatText(u, 'Quick Draw Ready', '#f2c66d'); tip('quickdraw', 'Quick Draw: He Fires First, With No Penalty, At The First Lawman Who Moves In Sight'); }
     else if (what === 'reload') { u.ap--; logLine(`${nm(u)} Reloads`, 'o'); play(u, hasCover(u.i, u.j) ? u.C.creload : u.C.reload, { loop: false }); reloadSfx(u); await wait(1600); u.ammo = GUN[u.gun].ammo; setIdle(u); }
     else if (what === 'hunker') { u.hunker = true; u.ap = 0; logLine(`${nm(u)} Hunkers Down`, 'o'); floatText(u, 'Hunkered Down', '#9cc8ff'); }
     else if (what === 'objective') {
@@ -2082,7 +2145,7 @@ function commitMove(u, i, j) {
   preview = null; game.busy = true; u.hunker = false; u.ow = false;
   u.ap -= cost > (u.move || 6) ? 2 : 1; hud.refresh();
   logLine(`${nm(u)} ${cost > (u.move || 6) ? 'Dashes' : 'Moves'}${cvTxt(i, j)}`, u.side);
-  return moveUnit(u, path).then(() => { game.busy = false; if (!game.tgt || !game.tgt.alive || !hitChance(u, game.tgt)) game.tgt = bestTarget(u); return afterAction(); });
+  return moveUnit(u, path).then(() => { game.busy = false; if (!game.tgt || !shootable(game.tgt) || !hitChance(u, game.tgt)) game.tgt = bestTarget(u); return afterAction(); });
 }
 function showMovePreview(u, i, j) {
   preview = { path: pathTo(curReach, i, j), dest: [i, j] };
@@ -2211,7 +2274,7 @@ async function aiUnit(u) {
   if (!u.alive) return;
   if (u.ammo === 0 && u.ap > 0) { u.ap--; logLine(`${nm(u)} Reloads`, 'l'); play(u, u.C.reload, { loop: false }); reloadSfx(u); await wait(1500); u.ammo = GUN[u.gun].ammo; setIdle(u); }
   if (u.ap > 0 && t && p >= 20 && u.ammo > 0) { await shoot(u, t); u.ap = 0; }
-  else if (u.ap > 0) { u.ow = true; u.ap = 0; setIdle(u); floatText(u, 'Overwatch', '#ff9c7a'); logLine(`${nm(u)} Goes On Overwatch`, 'l'); }
+  else if (u.ap > 0) { u.ow = true; u.ap = 0; setIdle(u); floatText(u, 'Quick Draw', '#ff9c7a'); logLine(`${nm(u)} Readies A Quick Draw`, 'l'); }
   hud.refresh(); await wait(300);
 }
 async function enemyTurn() {
@@ -2252,7 +2315,18 @@ async function checkEnd() {
   if (!alive('l').length && game.vault >= 3) { finish(true); return true; }
   return false;
 }
+// The job's over: a slow high circle round whoever holds the street (the gang if they won, the law if not), and the
+// end card comes up over it (Jacob: "The round ended, no sweeping camera cinematic to show completion")
+function finaleBeat(won) {
+  const us = units.filter(u => u.alive && u.side === (won ? 'o' : 'l')); const who = us.length ? us : units.filter(u => u.alive);
+  if (!who.length) return false;
+  const c = new THREE.Vector3(); for (const u of who) c.add(u.g.position); c.divideScalar(who.length); c.y = 0.9;
+  const span = Math.max(...who.map(u => Math.hypot(u.g.position.x - c.x, u.g.position.z - c.z))), r = clamp(span * 0.8 + 6, 8, 15);
+  return [0.6, -0.6, 0, 1.2, -1.2, Math.PI].some(yaw => beatCam('finale', { pos: new THREE.Vector3(c.x + Math.sin(yaw) * r, clamp(r * 0.55, 5, 9), c.z + Math.cos(yaw) * r), look: c.clone(),
+    dur: 60, fov: 46, loose: true, orbit: 0.11 }));
+}
 function finish(won) {
+  const swept = finaleBeat(won);
   game.over = true; game.side = 'x'; hud.refresh();
   const wounded = units.filter(u => u.side === 'o' && !u.alive);
   const lawDown = units.filter(u => u.side === 'l' && !u.alive && !u.surrendered).length;
@@ -2263,7 +2337,7 @@ function finish(won) {
     `<div class="col"><h4>Report</h4><p>Lawmen Down <b>${lawDown}</b></p>${units.some(u => u.surrendered) ? `<p>Surrendered <b>${units.filter(u => u.surrendered).length}</b></p>` : ''}<p>Rounds <b>${game.round}</b></p>` +
     (wounded.length ? wounded.map(w => `<p class="w">${w.name} <b>Wounded · Sits Out 2 Jobs</b></p>`).join('') : '<p>No Outlaws Hurt <b>✓</b></p>') + '</div>' +
     (won ? `<div class="col"><h4>Loot</h4>${loot.map(l => `<p>${l[0]} <b>${l[1]}</b></p>`).join('')}</div>` : '');
-  setTimeout(() => $('#end').classList.add('on'), 900);
+  setTimeout(() => $('#end').classList.add('on'), swept ? 3400 : 900);
   if (SHOWCASE) setTimeout(() => location.reload(), 9000);
 }
 $('#again').onclick = () => location.reload();
@@ -2565,7 +2639,7 @@ function pick(x, y) {
   if (game.state !== 'play') return;
   let best = null, bd = 44; const v = new THREE.Vector3();
   for (const u of units) {
-    if (!u.alive) continue;
+    if (!standing(u)) continue;
     v.set(u.g.position.x, u.h * 0.55, u.g.position.z).project(camera);
     const d = Math.hypot((v.x * 0.5 + 0.5) * innerWidth - x, (-v.y * 0.5 + 0.5) * innerHeight - y);
     if (d < bd) { bd = d; best = u; }
@@ -2635,6 +2709,7 @@ function step(dt) {
     u.mixer.update(gdt);
     applyAim(u, gdt);
     applyFlinch(u, gdt);
+    gripLongGun(u);
     idleLife(u, gdt);
     if (u.faceTo !== undefined && u.alive) { let d = u.faceTo - u.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); u.g.rotation.y += d * Math.min(1, gdt * 8); }
   }
@@ -2807,16 +2882,25 @@ function freezeStatic() {
   scene.children.forEach(o => { if (!moving.has(o) && !o.isLight && !o.isSprite && (o.isMesh || o.isInstancedMesh) && o !== ring && o !== reticle && o !== aimLine && o !== arcLine && o !== ricoMark && o !== doorMark && !units.some(u => u.disc === o || u.contact === o)) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
 }
 function warmUp() {
+  // fire one of every effect so its shaders compile now, then take every trace of them away again: nothing may show
+  // (0.6.19 and before: explosionFx puts its fireball at street height, so a blast went off in the street on load
+  // and left a scorch mark there for the whole game; Jacob: "There is an explosion when I load the game")
+  const before = new Set(scene.children), nS = sprites.length, nC = chunks.length, nT = tweens.length;
   const at = new THREE.Vector3(0, -50, 0);
   muzzleFx(at.clone(), at.clone().add(new THREE.Vector3(1, 0, 0)), 'revolver'); bloodFx(at); dustFx(at); splinterFx(at); explosionFx(at); tracer(at, at.clone().addScalar(1));
   sprite(TX.boom, at, { size: 1, life: 0.05, sheet: 3 });
   renderer.compile(scene, camera);
-  renderer.render(scene, camera);
+  sprites.length = nS; chunks.length = nC; tweens.length = nT;
+  for (const o of [...scene.children]) if (!before.has(o)) { scene.remove(o); o.traverse(m => { if (m.geometry) m.geometry.dispose(); if (m.material && m.material !== flash) m.material.dispose(); }); }
   flash.intensity = 0; flashT = 0;
+  renderer.render(scene, camera);
 }
 build().then(() => {
+  loadBar(0.94, 'Getting Ready');
   freezeStatic(); try { warmUp(); } catch (e) { console.warn(e); }
-  $('#loading').classList.add('gone'); document.body.classList.add('ready');
+  loadBar(1, 'Ready');
+  // the town fades in only once it's whole (no pieces popping in behind the title)
+  requestAnimationFrame(() => { $('#loading').classList.add('gone'); document.body.classList.add('ready'); });
   window.__dmh.ready = true; window.__ready = true;
   if (SHOWCASE) { cam.intro = 0; start(); }
 });
@@ -2830,7 +2914,8 @@ window.__dmh = {
   start, select: id => select(units.find(u => u.id === id)), target: id => { game.tgt = units.find(u => u.id === id); hud.refresh(); },
   act, endTurn: () => endPlayerTurn(), skipIntro() { cam.intro = 0; introGoal = 0; }, look(y, p) { cam.yaw = y; cam.pitch = p; },
   setCam(p, l) { manual = true; camera.position.set(...p); camera.lookAt(...l); }, hitChance,
-  tiles: { tx, tz, ti, tj, K, blocked, coverOf, NX, NZ, hasCover, door: () => doorTile },
+  tiles: { tx, tz, ti, tj, K, blocked, coverOf, NX, NZ, hasCover, door: () => doorTile, reach },
+  checkSurrender, checkEnd,
   tapTile(i, j) { const v = new THREE.Vector3(tx(i), 0, tz(j)).project(camera); tapGround((v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight); },
   auto(on) { game.auto = on; if (on && game.side === 'o' && !game.busy) autoOutlaws(); },
   prof(n) { const ts = []; let h0 = performance.memory ? performance.memory.usedJSHeapSize : 0, alloc = 0, last = h0; for (let i = 0; i < n; i++) { const t0 = performance.now(); step(1 / 60); hud.place(); ts.push(performance.now() - t0); if (performance.memory) { const h = performance.memory.usedJSHeapSize; if (h > last) alloc += h - last; last = h; } } ts.sort((a, b) => a - b); return { med: +ts[n >> 1].toFixed(2), p95: +ts[(n * 0.95) | 0].toFixed(2), max: +ts[n - 1].toFixed(2), allocKBperFrame: +(alloc / n / 1024).toFixed(1), calls: renderer.info.render.calls, tris: renderer.info.render.triangles, mixers: units.length, sprites: sprites.length, chunks: chunks.length, tweens: tweens.length }; },
