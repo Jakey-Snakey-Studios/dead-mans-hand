@@ -28,7 +28,7 @@ async function retarget(GLB, FILES){const T=THREE;
    for(const k of ORDER){ const tB=tb[MAP[k]]; const Wt=wq(sb[k]).multiply(Qs0[k].clone().invert()).multiply(Qt0[k]); const pw=wq(tB.parent); tB.quaternion.copy(pw.invert().multiply(Wt)); tB.updateMatrixWorld(true); qv[k].push(...tB.quaternion.toArray()) }
    hp.push(wp(sb.Hips)) }
   // hips: vertical bob and sway scaled to the hero; travel removed (in place), measured as the clip's speed
-  const P0=hp[0], P1=hp[N-1], death=/death/.test(f); speeds[f]=Math.hypot(P1.x-P0.x,P1.z-P0.z)*k2/clip.duration/ (1);
+  const P0=hp[0], P1=hp[N-1], death=/death/i.test(f); speeds[f]=Math.hypot(P1.x-P0.x,P1.z-P0.z)*k2/clip.duration/ (1);
   const par=tb.Hips.parent; par.updateMatrixWorld(true); const inv=par.matrixWorld.clone().invert();
   for(let i=0;i<N;i++){ const u=i/(N-1); const p=hp[i]; let x=(p.x-(death?P0.x:P0.x+(P1.x-P0.x)*u))*k2, z=(p.z-(death?P0.z:P0.z+(P1.z-P0.z)*u))*k2, y=(p.y-srcHipY)*k2;
    if(death){ x=(p.x-P0.x)*k2*0.0; z=(p.z-P0.z)*k2*0.0 }

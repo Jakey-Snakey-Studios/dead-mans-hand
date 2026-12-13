@@ -10,8 +10,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.6.8';
+export const VERSION = '0.6.9';
 export const CHANGES = [
+  ['0.6.9', 'New deaths: a recorded death picked by where the shot came from (front, back, left, right, head, or from a crouch), then physics takes over as his knees go, so he falls the way the shot pushed him and lands on what is really there.'],
   ['0.6.8', 'Smoother camera: eased dives into and out of the action camera, the kill cam swings round to the falling man instead of cutting and slowly circles him, slow motion ramps in and out, and shots wait for the camera to land. Snappier turns.'],
   ['0.6.7', 'Ragdolls fixed: arms and legs no longer fold through the body, a shot man goes over instead of sitting up, and he lands sprawled instead of in a heap.'],
   ['0.6.6', 'Sound is back (0.6.4 and 0.6.5 played nothing).'],
@@ -556,6 +557,9 @@ async function makeUnit(d) {
     const rc = await animClips(d.file, 'rifle');
     if (rc) { for (const c of rc) acts[c.name] = mixer.clipAction(c); C = { ...C, idle: 'R Idle', alert: 'R Idle', cover: 'R Idle Crouching', walk: 'R Walk Forward', run: 'R Run Forward', sneak: 'R Walk Crouching Forward', aim: 'R Idle Aiming', rifle: true }; }
   }
+  // Recorded deaths for every man: front, back, side and head shots, and one from a crouch (Mixamo Pro Rifle Pack and
+  // Pro Magic Pack, retargeted with tools/retarget/rt_death.html); physics takes over partway through each one
+  animClips(d.file, 'death').then(dc => { if (dc) for (const c of dc) acts[c.name] = mixer.clipAction(c); });   // in the background: not needed until someone dies
   const bones = {}; m.traverse(o => { if (o.isBone) bones[o.name] = o; });
   for (const k of ['walk', 'run', 'sneak']) if (acts[C[k]]) flattenTravel(acts[C[k]].getClip());
   const hand = bones.RightHand;
@@ -1138,19 +1142,23 @@ function ragBasis(P, a, b, l, r, out) {   // a frame from an up vector (a->b) an
   const fw = new THREE.Vector3().crossVectors(sd, up).normalize(); sd.crossVectors(up, fw).normalize();
   return out.setFromRotationMatrix(_rm.makeBasis(sd, up, fw));
 }
-function startRagdoll(u, from, zone, gun) {
+// prev: bone world positions a moment earlier (and how long ago), so the body carries on moving the way the recorded
+// death was already moving him instead of starting from a standstill and dropping like a puppet with its strings cut
+function startRagdoll(u, from, zone, gun, prev, prevDt) {
   const B = u.bones; if (!RAGP.every(([n]) => B[n])) return false;
   u.g.updateMatrixWorld(true);
-  const P = RAGP.map(([n, r]) => { const x = B[n].getWorldPosition(new THREE.Vector3()); return { x, p: x.clone(), r, n }; });
+  const P = RAGP.map(([n, r]) => { const x = B[n].getWorldPosition(new THREE.Vector3()), p = x.clone();
+    if (prev && prev[n] && prevDt > 0) { const v = x.clone().sub(prev[n]).divideScalar(prevDt), hv = Math.hypot(v.x, v.z); if (hv > 1.6) { v.x *= 1.6 / hv; v.z *= 1.6 / hv; } v.y = clamp(v.y, -3, 1); p.addScaledVector(v, -1 / 120); }
+    return { x, p, r, n }; });
   // the shove: away from the shooter, harder for long guns, buckshot and dynamite; where it lands decides what moves
   const d = new THREE.Vector3(u.g.position.x - from.x, 0, u.g.position.z - from.z).normalize();
-  const F = { revolver: 3.2, lever_rifle: 3.8, shotgun: 4.6, blast: 6 }[gun] || 3.2, up = gun === 'blast' ? 3.2 : 0.35, h = 1 / 120;
+  const F = ({ revolver: 3.2, lever_rifle: 3.8, shotgun: 4.6, blast: 6 }[gun] || 3.2) * (prev ? 0.35 : 1), up = gun === 'blast' ? 3.2 : 0.35, h = 1 / 120;
   const W = zone === 'head' ? { Head: 1.4, Spine02: 0.6, LeftArm: 0.5, RightArm: 0.5 } : zone === 'gut' ? { Hips: 1, Spine02: 0.35, LeftUpLeg: 0.7, RightUpLeg: 0.7 }
     : zone === 'leg' ? { [Math.random() < 0.5 ? 'LeftLeg' : 'RightLeg']: 1.6, Hips: 0.3 } : { Spine02: 1, Head: 0.8, LeftArm: 0.8, RightArm: 0.8, Hips: 0.35 };
   for (const q of P) { const k = (W[q.n] || 0) + 0.25; q.p.addScaledVector(d, -F * k * h); q.p.y -= up * (gun === 'blast' ? 1 : k) * h; }
-  if (gun !== 'blast' && zone !== 'leg') for (const n of ['LeftFoot', 'RightFoot', 'LeftLeg', 'RightLeg']) P[RAGI[n]].p.addScaledVector(d, 0.6 * h);  // feet go the other way: he topples
+  if (!prev && gun !== 'blast' && zone !== 'leg') for (const n of ['LeftFoot', 'RightFoot', 'LeftLeg', 'RightLeg']) P[RAGI[n]].p.addScaledVector(d, 0.6 * h);  // feet go the other way: he topples
   const len = ([a, b]) => P[RAGI[a]].x.distanceTo(P[RAGI[b]].x);
-  const R = { P, L: RAGL.map(e => [RAGI[e[0]], RAGI[e[1]], len(e)]), M: RAGM.map(e => [RAGI[e[0]], RAGI[e[1]], len(e), e[2]]), t: 0, still: 0, landed: false, q0: {}, hips0: new THREE.Quaternion(), chest0: new THREE.Quaternion() };
+  const R = { anim: !!prev, P, L: RAGL.map(e => [RAGI[e[0]], RAGI[e[1]], len(e)]), M: RAGM.map(e => [RAGI[e[0]], RAGI[e[1]], len(e), e[2]]), t: 0, still: 0, landed: false, q0: {}, hips0: new THREE.Quaternion(), chest0: new THREE.Quaternion() };
   for (const n of Object.keys(B)) R.q0[n] = B[n].getWorldQuaternion(new THREE.Quaternion());
   ragBasis(P, 'Hips', 'Spine02', 'LeftUpLeg', 'RightUpLeg', R.hips0).invert(); ragBasis(P, 'Spine02', 'Head', 'LeftArm', 'RightArm', R.chest0).invert();
   R.d0 = {}; for (const [bn, a, b] of RAGB) R.d0[bn] = new THREE.Vector3().subVectors(P[RAGI[b]].x, P[RAGI[a]].x).normalize();
@@ -1163,11 +1171,11 @@ function ragStep(u, dt) {
   const R = u.rag; if (R.sleep || dt <= 0) return;
   const P = R.P, n = Math.min(8, Math.ceil(dt / (1 / 120))), h = dt / n;
   for (let s = 0; s < n; s++) {
-    R.t += h; const tone = Math.max(0, 0.55 * Math.exp(-R.t / 0.3));
-    const push = R.t < 0.22 ? (1 - R.t / 0.22) * h * h : 0;
+    R.t += h; const tone = Math.max(0, (R.anim ? 0.7 : 0.55) * Math.exp(-R.t / (R.anim ? 0.45 : 0.3)));
+    const push = R.t < 0.22 && !R.anim ? (1 - R.t / 0.22) * h * h : 0;
     for (const q of P) { const vx = q.x.x - q.p.x, vy = q.x.y - q.p.y, vz = q.x.z - q.p.z; q.p.copy(q.x); q.x.x += vx * 0.996; q.x.y += vy * 0.996 - 9.8 * h * h; q.x.z += vz * 0.996; }
     if (push) for (const i of R.pushOn) P[i].x.addScaledVector(R.push, push);
-    R.grip = R.t < 0.35 ? 0.1 : 0.35;
+    R.grip = R.t < 0.35 && !R.anim ? 0.1 : 0.35;
     for (let it = 0; it < 6; it++) {
       for (const [a, b, l] of R.L) stick(P[a].x, P[b].x, l, 1);
       for (const [a, b, l, mn] of R.M) { const cur = P[a].x.distanceTo(P[b].x); if (cur < l * mn) stick(P[a].x, P[b].x, l * mn, 1); else if (tone > 0.01) stick(P[a].x, P[b].x, l, tone); }
@@ -1254,42 +1262,67 @@ async function downUnit(t, from, zone = 'chest', gun = 'revolver') {
   t.alive = false; t.down = true; t.ow = false; t.aimGoal = 0;
   from = from || new THREE.Vector3(t.g.position.x, 0, t.g.position.z + 1);
   t.faceTo = undefined;
-  if (startRagdoll(t, from, zone, gun)) {
-    dropGun(t); if (t.tag) t.tag.style.display = 'none';
-    wait(1300).then(() => { const h = t.rag.P[RAGI.Hips].x; bloodPool(t, h); });
-    await wait(400);
-    return;
-  }
+  const ragOK = RAGP.every(([n]) => t.bones[n]);
   // The fall matches the shot: direction, where it hit and how hard the gun hits
   const toShooter = new THREE.Vector3(from.x - t.g.position.x, 0, from.z - t.g.position.z).normalize();
   const facing = new THREE.Vector3(Math.sin(t.g.rotation.y), 0, Math.cos(t.g.rotation.y));
   const front = toShooter.dot(facing) > 0, heavy = gun === 'shotgun' || gun === 'blast';
   let clip, speed = rnd(0.95, 1.1), push = rnd(0.5, 0.9);
-  // Never 'Shot and Fall Backward' (arms fly out in a T) or 'Shot and Fall Forward' (starts on the ground)
-  if (!front) clip = clipLike(t, 'Shot in the Back and Fall');
-  else if (heavy) { clip = clipLike(t, 'dying backwards'); push = rnd(1.3, 1.8); speed = 1.15; }
-  else if (zone === 'head') { clip = clipLike(t, 'dying backwards'); speed = 1.3; push = 0.3; }
-  else if (zone === 'gut' || zone === 'leg') { clip = clipLike(t, 'Fall Dead from Abdominal Injury'); push = 0.2; }
-  else clip = clipLike(t, 'dying backwards', 'Shot and Slow Fall Backward');
-  // Start each fall at the frame where the hips are as low as they are now (crouched, aiming low, mid-stagger), so
-  // nobody straightens up before falling: read his hips height and find that height in the fall's Hips track
-  clip = clip || CLIP.die;
-  const hipNow0 = t.bones.Hips.getWorldPosition(new THREE.Vector3()).y - t.g.position.y;
-  // the gut-shot fall stands him up from a crouch before he folds (its height is in the knees): crouched men fall back
-  if (hipNow0 < 0.85 * (t.hip0 || hipNow0) && clip === 'Fall Dead from Abdominal Injury') clip = clipLike(t, 'Shot and Slow Fall Backward', 'dying backwards') || clip;
+  // Pick the recorded death by where the shot came from (front, back, his left or right), where it hit, and whether he
+  // was crouched; every one starts at its first frame, so nobody jumps into the middle of a fall
   const hipNow = t.bones.Hips.getWorldPosition(new THREE.Vector3()).y - t.g.position.y, hipStand = t.hip0 || hipNow;
-  const r = hipNow / hipStand, ftr = t.acts[clip] && t.acts[clip].getClip().tracks.find(x => /(^|[.:])Hips\.position$/.test(x.name));
+  const r = hipNow / hipStand;
+  const side = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), facing).dot(toShooter);   // > 0: shooter on his left
+  const fwd = toShooter.dot(facing);
   let from0 = 0;
-  if (ftr && r < 0.9) { const y0 = ftr.values[1], end = ftr.times[ftr.times.length - 1] * 0.8; let lo = 1e9, loT = 0, hit = -1;
-    for (let k = 0; k < ftr.times.length && ftr.times[k] < end; k++) { const q = ftr.values[3 * k + 1] / y0; if (q < lo) { lo = q; loT = ftr.times[k]; } if (q <= r + 0.04) { hit = ftr.times[k]; break; } }
-    from0 = hit >= 0 ? hit : loT; }   // never that low early on: start from its lowest point
+  if (r < 0.85) clip = clipLike(t, 'R Death Crouching Headshot Front');
+  else if (fwd > 0.55) clip = zone === 'head' ? clipLike(t, 'R Death From Front Headshot')
+    : zone === 'gut' ? clipLike(t, 'R Death From The Front', 'Fall Dead from Abdominal Injury')
+    : heavy ? clipLike(t, 'R Standing React Death Backward', 'dying backwards') : clipLike(t, 'R Death From Front Headshot', 'R Standing React Death Backward', 'dying backwards');
+  else if (fwd < -0.55) clip = zone === 'head' ? clipLike(t, 'R Death From Back Headshot') : clipLike(t, 'R Death From The Back', 'R Standing React Death Forward');
+  else clip = side > 0 ? clipLike(t, 'R Standing React Death Right') : clipLike(t, 'R Death From Right', 'R Standing React Death Left');
+  if (!clip) {   // older rigs without the recorded deaths
+    if (!front) clip = clipLike(t, 'Shot in the Back and Fall');
+    else if (heavy) { clip = clipLike(t, 'dying backwards'); push = rnd(1.3, 1.8); speed = 1.15; }
+    else if (zone === 'head') { clip = clipLike(t, 'dying backwards'); speed = 1.3; push = 0.3; }
+    else if (zone === 'gut' || zone === 'leg') { clip = clipLike(t, 'Fall Dead from Abdominal Injury'); push = 0.2; }
+    else clip = clipLike(t, 'dying backwards', 'Shot and Slow Fall Backward');
+    clip = clip || CLIP.die;
+    const ftr = t.acts[clip] && t.acts[clip].getClip().tracks.find(x => /(^|[.:])Hips\.position$/.test(x.name));
+    if (ftr && r < 0.9) { const y0 = ftr.values[1], end = ftr.times[ftr.times.length - 1] * 0.8; let lo = 1e9, loT = 0, hit = -1;
+      for (let k = 0; k < ftr.times.length && ftr.times[k] < end; k++) { const q = ftr.values[3 * k + 1] / y0; if (q < lo) { lo = q; loT = ftr.times[k]; } if (q <= r + 0.04) { hit = ftr.times[k]; break; } }
+      from0 = hit >= 0 ? hit : loT; }
+  }
   const crouched = r < 0.9;
+  // When do his knees go in this recording? (the hips fall to 80% of their highest point so far)
+  const dclip = t.acts[clip] && t.acts[clip].getClip(), ht = dclip && dclip.tracks.find(x => /(^|[.:])Hips\.position$/.test(x.name));
+  let drop = dclip ? dclip.duration * 0.38 : 0.5;
+  if (ht) { let pk = -1e9; for (let k = 0; k < ht.times.length; k++) { if (ht.times[k] < from0) continue; const y = ht.values[3 * k + 1]; pk = Math.max(pk, y); if (y < pk * 0.8) { drop = ht.times[k]; break; } } }
+  // a gunshot drops a man fast: pace each recording so the knees go about 0.6 s after the hit (a little sooner for
+  // buckshot and head shots); from a crouch that also turns the recording's rear-up into a quick jolt
+  if (/^R /.test(clip)) speed = clamp((drop - from0) / (heavy || zone === 'head' ? 0.5 : 0.62), 1.05, 1.9);
   t.faceTo = undefined;
-  const act = play(t, clip, { loop: false, fade: crouched ? 0.18 : 0.1, speed, from: from0 });
+  const act = play(t, clip, { loop: false, fade: crouched ? 0.12 : 0.08, speed, from: from0 });
   hitReact(t, from, zone, gun);
   knockback(t, from, push, heavy ? 0.55 : 0.45);
-  dropGun(t); bloodPool(t);
+  dropGun(t);
   if (t.tag) t.tag.style.display = 'none';
+  // Recorded reaction first (the jerk, the stagger, the knees going), then physics takes over mid-fall with the motion
+  // the recording had, so he lands on what's really there: steps, props, the ground (XCOM 2 / Hard West 2 hand-off)
+  if (ragOK && act) {
+    // hand off once the knees go
+    const react = clamp((drop - from0) / speed, 0.3, 1.1);
+    await wait(Math.max(0, react - 0.05) * 1000);
+    const snap = () => { t.g.updateMatrixWorld(true); const o = {}; for (const [n] of RAGP) o[n] = t.bones[n].getWorldPosition(new THREE.Vector3()); return o; };
+    const prev = snap(), c0 = clock;
+    await wait(50);
+    if (startRagdoll(t, from, zone, gun, prev, clock - c0)) {
+      act.paused = true;
+      wait(1100).then(() => { const h = t.rag.P[RAGI.Hips].x; bloodPool(t, h); });
+      return;
+    }
+  }
+  bloodPool(t);
   // Landing: a puff of dust and a settle through the spine and head, so the body lands instead of freezing in pose
   const land = act ? Math.max(0.15, (act.getClip().duration * (clip === 'Fall Dead from Abdominal Injury' ? 0.8 : 0.62) - from0) / speed) : 1;
   wait(land * 1000).then(() => {

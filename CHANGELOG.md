@@ -1,5 +1,12 @@
 # Dead Man's Hand Changelog
 
+## 0.6.9 (Dec 12, 2026)
+Deaths rebuilt (Jacob: "the ragdoll deaths are utter shit"). The physics-only ragdoll dropped men in place like a puppet with its strings cut, with no reaction to the shot.
+- **Recorded death first, physics second** (the XCOM 2 / Hard West 2 hand-off). Ten Mixamo deaths (Pro Rifle Pack, Pro Magic Pack) are retargeted onto every character (tools/retarget/rt_death.html). The game picks one by where the shot came from (front, back, his left or right), head shots, and whether he was crouched, so a man in cover no longer jumps into the middle of a standing fall.
+- **Physics takes over as his knees go**, carrying on the recording's motion, so he lands on the steps, props and ground that are really there.
+- **Gunshot timing.** Each recording is paced so his knees go about 0.6 s after the hit (0.5 s for buckshot and head shots). From a crouch, the recording's rear-up becomes a quick jolt instead of standing up.
+- Inherited speed is capped so nobody is launched across the street. The death clips load in the background, so startup isn't slower.
+
 ## 0.6.8 (Dec 12, 2026)
 Camera and combat flow (Jacob: "camera timing is off, the pace needs to be a little tiny bit better, and more fluid camera work on kill cams"):
 - **Eased camera moves.** The dive into the action camera (0.7 s) and back out (0.9 s) now ease in and out on real time, so they no longer speed up or stall with slow motion or hit-stop (XCOM 2's action cam).
