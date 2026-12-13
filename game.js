@@ -10,8 +10,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.6.10';
+export const VERSION = '0.6.11';
 export const CHANGES = [
+  ['0.6.11', 'Overwatch and Hunker now show on the man: on watch he kneels over cover with the gun up and on the nearest foe (lowered when the watch ends); hunkered he folds down behind cover with his head tucked. The dynamite now leaves the hand on the throw, not a second before the arm moves'],
   ['0.6.10', 'Animation review: revolver men crouch in cover with the gun held low in both hands (no more archery crouch) and creep in the same way; they aim and fire one-handed with the free hand at the side and the wrist as recorded; head hits snap the head back; a near-miss crack at the camera no longer stops the turn'],
   ['0.6.9', 'New deaths: a recorded death picked by where the shot came from (front, back, left, right, head, or from a crouch), then physics takes over as his knees go, so he falls the way the shot pushed him and lands on what is really there.'],
   ['0.6.8', 'Smoother camera: eased dives into and out of the action camera, the kill cam swings round to the falling man instead of cutting and slowly circles him, slow motion ramps in and out, and shots wait for the camera to land. Snappier turns.'],
@@ -565,12 +566,15 @@ async function makeUnit(d) {
     }
     // Aim and fire one-handed, the gunslinger way: the recorded two-hand aim left the empty left hand hanging in the air
     // by his face; it now stays down at his side
+    // Overwatch in cover: the cover crouch with the gun arm up and pointed down the lane
+    const ca = acts['P Crouch Idle'], pa = acts['P Pistol Aim Neutral'];
+    if (ca && pa) { const c = withArms(ca.getClip(), acts[C.aim].getClip(), 'P Crouch Aim', [...ARMB.slice(4), 'Spine', 'Spine01', 'Spine02', 'neck', 'Head']); acts[c.name] = mixer.clipAction(c); C.owc = c.name; }   // crouched legs and free hand, upright torso and gun arm
     const rest = acts[C.idle];
     if (rest) for (const k of ['aim', 'fire']) { const a = acts[C[k]]; if (!a) continue;
       const c = withArms(a.getClip(), rest.getClip(), C[k] + ' One Hand', ARMB.slice(0, 4)); acts[c.name] = mixer.clipAction(c); C[k] = c.name; }
   } else {
     const rc = await animClips(d.file, 'rifle');
-    if (rc) { for (const c of rc) acts[c.name] = mixer.clipAction(c); C = { ...C, idle: 'R Idle', alert: 'R Idle', cover: 'R Idle Crouching', walk: 'R Walk Forward', run: 'R Run Forward', sneak: 'R Walk Crouching Forward', aim: 'R Idle Aiming', rifle: true }; }
+    if (rc) { for (const c of rc) acts[c.name] = mixer.clipAction(c); C = { ...C, idle: 'R Idle', alert: 'R Idle', cover: 'R Idle Crouching', walk: 'R Walk Forward', run: 'R Run Forward', sneak: 'R Walk Crouching Forward', aim: 'R Idle Aiming', owc: 'R Idle Crouching Aiming', rifle: true }; }
   }
   // Recorded deaths for every man: front, back, side and head shots, and one from a crouch (Mixamo Pro Rifle Pack and
   // Pro Magic Pack, retargeted with tools/retarget/rt_death.html); physics takes over partway through each one
@@ -653,8 +657,13 @@ function play(u, name, { loop = true, fade = 0.25, from = 0, speed = 1 } = {}) {
 function setIdle(u, instant) {
   if (!u.alive) return;
   const c = hasCover(u.i, u.j);
-  play(u, c ? u.C.cover : (u.side === 'o' ? u.C.idle : u.C.alert), { fade: instant ? 0 : 0.35 });
-  faceFoe(u);
+  // Overwatch: gun up and on the nearest foe (crouched over cover, or standing aimed in the open), so the
+  // board shows who is watching; it drops when the watch ends
+  const ow = u.ow && u.ammo > 0, pose = ow ? (c ? u.C.owc || u.C.cover : u.C.aim) : c ? u.C.cover : (u.side === 'o' ? u.C.idle : u.C.alert);
+  play(u, pose, { fade: instant ? 0 : 0.35 });
+  const f = faceFoe(u);
+  if (ow && f) { u.owAim = true; u.aimGoal = 1; u.aimAt.set(f.g.position.x, f.h * 0.7, f.g.position.z); }
+  else if (u.owAim) { u.owAim = false; u.aimGoal = 0; }
 }
 // Idle life while waiting: every so often each man shifts his weight, checks his gun, glances down the street.
 // Each character gets his own timing and clip speed so no two move in step.
@@ -681,6 +690,7 @@ function faceFoe(u) {
   const foes = units.filter(o => o.alive && o.side !== u.side); if (!foes.length) return;
   let best = foes[0], bd = Infinity; for (const f of foes) { const d = Math.hypot(f.g.position.x - u.g.position.x, f.g.position.z - u.g.position.z); if (d < bd) { bd = d; best = f; } }
   u.faceTo = Math.atan2(best.g.position.x - u.g.position.x, best.g.position.z - u.g.position.z);
+  return best;
 }
 let timers = [], tweens = [], clock = 0;
 
@@ -719,12 +729,28 @@ function clipLike(u, ...names) {
 }
 // Jolts: damped springs that rotate chosen bones about a world axis, layered on top of whatever clip is playing.
 // This is the cheap stand-in for RDR2-style physical reactions: each hit zone and each gun kicks different bones.
-const UP = new THREE.Vector3(0, 1, 0), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _va = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _va = new THREE.Vector3(), _vc = new THREE.Vector3();
+const HUNCH = [['Spine01', 0.22], ['Spine02', 0.3], ['neck', 0.3], ['Head', 0.35]];
 function jolt(u, axis, bones, imp, k = 160, c = 13) { u.springs.push({ axis: axis.clone().normalize(), bones, x: 0, v: imp, k, c, age: 0 }); }
 function applyFlinch(u, dt) {
   // Undo last frame's offsets on bones the clip doesn't drive (the mixer would otherwise leave them to pile up)
   const J = u.jl; for (const [b, r] of J) if (b.quaternion.equals(r.after)) b.quaternion.copy(r.before); J.clear();
-  const s = u.springs; if (!s.length) return;
+  // The watch is over (his side's turn came round): lower the gun and settle back into his idle
+  if (u.owAim && !u.ow) { u.owAim = false; u.aimGoal = 0; if (u.alive && !u.rag) setIdle(u); }
+  // Hunkered: he folds down over his knees behind cover, head tucked, hat low (eased in and out)
+  // On watch over cover (revolver): the opposite, back straightened up so the gun arm reaches over the cover
+  const owUp = u.owAim && u.cur && u.cur.getClip().name === 'P Crouch Aim';
+  u.hunchW = (u.hunchW || 0) + (((u.hunker && u.alive && !u.rag) ? 1 : owUp ? -0.65 : 0) - (u.hunchW || 0)) * Math.min(1, dt * 5);
+  if (Math.abs(u.hunchW) > 0.002) {
+    const fold = _vc.set(Math.cos(u.g.rotation.y), 0, -Math.sin(u.g.rotation.y));   // his right: bending about it folds him forward
+    for (const [name, a] of HUNCH) {
+      const b = u.bones[name]; if (!b) continue;
+      if (!J.has(b)) J.set(b, { before: b.quaternion.clone(), after: new THREE.Quaternion() });
+      _va.copy(fold).applyQuaternion(b.parent.getWorldQuaternion(_qa).invert()).normalize();
+      b.quaternion.premultiply(_qb.setFromAxisAngle(_va, a * u.hunchW));
+    }
+  }
+  const s = u.springs; if (!s.length) { for (const [b, r] of J) r.after.copy(b.quaternion); return; }
   for (let n = s.length - 1; n >= 0; n--) {
     const p = s[n]; p.v += (-p.k * p.x - p.c * p.v) * dt; p.x += p.v * dt; p.age += dt;
     if (p.age > 0.2 && Math.abs(p.x) < 0.002 && Math.abs(p.v) < 0.02) { s.splice(n, 1); continue; }
@@ -1011,7 +1037,7 @@ async function reactionFire(mover) {
   for (const w of enemiesOf(mover)) {
     if (!w.ow || !mover.alive || w.ammo <= 0) continue;
     if (hitChance(w, mover) <= 0) continue;
-    w.ow = false;
+    w.ow = false; w.owAim = false;   // the shot takes the gun over from the watch pose
     if (w.side === 'o') { floatText(w, 'Quickdraw', '#f2c66d'); await shoot(w, mover, 0, { quick: true }); }   // outlaw overwatch: draws first, no penalty
     else { floatText(w, 'Overwatch', '#ff9c7a'); await shoot(w, mover, -15); }
   }
@@ -1379,9 +1405,12 @@ async function downUnit(t, from, zone = 'chest', gun = 'revolver') {
 async function throwDynamite(u, i, j) {
   game.dyn--; u.ap = 0;
   u.faceTo = Math.atan2(tx(i) - u.g.position.x, tz(j) - u.g.position.z);
-  play(u, CLIP.throw, { loop: false, fade: 0.15 });
-  sfx('click1', 0.4, 0.7, u.g.position, { delay: 0.35 });   // strike the match
-  await wait(1350);
+  // The recorded throw is slow (wind-back 2.5 s in, arm snaps forward at 3.55 s): start just before the wind-back,
+  // a touch quicker, and let go of the stick on the snap (it used to fly a second before the arm moved)
+  const T0 = 1.7, SP = 1.25, REL = 3.55;
+  play(u, CLIP.throw, { loop: false, fade: 0.15, from: T0, speed: SP });
+  sfx('click1', 0.4, 0.7, u.g.position, { delay: 0.2 });   // strike the match
+  await wait((REL - T0) / SP * 1000);
   const from = u.hand.getWorldPosition(new THREE.Vector3()), to = new THREE.Vector3(tx(i), 0.15, tz(j));
   await lobStick(from, to);
   await explode(to, 2.4, 4);
@@ -1864,7 +1893,7 @@ async function act(what) {
       u.ap = 0;
       if (killed) { u.ap = 1; floatText(u, 'Bravado · +1 Action', '#f2c66d'); }
       if (!game.tgt || !game.tgt.alive) game.tgt = bestTarget(u);
-    } else if (what === 'overwatch') { u.ow = true; u.ap = 0; floatText(u, 'Quickdraw Ready', '#f2c66d'); tip('quickdraw', 'Overwatch Is A Quickdraw: He Fires First, With No Penalty, At The First Lawman Who Moves In Sight'); }
+    } else if (what === 'overwatch') { u.ow = true; u.ap = 0; setIdle(u); floatText(u, 'Quickdraw Ready', '#f2c66d'); tip('quickdraw', 'Overwatch Is A Quickdraw: He Fires First, With No Penalty, At The First Lawman Who Moves In Sight'); }
     else if (what === 'reload') { u.ap--; play(u, hasCover(u.i, u.j) ? u.C.creload : u.C.reload, { loop: false }); reloadSfx(u); await wait(1600); u.ammo = GUN[u.gun].ammo; setIdle(u); }
     else if (what === 'hunker') { u.hunker = true; u.ap = 0; floatText(u, 'Hunkered Down', '#9cc8ff'); }
     else if (what === 'objective') {
@@ -2018,7 +2047,7 @@ async function aiUnit(u) {
   if (!u.alive) return;
   if (u.ammo === 0 && u.ap > 0) { u.ap--; play(u, u.C.reload, { loop: false }); reloadSfx(u); await wait(1500); u.ammo = GUN[u.gun].ammo; setIdle(u); }
   if (u.ap > 0 && t && p >= 20 && u.ammo > 0) { await shoot(u, t); u.ap = 0; }
-  else if (u.ap > 0) { u.ow = true; u.ap = 0; floatText(u, 'Overwatch', '#ff9c7a'); }
+  else if (u.ap > 0) { u.ow = true; u.ap = 0; setIdle(u); floatText(u, 'Overwatch', '#ff9c7a'); }
   hud.refresh(); await wait(300);
 }
 async function enemyTurn() {

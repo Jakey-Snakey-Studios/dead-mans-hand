@@ -1,6 +1,12 @@
 # Dead Man's Hand Changelog
 
 
+
+## 0.6.11 (Dec 12, 2026)
+- Overwatch shows on the man. Rifle and shotgun men kneel over cover with the gun shouldered. Revolver men kneel upright with the gun arm out. Out in the open they stand aimed. The gun tracks the nearest foe and lowers when the watch ends. Lawmen on watch do the same.
+- Hunker shows on the man: he folds down behind cover with his head tucked and his hat low, easing in and out.
+- Dynamite throw: the stick now leaves the hand at the top of the arm's forward snap. It used to fly about a second before the arm moved. The slow wind-up is trimmed, so the throw is also quicker.
+
 ## 0.6.10 (Dec 12, 2026)
 - Revolver men crouch in cover holding the gun low in both hands, in place of the archery crouch with arms spread wide and empty; they creep into cover in the same crouch.
 - They aim and fire one-handed: the free hand hangs at the side, and the gun turns in the hand instead of bending the wrist back.
