@@ -3,6 +3,9 @@
 
 
 
+## 0.8.6 (Dec 13, 2026)
+- Jacob on 0.8.5 ("all the wrong way", "elbows"): the reactions are the Pro Magic Pack's spell-casting ones; with the rifle arms grafted on, the riflemen's elbows bent the wrong way round the gun as the body reeled. Riflemen go back to their 0.8.4 reaction; revolver men (holstered, empty hands when hit) keep the directional Mixamo reactions. The Pro Rifle Pack in Game Assets has stances, moves, turns, jumps and deaths but no hit reactions: rifle (and pistol) hit reactions and pistol stances need new clips from mixamo.com.
+
 ## 0.8.5 (Dec 13, 2026)
 - Hit reactions from Mixamo (Jacob: "death animations and reactions"): the eight Standing React Large/Small From Front/Back/Left/Right clips (Pro Magic Pack, already in Game Assets) retargeted onto all eight bodies with tools/retarget/rt_react.html. A wounded man plays the one for the side the shot came from; crits, 4+ damage, shotguns and the lever rifle get the large stagger. The large ones from behind and from the right stagger 1-1.5 m off the tile, so those directions always use the small one (the procedural jolt still adds weight). Riflemen keep their rifle-holding arms and reel under them; revolver men are holstered at rest, so their hands fly free. Head shots from the front still snap the head back. The clips' last key (a snap back to the first frame) is cut.
 - The deaths were already Mixamo (Pro Rifle Pack, ten clips, chosen by direction, zone and crouch).
