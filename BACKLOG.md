@@ -109,9 +109,9 @@ Jacob asked "let's add more". Pick any; each is a MINOR version.
 - [x] (0.8.3) Music (title, each job, Dead Eye); Dead Eye keeps its colour; flipped table stays on its tile
 - [x] (0.8.4) Bank town round the Gilded Spur (Jacob, Dec 13)
 - [x] (0.8.5) Mixamo directional hit reactions on every body (deaths were already Mixamo)
-- [ ] Mixamo rifle hit reactions (Pro Rifle Pack has none; the Magic ones bent riflemen's elbows, pulled in 0.8.6)
+- [x] (0.8.8) Mixamo rifle hit reactions (mixamo.com rifle Hit Reaction set, by direction, plus crouched)
 - [x] (0.8.7) Rifle stance elbows: the aim code overrode the Mixamo arms at rest
-- [ ] Mixamo pistol stances and crouches (needs the Pistol Handgun Pack from mixamo.com: Jacob signs in in the browser pane)
+- [x] (0.8.8) Mixamo pistol kneel for overwatch in cover (Pistol Handgun pack downloaded; its aimed walks and runs are filed in Game Assets, unused while revolvers holster at rest)
 - [ ] Fan test: the fan waits on real-time timers, so its 0.45 s gap check depends on machine load
 - [x] (0.8.2) Support-hand fingers wrap the fore-end; saloon exterior (front, porch, roof) on the title and walk-in
 - [ ] Fallout-style two-handed revolver stance

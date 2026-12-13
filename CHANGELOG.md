@@ -3,6 +3,14 @@
 
 
 
+## 0.8.8 (Dec 13, 2026)
+- Downloaded from mixamo.com through Jacob's signed-in Edge (Game Assets/Mixamo/Packs: Rifle Hit Reactions, Pistol Handgun Locomotion Pack, Pistol Extras): Hit Reaction While Holding A Rifle at Direction 0, 50 and 100, Left Reaction To Front Hit Holding A Rifle, Hit Reaction From Rifle Crouched, the Pistol/Handgun Locomotion Pack (20 clips), Pistol Kneeling Idle and the pistol hit reaction. Retargeted onto all eight bodies with the new tools/retarget/rt_mix.html.
+- Riflemen (rifle and shotgun men) now react with the rifle clips, chosen by where the shot came from, measured by where each clip throws the head: front (big hits straight back), from his left, from his right or behind. Hit in cover, they flinch kneeling and stay down. Played at 1.3x so they finish before he settles (about 1.8 s). Mirrored clips were not used: Mixamo's Mirror swaps the rifle into the left hand.
+- Revolver men on overwatch in cover kneel with both hands on the revolver (Pistol Kneeling Idle), in place of the cover crouch with a gun arm grafted on and the free hand clawing at the air.
+- The rest of the pistol pack is aimed-gun walking and running; revolver men holster at rest, so those are filed for later, not shipped.
+- New tools/qa/clips.js: side and front contact sheet of any named clips on one man.
+- Tests: mechanics 99/99, saloon 27/27.
+
 ## 0.8.7 (Dec 13, 2026)
 - Jacob circled the riflemen's arms in idle, aiming and crouch ("elbows", "broken"). Cause: the aim code pulled every long gun's right arm to a scripted low-ready by the hip and turned the hand to point the barrel 30 degrees down across the body, at full weight, every frame, on top of the recorded Mixamo clip (Pro Rifle Pack). So idle and aiming looked identical and the elbows bent wrong. The support-hand fix was not the cause (same pose with it off). Now riflemen with the recorded clips hold the gun as recorded at rest, in a crouch and walking; the scripted shoulder pose only blends in as they aim. Checked side and front on Mae and Elias.
 - Tried the rifle arms on the Magic-pack reactions again: the rifle still swings down and back as the body bends, so riflemen stay off them.

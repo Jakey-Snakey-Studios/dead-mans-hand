@@ -10,8 +10,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.8.7';
+export const VERSION = '0.8.8';
 export const CHANGES = [
+  ['0.8.8', 'Riflemen take hits with Mixamo rifle hit reactions, gun kept in both hands, reeling away from the side the shot came from (and a flinch of their own when hit in cover). Gunslingers on overwatch in cover kneel with both hands on the revolver (Mixamo Pistol Kneeling Idle)'],
   ['0.8.7', 'Riflemen stand, crouch and walk in the recorded Mixamo rifle stances: both hands on the gun, elbows bent the natural way (a scripted arm pose was overriding them every frame)'],
   ['0.8.6', 'Riflemen no longer use the new hit reactions (their elbows bent the wrong way round the rifle); revolver men keep them'],
   ['0.8.5', 'Recorded hit reactions: a man reels away from the side he was hit on (front, back, left or right), a big stagger for heavy hits, and riflemen keep both hands on the rifle while they reel'],
@@ -731,6 +732,11 @@ async function makeUnit(d) {
     const h = c.tracks[0] && c.tracks[0].times; if (h && h.length > 2) { c.duration = h[h.length - 2]; c.trim(); }   // (the last key snaps back to the first: cut)
     if (acts['R Idle']) continue;   // riflemen: these are spell-casting reactions; even with the rifle arms grafted on, the rifle swings down and back as he bends. They keep their rifle reaction until a rifle hit-reaction set comes from Mixamo
     acts[c.name] = mixer.clipAction(c); } });
+  if (d.gun !== 'revolver') animClips(d.file, 'rreact').then(rc => { if (rc) for (const c of rc) acts[c.name] = mixer.clipAction(c); });   // Mixamo rifle hit reactions (mixamo.com, 0.8.8)
+  else animClips(d.file, 'mpistol').then(pc => { if (!pc) return;   // Mixamo Pistol/Handgun Locomotion Pack and Pistol Kneeling Idle (mixamo.com, 0.8.8)
+    const k = pc.find(c => c.name === 'R Pistol Kneeling Idle'); if (!k) return;
+    // overwatch in cover: a real kneel, both hands on the revolver, in place of the cover crouch with a pistol arm grafted on
+    k.name = 'P Pistol Kneel Aim'; acts[k.name] = mixer.clipAction(k); C.owc = k.name; });
   animClips(d.file, 'drop').then(dc => { if (dc) { dc[0].name = 'Drop To Crouch'; acts[dc[0].name] = mixer.clipAction(dc[0]); } });   // run into cover: drop into the crouch (Mixamo Standing Idle To Crouch)
   animClips(d.file, 'throw').then(tc => { if (!tc) return; const c = tc[0];
     // the source is a goalkeeper's throw with a run-up: pin the hips over his tile (height kept) so he throws from where he stands
@@ -1126,6 +1132,10 @@ function reactClip(t, from, big) {
   const toS = new THREE.Vector3(from.x - t.g.position.x, 0, from.z - t.g.position.z).normalize(), f = new THREE.Vector3(Math.sin(t.g.rotation.y), 0, Math.cos(t.g.rotation.y));
   const fwd = toS.dot(f), side = new THREE.Vector3().crossVectors(UP, f).dot(toS);   // side > 0: the shooter is on his left
   const dir = fwd > 0.5 ? 'Front' : fwd < -0.5 ? 'Back' : side > 0 ? 'Left' : 'Right';
+  // Riflemen: Mixamo's rifle hit reactions (mixamo.com, 0.8.8), the rifle kept in both hands. Measured head throw:
+  // Front back and to his right, Dir100 straight back, Dir0 to his right (hit from his left), Left to his left and forward
+  // (hit from his right or from behind)
+  if (t.C.rifle && t.acts['R Rifle Hit Front']) return { name: dir === 'Front' ? (big ? 'R Rifle Hit Dir100' : 'R Rifle Hit Front') : dir === 'Left' ? 'R Rifle Hit Dir0' : 'R Rifle Hit Left', dir, front: dir === 'Front', rifle: true };
   const name = clipLike(t, `R Standing React ${big && (dir === 'Front' || dir === 'Left') ? 'Large' : 'Small'} From ${dir}`);
   return name ? { name, dir, front: dir === 'Front' } : null;
 }
@@ -1517,10 +1527,12 @@ async function shoot(a, t, mod = 0, opt = {}) {
         // Body and head hits play a recorded reaction (the head snaps back, the body doubles); leg hits stay procedural
         const crouchedT = t.cur && t.cur.getClip().name === t.C.cover;   // a recorded hit would stand him up out of cover
         const rx = !crouchedT && reactClip(t, a.g.position, crit || d >= 4 || a.gun === 'shotgun' || a.gun === 'lever_rifle');
-        if (!crouchedT && zone === 'head' && rx && rx.front && t.acts['P Hit Head']) play(t, 'P Hit Head', { loop: false, fade: 0.05, speed: rnd(0.9, 1.05) });   // the head snaps back
+        const rifleRx = t.C.rifle && (crouchedT ? (t.acts['R Rifle Hit Crouch'] && { name: 'R Rifle Hit Crouch' }) : rx && rx.rifle && rx);   // riflemen flinch in cover too, staying down
+        if (rifleRx && (zone !== 'leg' || a.gun === 'shotgun')) play(t, rifleRx.name, { loop: false, fade: 0.14, speed: rnd(1.25, 1.35) });
+        else if (!crouchedT && zone === 'head' && rx && rx.front && t.acts['P Hit Head']) play(t, 'P Hit Head', { loop: false, fade: 0.05, speed: rnd(0.9, 1.05) });   // the head snaps back
         else if (!crouchedT && (zone === 'chest' || zone === 'gut' || zone === 'head' || a.gun === 'shotgun'))
           play(t, (rx && rx.name) || (zone === 'gut' ? clipLike(t, 'Hit Reaction to Waist') : clipLike(t, 'Gunshot Reaction', 'Hit Reaction', 'Hit Reaction 1', 'P Hit Chest')) || CLIP.hit, { loop: false, fade: 0.06, speed: rnd(0.95, 1.1) });
-        wait(1300).then(() => { if (t.alive) { snapToTile(t); setIdle(t); } });
+        wait(rifleRx ? 1700 : 1300).then(() => { if (t.alive) { snapToTile(t); setIdle(t); } });   // the rifle reactions run about 1.8 s at that speed
       }
     } else {
       const c = coverAt(t.i, t.j, a.g.position.x, a.g.position.z);

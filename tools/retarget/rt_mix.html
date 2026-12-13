@@ -1,0 +1,16 @@
+<!DOCTYPE html><html><body>
+<!-- Generic retarget page for Mixamo clips downloaded from mixamo.com (0.8.8: rifle hit reactions, Pistol/Handgun Locomotion Pack,
+     Pistol Kneeling Idle, pistol hit reaction; sources in Game Assets/Mixamo/Packs). Copy the FBXs into tools/retarget/fbx, serve the
+     repo root with tools/retarget/serve.py, open /tools/retarget/rt_mix.html, then run e.g.
+     await runAll(['outlaw', ...], ['rifle hit front', 'rifle hit dir0', 'rifle hit dir100', 'rifle hit crouch'], 'rreact') -->
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script src="retarget.js"></script>
+<script type="module">
+import * as THREE from 'three'; import { FBXLoader } from 'three/addons/loaders/FBXLoader.js'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+window.THREE = THREE; window.fbx = p => new FBXLoader().loadAsync(p); const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); window.glb = p => gl.loadAsync(p);
+window.runAll = async (files, clips, kind) => { const out = {}; for (const f of files) {
+  const js = await retarget(`../../assets/models/${f}.glb`, clips);
+  const body = JSON.stringify(js); await fetch(`/assets/anim/${f}_${kind}.json`, { method: 'PUT', body });
+  out[f] = js.clips.length + ' clips ' + (body.length / 1024 | 0) + 'KB'; } return out; };
+window.__ready = true;
+</script></body></html>
