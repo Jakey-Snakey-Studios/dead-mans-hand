@@ -106,6 +106,10 @@ Jacob asked "let's add more". Pick any; each is a MINOR version.
 - [x] (0.6.18) Ragdoll arms and legs calmer; vault blast spares the gang; telegraph pole is cover; balance pass (+1 outlaw health, balance harness)
 - [x] (0.6.19) Special attacks in slow motion on the target; better kill cam
 - [x] (0.8.1) Fallout-style kill cam, guns fixed in the hands and shouldered, white cloth no longer glows, saloon on its own
+- [x] (0.8.3) Music (title, each job, Dead Eye); Dead Eye keeps its colour; flipped table stays on its tile
+- [ ] Bank town round the Gilded Spur (Jacob, Dec 13)
+- [ ] Mixamo stances, crouches, deaths and hit reactions on the Meshy rigs (Jacob, Dec 13)
+- [ ] Fan test: the fan waits on real-time timers, so its 0.45 s gap check depends on machine load
 - [x] (0.8.2) Support-hand fingers wrap the fore-end; saloon exterior (front, porch, roof) on the title and walk-in
 - [ ] Fallout-style two-handed revolver stance
 - [x] (0.8.0) Saloon Standoff: indoor job at the Gilded Spur, job picker, poker opening with a Dead Eye draw, Flip Table, the marshal's pot and the front doors, men through the back door

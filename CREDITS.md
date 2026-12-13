@@ -36,3 +36,10 @@ Pistol animations (Cole): Quaternius Universal Animation Library (CC0), retarget
 Poly Haven (polyhaven.com), all CC0, converted to webp-textured glb (assets/models) and 512-1024 px webp (assets/tex):
 - Models: Round Wooden Table 01 (saloon_table), Wooden Chair 01 (saloon_chair), Bar Chair Round 01 (bar_stool), Wine Bottles 01 (bottles), Vintage Cabinet 01 (back_cabinet), Ornate Mirror 01 (bar_mirror), Vintage Grandfather Clock 01 (grandfather_clock).
 - Textures: Dark Wooden Planks (sal_floor), Brown Planks 05 (sal_wall), Dark Paneled Wood (sal_panel).
+
+## 0.8.3 (Music)
+From Pixabay Music, under the Pixabay Content License (free for games, no attribution required; credited anyway). Level-matched with ffmpeg loudnorm (-18 to -19 LUFS) into assets/music.
+- Title: Cinematic Spaghetti Western Music - Tales from the West by Luis_Humano — https://pixabay.com/music/adventure-cinematic-spaghetti-western-music-tales-from-the-west-207360/
+- The Bank Job: How to Robe a Bank (Western Spaghetti Soundtrack) by TwoWingbeats — https://pixabay.com/music/adventure-how-to-robe-a-bank-western-spaghetti-soundtrack-283013/
+- Saloon Standoff: American Frontier Old West Standoff Music by vjgalaxy — https://pixabay.com/music/modern-country-american-frontier-old-west-standoff-music-570978/
+- Dead Eye: Western Duel by Music_For_Videos — https://pixabay.com/music/modern-country-western-duel-165284/

@@ -43,6 +43,8 @@ export async function run() {
   await until(D.act('objective'));
   ok('Flipping costs 1 action', kid.ap === 1, kid.ap);
   ok('The flipped table is full cover on its own tile', tbl.flipped && T.coverOf[T.K(ti, tj)] === 2 && T.blocked[T.K(ti, tj)] === 1, { flipped: tbl.flipped, cover: T.coverOf[T.K(ti, tj)] });
+  { const e = tbl.box.getCenter(new D.THREE.Vector3()), off = Math.hypot(e.x - T.tx(ti), e.z - T.tz(tj));   // Jacob: it "flipped to the next tile"
+    ok('The flipped table stays on its own tile (its middle within 0.35 m of the tile centre)', off < 0.35 && T.ti(e.x) === ti && T.tj(e.z) === tj, +off.toFixed(2)); }
   ok('Lying on its side, not standing', Math.abs(tbl.g.quaternion.angleTo(new D.THREE.Quaternion())) > 1.2, tbl.g.quaternion.angleTo(new D.THREE.Quaternion()).toFixed(2));
   ok('A flipped table is not offered again', !D.objective(kid.id) || D.objective(kid.id).p !== tbl, D.objective(kid.id) && D.objective(kid.id).label);
   D.chip(tbl); D.chip(tbl); D.chip(tbl);

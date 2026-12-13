@@ -3,6 +3,13 @@
 
 
 
+## 0.8.3 (Dec 13, 2026)
+From Jacob's notes on 0.8.2 ("no colour?", "we really need music", the table flip).
+- Music, licensed from Pixabay Music (free for games; credited in CREDITS.md), level-matched with ffmpeg: Tales from the West (Luis_Humano) on the title, How to Robe a Bank (TwoWingbeats) for the Bank Job, American Frontier Old West Standoff (vjgalaxy) for the Saloon Standoff, Western Duel (Music_For_Videos) under Dead Eye. Streamed rather than decoded whole (iPad memory), crossfaded, and the job's tune picks up where it left off after Dead Eye. The sound button mutes it with the rest.
+- Dead Eye keeps its colour: the filter was 85% sepia at half saturation; now it only warms and hardens the picture.
+- Flip Table: the table used to slide 0.45 m toward the side it shields and then swing its top out past the tile edge, so it landed half on the next tile. It now works out where the toppled table's middle ends up and sets it down 0.2 m off its own tile's centre. New saloon check: the flipped table's middle stays on its tile.
+- Tests: saloon 27/27; mechanics 98/99. The one miss (fanned shots 0.43 s apart against a 0.45 s floor) shows on the 0.8.2 build too on this machine today: the test steps frames but the fan waits on real-time timers, so it depends on machine load. Not a change in the game.
+
 ## 0.8.2 (Dec 13, 2026)
 The two items left open in 0.8.1, plus what turned up while looking at them.
 - Support hand: close-ups showed the left hand open and 6-8 cm under the rifle. Two causes: the line from grip to muzzle runs through the middle of the gun's box, well below a rifle's barrel (the stock drops), and the rigs' left palms face along the hand bone's X axis, not Z, so the "curl" was fanning the fingers sideways. Now the underside of each long gun is measured once (32 rays up along it), the palm goes 4 mm under the wood, palm up with the fingers across and a little forward, thumb along the near side, and the fingers close up round the far side (Fallout 4's rifle support grip). Checked from three sides on Mae, Elias, the deputy and the heavy, aiming and at rest.

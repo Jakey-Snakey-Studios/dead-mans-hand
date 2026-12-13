@@ -10,8 +10,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.8.2';
+export const VERSION = '0.8.3';
 export const CHANGES = [
+  ['0.8.3', 'Music: a spaghetti western on the title, its own tune for each job, and a duel piece under Dead Eye (off with the sound button)', 'Dead Eye keeps its colour (it used to drain the screen to brown)', 'A flipped table tips over where it stands, on its own tile (it used to land half on the next one)'],
   ['0.8.2', 'Rifle and shotgun men hold the fore-end properly: palm up under the wood, fingers wrapped round it (the hand used to hang open under thin air below the gun)',
     'The Gilded Spur has an outside: its false front, porch and roof on the title, and the camera swings in off the street as the roof lifts away',
     'The white haze over the card table is gone (the bar mirror and bottles caught every lamp); the back bar, the cabinet and the bartender show through',
@@ -300,6 +301,7 @@ function audioInit() {
   };
   audio.echo = bus([[0.031, 0.32, -0.7], [0.043, 0.3, 0.7], [0.058, 0.26, -0.4], [0.077, 0.22, 0.5], [0.097, 0.18, -0.3], [0.121, 0.14, 0.3], [0.149, 0.1, -0.5]], 0.23, 0.22, 2200);
   audio.echoOpen = bus([[0.11, 0.16, -0.5], [0.15, 0.15, 0.6], [0.2, 0.13, -0.3], [0.26, 0.11, 0.4], [0.33, 0.08, -0.6]], 0.41, 0.3, 1400);   // dense and low: a roll, not a repeat
+  musicInit();
   for (const n of SFX) fetch(`assets/sfx/${n}.mp3`).then(r => r.arrayBuffer()).then(b => C.decodeAudioData(b)).then(b => { audio.buf[n] = b; if (n === 'wind' || n === 'birds') ambience(n); }).catch(() => {});
 }
 addEventListener('pointerdown', audioInit, { passive: true });
@@ -324,6 +326,31 @@ function ambience(n) {
   const s = audio.ctx.createBufferSource(); s.buffer = b; s.loop = true;
   const g = audio.ctx.createGain(); g.gain.value = n === 'wind' ? 0.2 : 0.06; s.connect(g); g.connect(audio.master); s.start();
   // (0.2.1: no more swelling gusts on the wind bed; with the old rumbling loop they sounded like surf)
+}
+// Music (Pixabay Music, licensed for games; see CREDITS): a slow-building spaghetti western on the title, a bed for each
+// job's turns, and a duel piece for Dead Eye. Streamed (not decoded whole: three minutes of decoded audio is 60 MB on
+// an iPad), crossfaded, through the same mixer as the guns, off with the mute button.
+const MUSIC = { title: ['title', 0.36], play: [SAL ? 'saloon' : 'bank', 0.26], duel: ['duel', 0.34] };
+const music = { el: {}, g: {}, cur: null };
+function musicInit() {
+  const C = audio.ctx;
+  for (const [k, [file]] of Object.entries(MUSIC)) {
+    const el = new Audio(`assets/music/${file}.mp3`); el.loop = true; el.preload = k === 'title' ? 'auto' : 'metadata';
+    try { const src = C.createMediaElementSource(el), g = C.createGain(); g.gain.value = 0; src.connect(g); g.connect(audio.master); music.el[k] = el; music.g[k] = g; } catch (e) {}
+  }
+}
+function musicTick() {
+  if (!audio.ctx || !music.g.title) return;
+  const want = !audio.on ? null : game.state !== 'play' ? 'title' : (deadEye.on || deadEye.firing) ? 'duel' : game.over ? null : 'play';
+  if (want === music.cur) return;
+  const C = audio.ctx, t = C.currentTime;
+  for (const [k, g] of Object.entries(music.g)) {
+    const on = k === want, el = music.el[k], f = on ? (k === 'duel' ? 0.4 : 1.6) : (k === 'duel' ? 1.2 : 0.8);
+    g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(on ? MUSIC[k][1] : 0, t + f);
+    if (on) { if (k === 'duel') el.currentTime = 0; el.play().catch(() => {}); }
+    else if (k === music.cur) setTimeout(() => { if (music.cur !== k) el.pause(); }, f * 1000 + 100);   // paused, so the bed picks up where it left off
+  }
+  music.cur = want;
 }
 // Town life between the shots: creaking signs and shutters, horses at the rails, dogs out past the edge of town
 const AMB = [
@@ -2306,12 +2333,19 @@ async function flipTable(u, p) {
   const g = p.g; g.traverse(o => { o.matrixAutoUpdate = true; });
   const q0 = g.quaternion.clone(), x0 = g.position.x, z0 = g.position.z, ax = new THREE.Vector3(dz, 0, -dx), q = new THREE.Quaternion();
   const tx0 = tx(p.tile[0]), tz0 = tz(p.tile[1]);
+  // where it lands: tipped on its side about its base, the top swings out a table-height, so work out where the toppled
+  // table's middle ends up and set it down with that middle on its own tile, just 0.2 m toward the side it shields
+  // (Jacob: it "flipped to the next tile"; it used to slide 0.45 m and then swing the top out past the tile edge)
+  q.setFromAxisAngle(ax, Math.PI / 2); g.quaternion.copy(q).multiply(q0); g.updateMatrixWorld(true);
+  const cEnd = new THREE.Box3().setFromObject(g).getCenter(new THREE.Vector3()).sub(g.position);
+  g.quaternion.copy(q0); g.updateMatrixWorld(true);
+  const ex = tx0 + dx * 0.2 - cEnd.x, ez = tz0 + dz * 0.2 - cEnd.z;
   sfx('wood', 0.9, 0.8);
   await new Promise(r => tweens.push({ t0: clock, dur: 0.42, f: k => { const e = k * k; q.setFromAxisAngle(ax, e * Math.PI / 2); g.quaternion.copy(q).multiply(q0);
-    g.position.x = x0 + (tx0 + dx * 0.45 - x0) * e; g.position.z = z0 + (tz0 + dz * 0.45 - z0) * e; g.position.y = Math.sin(k * Math.PI) * 0.12; }, r }));
+    g.position.x = x0 + (ex - x0) * e; g.position.z = z0 + (ez - z0) * e; g.position.y = Math.sin(k * Math.PI) * 0.12; }, r }));
   g.position.y = 0; g.updateMatrixWorld(true); p.box.setFromObject(g);
   p.flipped = true; p.hits = 0; p.o = { ...p.o, cover: 'full' };
-  dustFx(new THREE.Vector3(tx0 + dx * 0.6, 0, tz0 + dz * 0.6)); shakeA = Math.max(shakeA, 0.25);
+  dustFx(new THREE.Vector3(tx0 + dx * 0.35, 0, tz0 + dz * 0.35)); shakeA = Math.max(shakeA, 0.25);
   rebuildGrid(); logLine(`${nm(u)} Flips A Table`, 'o'); floatText(u, 'Table Flipped · Full Cover', '#f2c66d');
   tip('flip', 'A Flipped Table Is Full Cover On Its Tile, Until Three Shots Break It');
   setIdle(u); for (const o of units) if (o.alive && o !== u) setIdle(o);
@@ -3033,7 +3067,7 @@ function step(dt) {
   stepSprites(gdt); stepChunks(gdt);
   if (flashT > 0) { flashT -= dt; if (flashT <= 0) flash.intensity = 0; }
   cam.intro += (introGoal - cam.intro) * Math.min(1, dt * 1.6); shellFade();
-  ambientTick(dt);
+  ambientTick(dt); musicTick();
   placeCamera(dt);
   tilePlane.visible = camBlend < 0.4;   // no grid lines in the cinematic shots
   for (const u of units) if (u.disc) { u.disc.position.set(u.g.position.x, 0.035, u.g.position.z); u.disc.visible = u.alive; u.contact.position.set(u.g.position.x, 0.04, u.g.position.z); u.contact.visible = !u.rag; }
@@ -3358,7 +3392,7 @@ window.__dmh = {
   start, select: id => select(units.find(u => u.id === id)), target: id => { game.tgt = units.find(u => u.id === id); hud.refresh(); },
   act, endTurn: () => endPlayerTurn(), skipIntro() { cam.intro = 0; introGoal = 0; }, look(y, p) { cam.yaw = y; cam.pitch = p; },
   setCam(p, l) { manual = true; camera.position.set(...p); camera.lookAt(...l); }, hitChance,
-  tiles: { tx, tz, ti, tj, K, blocked, coverOf, NX, NZ, hasCover, door: () => doorTile, exit: () => horseTile(), reach },
+  tiles: { tx, tz, ti, tj, K, blocked, coverOf, NX, NZ, hasCover, door: () => doorTile, exit: () => horseTile(), reach }, music, audio, toggleDeadEye,
   props: () => props, chip: p => chipCover(p, p.box.getCenter(new THREE.Vector3())),
   checkSurrender, checkEnd, ragdoll: RAGDOLL, spotCheck,
   tapTile(i, j) { const v = new THREE.Vector3(tx(i), 0, tz(j)).project(camera); tapGround((v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight); },
