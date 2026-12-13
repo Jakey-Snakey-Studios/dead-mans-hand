@@ -385,6 +385,29 @@ export async function run() {
     ok('Unaware, nobody in the gang is hurt', D.units.filter(u => u.side === 'o' && u.alive).map(u => u.hp).join() === hp.join(), null);
     ok('By the law\'s round-2 turn the alarm is up regardless', await (async () => { g.side = 'o'; g.busy = false; await until(D.endTurn()); return g.alarm; })(), g.log.slice(-4).map(x => x.text));
   }
+  // ---- Gun handling: the gun hand closes round the grip, long guns rest in the left palm, revolvers stay in hand ----
+  { park(); await tick(5);
+    const V = D.camera.position.constructor, pose = async (u, key) => {
+      const name = u.C[key]; if (!name || !u.acts[name]) return false;
+      const aimP = /aim|owc/.test(key); u.aimGoal = aimP ? 1 : 0; if (aimP) u.aimAt.set(u.g.position.x, u.h * 0.7, u.g.position.z + 6);
+      for (const a of Object.values(u.acts)) a.stop(); const act = u.acts[name]; act.reset(); act.setEffectiveWeight(1); act.play(); u.cur = act;
+      await tick(40); return true; };
+    const men = D.units.filter(u => u.alive && !u.surrendered && u.knR && u.muzzle.userData.holder.parent === u.hand),   // (a man revived by an earlier check left his gun on the ground)
+      fist = [], palm = [], shown = [];
+    for (const u of men) {
+      u.g.rotation.y = 0; u.faceTo = 0;
+      await pose(u, 'aim'); fist.push([u.id, +Math.abs(u.knR.rotation.x).toFixed(2)]);
+      if (u.gun !== 'revolver') {
+        const a = u.muzzle.parent.getWorldPosition(new V()), b = u.muzzle.getWorldPosition(new V()), lh = u.bones.LeftHand, sc = lh.getWorldScale(new V()).x;
+        const p = lh.localToWorld(new V(0, 0.5 * u.knL.userData.L, -0.025 / sc)), ab = b.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / ab.lengthSq()));
+        palm.push([u.id, +p.distanceTo(a.clone().addScaledVector(ab, t)).toFixed(3), +t.toFixed(2)]);
+      } else for (const key of ['cover', 'reload']) { await pose(u, key); shown.push([u.id, key, u.muzzle.userData.holder.visible]); }
+      u.aimGoal = 0;
+    }
+    ok('Every gun hand closes round the grip (knuckles curled over 1 rad)', fist.length && fist.every(f => f[1] > 1), fist);
+    ok('Long guns rest in the left palm (within 3 cm of the barrel, on the fore-end)', palm.length && palm.every(p => p[1] < 0.03 && p[2] > 0.2 && p[2] < 0.8), palm);
+    ok('A revolver stays in his hand in cover and reloading', shown.length && shown.every(x => x[2]), shown);
+  }
   // ---- Combat log and buttons ----
   ok('The combat log names shooter, target, odds and result', D.game.log.some(l => /^Cole Shoots At Sheriff Hale \(\d+%\): (Miss|Hit|Critical|Head Shot)/.test(l.text)), D.game.log.slice(-3).map(l => l.text));
   ok('The combat log records moves, dynamite and the posse', ['Moves', 'Throws Dynamite', 'Posse Rides In'].every(w => D.game.log.some(l => l.text.includes(w))), null);

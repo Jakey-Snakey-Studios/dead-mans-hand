@@ -10,8 +10,10 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.7.0';
+export const VERSION = '0.7.1';
 export const CHANGES = [
+  ['0.7.1', 'Hands close round their guns: every man\'s fingers now wrap the grip, and the rifle and shotgun men hold the fore-end in a closed left hand',
+    'Revolvers sit in the fist instead of floating beside the hand, and stay in hand in cover, the crouch walk and reloads'],
   ['0.7.0', 'The job opens unseen: the law doesn\'t know you\'re in town until you fire, something blows, or one of your men stops in the open within 6 tiles of a lawman. Use it to get into cover first',
     'Shots from hiding get Ambush +15. By the law\'s round-2 turn word has reached the sheriff anyway, and the posse always knows',
     'The odds line in portrait wraps and no longer runs under End Turn'],
@@ -590,7 +592,11 @@ const CONTACT = new THREE.MeshBasicMaterial({ map: discTex, color: 0x000000, tra
 const claimed = new Set();
 async function makeUnit(d) {
   const gltf = await load(d.file);
-  const m = skClone(gltf.scene); prep(m, d.side); fitHeight(m, d.h);
+  const m = skClone(gltf.scene);
+  // knuckles first: the copies share geometry already weighted to them, and sizing him reads the skin
+  const hb = {}; m.traverse(o => { if (o.isBone) hb[o.name] = o; });
+  const knR = hb.RightHand && addKnuckles(m, hb.RightHand, 'Right'), knL = hb.LeftHand && addKnuckles(m, hb.LeftHand, 'Left');
+  prep(m, d.side); fitHeight(m, d.h);
   // one man to a tile (Jacob): riders are made together and each waits on its model and clips before it joins the
   // list, so a tile is claimed the moment it's chosen, or two riders could both pick it
   let i = clamp(ti(d.x), 0, NX - 1), j = clamp(tj(d.z), 0, NZ - 1);
@@ -645,6 +651,7 @@ async function makeUnit(d) {
   const hand = bones.RightHand;
   const u = Object.assign({}, d, { C, g, m, mixer, acts, hand, bones, aimW: 0, aimGoal: 0, aimAt: new THREE.Vector3(), kick: 0, springs: [], jl: new Map(), i, j, max: d.hp, ap: 2, ammo: GUN[d.gun].ammo, alive: true, down: false, ow: false, hunker: false, cur: null, muzzle: null, tag: null });
   u.muzzle = await attachGun(hand, d.gun);
+  u.knR = knR; u.knL = knL; seatGun(u);
   u.disc = new THREE.Mesh(DISC_GEO, d.side === 'o' ? DISC_O : DISC_L); u.disc.rotation.x = -Math.PI / 2; u.disc.renderOrder = 3; scene.add(u.disc);
   u.contact = new THREE.Mesh(DISC_GEO, CONTACT); u.contact.rotation.x = -Math.PI / 2; u.contact.scale.setScalar(0.62); u.contact.renderOrder = 3; scene.add(u.contact);
   u.hip0 = bones.Hips.getWorldPosition(new THREE.Vector3()).y - g.position.y;   // standing hips height (rest pose)
@@ -689,6 +696,80 @@ function withArms(body, arms, name, bones = ARMB) {
   return new THREE.AnimationClip(name, body.duration, tracks);
 }
 function animClips(file, kind) { return (rcCache[file + kind] ||= fetch(`assets/anim/${file}_${kind}.json`).then(r => r.ok ? r.json() : null).then(j => j && j.clips.map(c => THREE.AnimationClip.parse(c))).catch(() => null)); }
+// Hands that close. None of the rigs has finger bones: the hands are modelled flat and skinned to the wrist alone, so
+// every gun sat against an open palm (the gun-handling audit). At load each hand gets one knuckle bone: the vertices
+// past the knuckle line move onto it (blended over the last of the palm), and turning it curls the fingers round the
+// grip like a mitten. Every rig has the hand's +Y along the fingers, the thumb on -X (right) / +X (left), and the
+// which way the fingers close is found per hand (curlSide). Clones share geometry, so the weights are moved once and later clones only add the bone.
+function addKnuckles(root, hand, side) {
+  let F = null;
+  root.traverse(m => {
+    if (F || !m.isSkinnedMesh) return; const sk = m.skeleton, hi = sk.bones.indexOf(hand); if (hi < 0) return;
+    const geo = m.geometry, pos = geo.attributes.position, si = geo.attributes.skinIndex, sw = geo.attributes.skinWeight;
+    const B = new THREE.Matrix4().copy(sk.boneInverses[hi]).multiply(m.bindMatrix), p = new THREE.Vector3();
+    const kd = (geo.userData.knuckles ||= {});
+    let L = kd[side] && kd[side].L;
+    if (!L) { L = 0; for (let k = 0; k < pos.count; k++) for (let c = 0; c < 4; c++) if (si.getComponent(k, c) === hi && sw.getComponent(k, c) > 0.5) { p.fromBufferAttribute(pos, k).applyMatrix4(B); L = Math.max(L, p.y); } }
+    if (!(L > 0)) return;
+    const ky = 0.55 * L;
+    F = new THREE.Bone(); F.name = side + 'Knuckles'; F.position.set(0, ky, 0); hand.add(F);
+    const fi = sk.bones.length; sk.bones.push(F);
+    // (a cloned skeleton shares its boneInverses array with the model it was cloned from: copy it first, or the next
+    // man cloned from that model gets a mismatched list and a broken skin; the posse riders did)
+    sk.boneInverses = sk.boneInverses.slice(0, fi);
+    sk.boneInverses.push(new THREE.Matrix4().makeTranslation(0, -ky, 0).multiply(sk.boneInverses[hi]));
+    sk.boneMatrices = new Float32Array(sk.bones.length * 16); if (sk.boneTexture) { sk.boneTexture.dispose(); sk.boneTexture = null; }
+    F.userData.L = L;
+    if (kd[side]) { if (kd[side].fi !== fi) console.warn('knuckle bone index differs', side); return; }
+    kd[side] = { L, fi };
+    for (let k = 0; k < pos.count; k++) {
+      p.fromBufferAttribute(pos, k).applyMatrix4(B);
+      const f = clamp((p.y - 0.48 * L) / (0.12 * L), 0, 1); if (f <= 0) continue;
+      let hs = -1, free = -1; for (let c = 0; c < 4; c++) { if (si.getComponent(k, c) === hi && sw.getComponent(k, c) > 0) hs = c; if (sw.getComponent(k, c) === 0) free = c; }
+      if (hs < 0) continue; const w = sw.getComponent(k, hs);
+      if (f >= 1 || free < 0) { if (f >= 0.5) si.setComponent(k, hs, fi); continue; }
+      sw.setComponent(k, hs, w * (1 - f)); si.setComponent(k, free, fi); sw.setComponent(k, free, w * f);
+    }
+    si.needsUpdate = true; sw.needsUpdate = true;
+  });
+  return F;
+}
+// The gun in the fist: the grip in the palm under the curled fingers, the barrel along the knuckles, the top of the gun
+// on the thumb side (it was hung 7 cm off the wrist bone, so it floated beside the hand on most bodies)
+function seatGun(u) {
+  const F = u.knR, piv = u.muzzle && u.muzzle.parent; if (!F || !piv) return;
+  const Lm = F.userData.L * u.hand.getWorldScale(new THREE.Vector3()).x, long = u.gun !== 'revolver';
+  piv.position.set(long ? -0.015 : -0.03, 0.5 * Lm, -0.025);
+  piv.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, -1)));
+  piv.userData.q0 = null; u.pv0 = null;
+}
+// How far each hand is closed: the gun hand shut round the grip whenever the gun is in it; the other hand shut round a
+// long gun's fore-end, cupped under a revolver held in both hands, and loose otherwise
+function handCurl(u, dt) {
+  if (!u.knR) return;
+  const h = u.muzzle && u.muzzle.userData.holder, inHand = !!h && h.visible && h.parent === u.hand && u.alive && !u.rag;
+  let r = inHand ? 1.3 : 0.35, l = 0.35;
+  if (inHand && u.knL) {
+    const d = u.bones.LeftHand.getWorldPosition(_gr1).distanceTo(u.hand.getWorldPosition(_gr2));
+    if (u.gun !== 'revolver') l = d > 0.12 && d < 0.8 ? 1.15 : 0.35; else l = d < 0.2 ? 0.8 : 0.35;
+  }
+  if (!u.alive) r = l = 0.5;
+  if (inHand) { curlSide(u, u.knR); if (l > 0.5) curlSide(u, u.knL); }
+  const k = Math.min(1, dt * 10);
+  u.knR.rotation.x += (r * (u.knR.userData.s || -1) - u.knR.rotation.x) * k;
+  if (u.knL) u.knL.rotation.x += (l * (u.knL.userData.s || 1) - u.knL.rotation.x) * k;
+}
+// Which way a hand closes: the rigs don't agree (the deputy's left hand opened away from the barrel), so the first time
+// a hand is on the gun it tries both ways and keeps the one that brings the fingertips to the gun
+function curlSide(u, F) {
+  if (F.userData.s) return;
+  const hand = F.parent, L = F.userData.L, piv = u.muzzle.parent;
+  hand.updateWorldMatrix(true, false); piv.updateWorldMatrix(true, false);
+  const a = hand.worldToLocal(piv.getWorldPosition(new THREE.Vector3())), b = hand.worldToLocal(u.muzzle.getWorldPosition(new THREE.Vector3()));
+  const seg = (p) => { const ab = b.clone().sub(a), t = clamp(p.clone().sub(a).dot(ab) / Math.max(1e-9, ab.lengthSq()), 0, 1); return p.distanceTo(a.clone().addScaledVector(ab, t)); };
+  const tip = s => new THREE.Vector3(0, 0.42 * L, 0).applyAxisAngle(new THREE.Vector3(1, 0, 0), 1.2 * s).add(F.position);
+  F.userData.s = seg(tip(-1)) <= seg(tip(1)) ? -1 : 1;
+}
 async function attachGun(hand, kind) {
   const fit = GUN[kind];
   const gun = (await load(kind)).scene.clone(true); prep(gun);
@@ -744,7 +825,7 @@ function gripLongGun(u) {
   const h = u.muzzle.userData.holder, lh = u.bones.LeftHand; if (!h || !h.visible || h.parent !== u.hand || !lh) return;
   const pv = h.children[0]; if (!u.pv0) u.pv0 = pv.quaternion.clone();
   pv.quaternion.copy(u.pv0); pv.updateWorldMatrix(true, false);
-  const rp = pv.getWorldPosition(_gr1), lp = lh.getWorldPosition(_gr2), d = lp.distanceTo(rp);
+  const rp = pv.getWorldPosition(_gr1), lp = u.knL ? lh.localToWorld(_gr2.set(0, 0.5 * u.knL.userData.L, -2.5 / Math.max(1e-6, lh.getWorldScale(_gr3).x) * 0.01)) : lh.getWorldPosition(_gr2), d = lp.distanceTo(rp);
   if (d < 0.12 || d > 0.8) return;   // hand off the gun (a gesture, a fall): leave it in the mount
   const cur = _gr3.set(-1, 0, 0).transformDirection(pv.matrixWorld), want = lp.sub(rp).normalize();
   _grq.setFromUnitVectors(cur, want);
@@ -913,7 +994,12 @@ function applyAim(u, dt) {
   u.kick *= Math.pow(0.0004, dt);
   const long = u.gun !== 'revolver';
   // Revolvers: drawn from the holster for the shot, holstered again after
-  if (!long && u.muzzle && u.muzzle.userData.holder.parent !== scene) u.muzzle.userData.holder.visible = u.alive && u.aimW > 0.2;
+  // ... and in his hand for every recorded pistol pose (cover crouch, crouch walk, reload): those hold a gun, and with it
+  // holstered they showed an empty fist (the gun-handling audit, tools/qa/grip.js)
+  if (!long && u.muzzle && u.muzzle.userData.holder.parent !== scene) {
+    const n = u.cur && u.cur.getClip().name;
+    u.muzzle.userData.holder.visible = u.alive && (u.aimW > 0.2 || (!!n && /^P .*(Pistol|Aim)/.test(n)));
+  }
   if (!u.alive || !u.bones.RightArm) return;
   if (!long && u.aimW < 0.01) return;
   // Long guns are always held with both hands: low ready when not aiming, shouldered when aiming
@@ -2762,6 +2848,7 @@ function step(dt) {
     applyAim(u, gdt);
     applyFlinch(u, gdt);
     gripLongGun(u);
+    handCurl(u, gdt);
     idleLife(u, gdt);
     if (u.faceTo !== undefined && u.alive) { let d = u.faceTo - u.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); u.g.rotation.y += d * Math.min(1, gdt * 8); }
   }

@@ -3,6 +3,14 @@
 
 
 
+## 0.7.1 (Dec 13, 2026)
+- Gun handling pass (Jacob: "we need to fix all the gun handling still?"). A new audit (`tools/qa/grip.js`, plus close-up contact sheets of every man in every pose) found three things:
+  - Open hands: no rig has finger bones (the hands are modelled flat and skinned to the wrist), so every gun sat against a flat palm. Each hand now gets a knuckle bone at load: the finger vertices past the knuckle line move onto it, blended over the end of the palm, and it curls the fingers round the grip. The gun hand closes whenever the gun is in it; the left hand closes on a rifle's or shotgun's fore-end and cups under a two-handed revolver. The rigs don't agree on which way a hand closes, so each hand works it out the first time it holds the gun.
+  - Floating revolvers: the gun hung 7 cm off the wrist bone, beside the hand on most bodies. Every gun now sits in the fist: grip in the palm, barrel along the knuckles, top of the gun on the thumb side. Long guns line up on the left palm instead of the wrist.
+  - Empty-handed pistol poses: the revolver only showed when aiming, so the cover crouch, crouch walk and reload played with an empty hand. It now shows in every recorded pistol pose.
+- Fixed along the way: copied bodies share their skin data, so the first knuckle pass broke the posse riders (they failed to spawn). Knuckles are now added right after each copy.
+- Mechanics test: 98 checks (new: every gun hand closed, long guns within 3 cm of the left palm on the fore-end, revolver in hand in cover and reloading).
+
 ## 0.7.0 (Dec 13, 2026)
 - Unseen opening (Jacob: "I got slaughtered", in rounds 1-3): the starting lines are only about 11 m apart, so the law's first turn was a full return volley and the bot gang had lost about 2 of 4 men by round 3. Now the gang starts unseen. The law keeps watch and does nothing until the alarm goes up: a gang member fires, dynamite or the vault goes off, a gang member ends a move in the open (no cover from that lawman) within 6 tiles and in his sight, the posse rides in, or the law's round-2 turn comes (word reaches the sheriff). The log and an "Alerted" tag show it.
 - Ambush +15 on shots at a lawman who hasn't been alerted (the whole first volley, Fan included); it shows in the odds breakdown.
