@@ -1,0 +1,18 @@
+<!DOCTYPE html><html><body>
+<!-- Retarget page for the Mixamo hit reaction clips (Pro Magic Pack: Standing React Large/Small From Front/Back/Left/Right). Put three r170 in tools/retarget/node_modules (npm i --no-save three@0.170.0)
+     and the death FBXs in tools/retarget/fbx (Game Assets/Mixamo/Major Invasion/Pro Rifle Pack and Packs/Pro Magic Pack),
+     serve the repo root with tools/retarget/serve.py, open /tools/retarget/rt_react.html, then run:
+     await runAll(['outlaw', 'young_outlaw', 'sheriff', 'pinkerton', 'deputy', 'sharpshooter', 'old_gunslinger', 'pinkerton_heavy']) -->
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+<script src="retarget.js"></script>
+<script type="module">
+import * as THREE from 'three'; import { FBXLoader } from 'three/addons/loaders/FBXLoader.js'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+window.THREE = THREE; window.fbx = p => new FBXLoader().loadAsync(p); const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); window.glb = p => gl.loadAsync(p);
+const CLIPS = ['Standing React Large From Front', 'Standing React Large From Back', 'Standing React Large From Left', 'Standing React Large From Right',
+  'Standing React Small From Front', 'Standing React Small From Back', 'Standing React Small From Left', 'Standing React Small From Right'];
+window.runAll = async files => { const out = {}; for (const f of files) {
+  const js = await retarget(`../../assets/models/${f}.glb`, CLIPS);
+  const body = JSON.stringify(js); await fetch(`/assets/anim/${f}_react.json`, { method: 'PUT', body });
+  out[f] = js.clips.length + ' clips ' + (body.length / 1024 | 0) + 'KB'; } return out; };
+window.__ready = true;
+</script></body></html>

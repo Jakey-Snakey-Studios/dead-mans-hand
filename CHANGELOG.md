@@ -3,6 +3,11 @@
 
 
 
+## 0.8.5 (Dec 13, 2026)
+- Hit reactions from Mixamo (Jacob: "death animations and reactions"): the eight Standing React Large/Small From Front/Back/Left/Right clips (Pro Magic Pack, already in Game Assets) retargeted onto all eight bodies with tools/retarget/rt_react.html. A wounded man plays the one for the side the shot came from; crits, 4+ damage, shotguns and the lever rifle get the large stagger. The large ones from behind and from the right stagger 1-1.5 m off the tile, so those directions always use the small one (the procedural jolt still adds weight). Riflemen keep their rifle-holding arms and reel under them; revolver men are holstered at rest, so their hands fly free. Head shots from the front still snap the head back. The clips' last key (a snap back to the first frame) is cut.
+- The deaths were already Mixamo (Pro Rifle Pack, ten clips, chosen by direction, zone and crouch).
+- Tests: saloon 27/27; mechanics 98/99 (the known fan-timing check).
+
 ## 0.8.4 (Dec 13, 2026)
 - The Saloon Standoff's Gilded Spur now stands in the bank town (Jacob: "put this model in the town from the bank heist ... as surrounding scenery"). The town is built and dressed exactly as in the Bank Job, then turned a quarter so the town saloon's street front lines up with the Spur's front doors and Main Street runs past them: the Assay Office on one side, the Bank on the other, the water tower behind, the stagecoach, wagon and horses in the street. The town saloon and anything standing where the Spur stands is taken away (grass and loose boards inside its floor too; the boardwalk has a gap there). Scenery only: none of it is cover, on the grid or a ricochet. Its matrices are frozen; a frame costs about what the Bank Job's does.
 - Tests: saloon 27/27.

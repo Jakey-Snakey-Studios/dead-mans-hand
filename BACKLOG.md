@@ -108,7 +108,8 @@ Jacob asked "let's add more". Pick any; each is a MINOR version.
 - [x] (0.8.1) Fallout-style kill cam, guns fixed in the hands and shouldered, white cloth no longer glows, saloon on its own
 - [x] (0.8.3) Music (title, each job, Dead Eye); Dead Eye keeps its colour; flipped table stays on its tile
 - [x] (0.8.4) Bank town round the Gilded Spur (Jacob, Dec 13)
-- [ ] Mixamo stances, crouches, deaths and hit reactions on the Meshy rigs (Jacob, Dec 13)
+- [x] (0.8.5) Mixamo directional hit reactions on every body (deaths were already Mixamo)
+- [ ] Mixamo pistol stances and crouches (needs the Pistol Handgun Pack from mixamo.com: Jacob signs in in the browser pane)
 - [ ] Fan test: the fan waits on real-time timers, so its 0.45 s gap check depends on machine load
 - [x] (0.8.2) Support-hand fingers wrap the fore-end; saloon exterior (front, porch, roof) on the title and walk-in
 - [ ] Fallout-style two-handed revolver stance

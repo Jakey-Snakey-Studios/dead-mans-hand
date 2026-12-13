@@ -10,8 +10,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.8.4';
+export const VERSION = '0.8.5';
 export const CHANGES = [
+  ['0.8.5', 'Recorded hit reactions: a man reels away from the side he was hit on (front, back, left or right), a big stagger for heavy hits, and riflemen keep both hands on the rifle while they reel'],
   ['0.8.4', 'The Gilded Spur stands on Main Street in the bank town: the Assay Office on one side, the Bank on the other, the water tower behind, the stagecoach and wagon out front'],
   ['0.8.3', 'Music: a spaghetti western on the title, its own tune for each job, and a duel piece under Dead Eye (off with the sound button)', 'Dead Eye keeps its colour (it used to drain the screen to brown)', 'A flipped table tips over where it stands, on its own tile (it used to land half on the next one)'],
   ['0.8.2', 'Rifle and shotgun men hold the fore-end properly: palm up under the wood, fingers wrapped round it (the hand used to hang open under thin air below the gun)',
@@ -724,6 +725,10 @@ async function makeUnit(d) {
   // Recorded deaths for every man: front, back, side and head shots, and one from a crouch (Mixamo Pro Rifle Pack and
   // Pro Magic Pack, retargeted with tools/retarget/rt_death.html); physics takes over partway through each one
   animClips(d.file, 'death').then(dc => { if (dc) for (const c of dc) { trimDeath(c); acts[c.name] = mixer.clipAction(c); } });   // in the background: not needed until someone dies
+  animClips(d.file, 'react').then(rc => { if (rc) for (let c of rc) {   // Mixamo Pro Magic Pack hit reactions
+    const h = c.tracks[0] && c.tracks[0].times; if (h && h.length > 2) { c.duration = h[h.length - 2]; c.trim(); }   // (the last key snaps back to the first: cut)
+    if (acts['R Idle']) c = withArms(c, acts['R Idle'].getClip(), c.name);   // a rifleman keeps both hands on his rifle and the body reels under it
+    acts[c.name] = mixer.clipAction(c); } });
   animClips(d.file, 'drop').then(dc => { if (dc) { dc[0].name = 'Drop To Crouch'; acts[dc[0].name] = mixer.clipAction(dc[0]); } });   // run into cover: drop into the crouch (Mixamo Standing Idle To Crouch)
   animClips(d.file, 'throw').then(tc => { if (!tc) return; const c = tc[0];
     // the source is a goalkeeper's throw with a run-up: pin the hips over his tile (height kept) so he throws from where he stands
@@ -1112,6 +1117,16 @@ function hitReact(u, from, zone, gun) {
   }
   if (gun === 'shotgun' || gun === 'blast') jolt(u, lean, [['Spine', 0.3], ['Spine01', 0.3]], 6 * P, 120, 10);
 }
+// The recorded hit reaction for where the shot came from (Mixamo Pro Magic Pack, retargeted: Standing React Large/Small
+// From Front/Back/Left/Right). He reels away from the side he was hit on. The large ones from behind and from his right
+// stagger 1-1.5 m off his tile, so those directions always take the small reaction (the procedural jolt adds the weight).
+function reactClip(t, from, big) {
+  const toS = new THREE.Vector3(from.x - t.g.position.x, 0, from.z - t.g.position.z).normalize(), f = new THREE.Vector3(Math.sin(t.g.rotation.y), 0, Math.cos(t.g.rotation.y));
+  const fwd = toS.dot(f), side = new THREE.Vector3().crossVectors(UP, f).dot(toS);   // side > 0: the shooter is on his left
+  const dir = fwd > 0.5 ? 'Front' : fwd < -0.5 ? 'Back' : side > 0 ? 'Left' : 'Right';
+  const name = clipLike(t, `R Standing React ${big && (dir === 'Front' || dir === 'Left') ? 'Large' : 'Small'} From ${dir}`);
+  return name ? { name, dir, front: dir === 'Front' } : null;
+}
 // Kept for callers that only know where the shot came from
 function flinch(u, from, power = 1) { hitReact(u, from, 'chest', power > 1.5 ? 'blast' : power > 1.2 ? 'shotgun' : 'revolver'); }
 // Slide away from the shot, stopping short of anything solid
@@ -1496,9 +1511,10 @@ async function shoot(a, t, mod = 0, opt = {}) {
         knockback(t, a.g.position, a.gun === 'shotgun' ? (opt.both ? 0.7 : 0.4) : zone === 'leg' ? 0.05 : 0.15, 0.25);
         // Body and head hits play a recorded reaction (the head snaps back, the body doubles); leg hits stay procedural
         const crouchedT = t.cur && t.cur.getClip().name === t.C.cover;   // a recorded hit would stand him up out of cover
-        if (!crouchedT && zone === 'head' && t.acts['P Hit Head']) play(t, 'P Hit Head', { loop: false, fade: 0.05, speed: rnd(0.9, 1.05) });   // the head snaps back
-        else if (!crouchedT && (zone === 'chest' || zone === 'gut' || a.gun === 'shotgun'))
-          play(t, (zone === 'gut' ? clipLike(t, 'Hit Reaction to Waist') : clipLike(t, 'Gunshot Reaction', 'Hit Reaction', 'Hit Reaction 1', 'P Hit Chest')) || CLIP.hit, { loop: false, fade: 0.06, speed: rnd(0.95, 1.15) });
+        const rx = !crouchedT && reactClip(t, a.g.position, crit || d >= 4 || a.gun === 'shotgun' || a.gun === 'lever_rifle');
+        if (!crouchedT && zone === 'head' && rx && rx.front && t.acts['P Hit Head']) play(t, 'P Hit Head', { loop: false, fade: 0.05, speed: rnd(0.9, 1.05) });   // the head snaps back
+        else if (!crouchedT && (zone === 'chest' || zone === 'gut' || zone === 'head' || a.gun === 'shotgun'))
+          play(t, (rx && rx.name) || (zone === 'gut' ? clipLike(t, 'Hit Reaction to Waist') : clipLike(t, 'Gunshot Reaction', 'Hit Reaction', 'Hit Reaction 1', 'P Hit Chest')) || CLIP.hit, { loop: false, fade: 0.06, speed: rnd(0.95, 1.1) });
         wait(1300).then(() => { if (t.alive) { snapToTile(t); setIdle(t); } });
       }
     } else {
@@ -3429,7 +3445,7 @@ window.__dmh = {
   start, select: id => select(units.find(u => u.id === id)), target: id => { game.tgt = units.find(u => u.id === id); hud.refresh(); },
   act, endTurn: () => endPlayerTurn(), skipIntro() { cam.intro = 0; introGoal = 0; }, look(y, p) { cam.yaw = y; cam.pitch = p; },
   setCam(p, l) { manual = true; camera.position.set(...p); camera.lookAt(...l); }, hitChance,
-  tiles: { tx, tz, ti, tj, K, blocked, coverOf, NX, NZ, hasCover, door: () => doorTile, exit: () => horseTile(), reach }, music, audio, salTown: () => salTown,
+  tiles: { tx, tz, ti, tj, K, blocked, coverOf, NX, NZ, hasCover, door: () => doorTile, exit: () => horseTile(), reach }, music, audio, salTown: () => salTown, reactClip: (id, x, z, big) => reactClip(units.find(u => u.id === id), new THREE.Vector3(x, 0, z), big), playClip: (id, n) => play(units.find(u => u.id === id), n, { loop: false, fade: 0.06 }),
   props: () => props, chip: p => chipCover(p, p.box.getCenter(new THREE.Vector3())),
   checkSurrender, checkEnd, ragdoll: RAGDOLL, spotCheck,
   tapTile(i, j) { const v = new THREE.Vector3(tx(i), 0, tz(j)).project(camera); tapGround((v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight); },
