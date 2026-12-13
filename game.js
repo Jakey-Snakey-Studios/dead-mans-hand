@@ -10,8 +10,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.6.11';
+export const VERSION = '0.6.12';
 export const CHANGES = [
+  ['0.6.12', 'Upright screens: the action bar sits at the bottom with the Wanted cards above it and the name panel above them, with End Turn and Dead Eye moved up on the right (they used to overlap and hide the name)'],
   ['0.6.11', 'Overwatch and Hunker now show on the man: on watch he kneels over cover with the gun up and on the nearest foe (lowered when the watch ends); hunkered he folds down behind cover with his head tucked. The dynamite now leaves the hand on the throw, not a second before the arm moves'],
   ['0.6.10', 'Animation review: revolver men crouch in cover with the gun held low in both hands (no more archery crouch) and creep in the same way; they aim and fire one-handed with the free hand at the side and the wrist as recorded; head hits snap the head back; a near-miss crack at the camera no longer stops the turn'],
   ['0.6.9', 'New deaths: a recorded death picked by where the shot came from (front, back, left, right, head, or from a crouch), then physics takes over as his knees go, so he falls the way the shot pushed him and lands on what is really there.'],

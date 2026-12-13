@@ -101,6 +101,9 @@ body.play #hud{opacity:1}
 @media (max-height:430px){#hud{--u:11px}#selInfo{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 5.7em)}#squad .poster{width:5.4em}#job{min-width:11em}}
 @media (max-width:900px) and (max-height:430px){#squad{transform-origin:left bottom;transform:scale(.88)}#de{height:7em}}
 
+/* Upright narrow screens: stack the action bar at the bottom, the Wanted cards above it, the name panel above them
+   (side by side they overlapped and hid the name) */
+@media (max-aspect-ratio:3/4){#squad{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 6.2em)}#selInfo{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 22.4em)}body #endTurn{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 224px)}#de{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 262px)}}
 #hud.enemy #actions,#hud.enemy #endTurn,#hud.enemy #selInfo{opacity:.35;pointer-events:none}
 #actions button:disabled{opacity:.38;filter:grayscale(.6)}
 #actions button{position:relative}
@@ -197,7 +200,7 @@ body.cine .dtag{opacity:0}
 <div id="loading"><div id="loadFill"></div></div>
 <div id="changes"></div>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
-<script type="module" src="game.js?v=0.6.11"></script>
+<script type="module" src="game.js?v=0.6.12"></script>
 <script>window.JSS_CFG={slug:'dead-mans-hand',title:'#title:not(.gone)',orient:'landscape',uiSfx:true};</script>
 <!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
      1) Showcase chip: always top-right, title screen only, studio site only.

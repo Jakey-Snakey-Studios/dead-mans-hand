@@ -2,6 +2,10 @@
 
 
 
+
+## 0.6.12 (Dec 12, 2026)
+- Upright screens (taller than wide): the bottom of the screen is restacked. The action bar is at the bottom, the Wanted cards above it, and the selected man's name panel above them; End Turn and the Dead Eye meter move up on the right. They used to overlap, hiding the name and the bottom of the cards. Phones still ask to be turned sideways; this matters for iPad upright and narrow windows.
+
 ## 0.6.11 (Dec 12, 2026)
 - Overwatch shows on the man. Rifle and shotgun men kneel over cover with the gun shouldered. Revolver men kneel upright with the gun arm out. Out in the open they stand aimed. The gun tracks the nearest foe and lowers when the watch ends. Lawmen on watch do the same.
 - Hunker shows on the man: he folds down behind cover with his head tucked and his hat low, easing in and out.
