@@ -3,6 +3,11 @@
 
 
 
+## 0.6.21 (Dec 13, 2026)
+- Sharper town on desktop (Jacob, after the Meshy cleanup trial): 19 buildings and street props (bank, saloon, store, sheriff's office, stagecoach, wagon, horse, trough, barrels, crates and the rest) now have a second copy in `assets/models/hd`, built from the 1024 px Meshy masters with the same geometry and compression (`gltf-transform meshopt`). On the high setting with a mouse they load instead of the 512 px set: brick courses, wood grain and ironwork read clearly. Texture memory goes from about 280 MB to 510 MB, fine on a desktop card. iPad and phones keep the 512 px set: the iPad is already near its budget (about 280 MB against the studio's 250 MB figure). `?hdtex` forces the sharp set, `?nohd` turns it off.
+- Left out: bar counter, gunsmith bench and vault door (the game's copies differ slightly from the masters).
+- Meshy Blender cleanup trial (no change shipped): welding and re-creasing the geometry, or relaxing its lumpy areas, looked worse than Meshy's own shading; with textures on, the props already read well. Notes on the backlog.
+
 ## 0.6.20 (Dec 13, 2026)
 - Load (Jacob: "There is an explosion when I load the game, and it takes a few seconds before it appears"): the start-up effect warm-up fired a real dynamite blast in the middle of the street and left a scorch mark there all game. Every warm-up effect is now taken away again before the first frame. The loading bar counts the downloads ("Loading The Town · 57%", then "Getting Ready" and "Ready") and the town fades in whole over 1.2 s instead of drawing in piece by piece behind the title.
 - Overwatch is now Quick Draw everywhere: the button, tags, tips and combat log (Jacob).

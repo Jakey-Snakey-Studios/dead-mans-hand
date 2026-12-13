@@ -10,8 +10,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.6.20';
+export const VERSION = '0.6.21';
 export const CHANGES = [
+  ['0.6.21', 'Sharper town on desktop: the buildings, wagons and street props load 1024 px textures (twice as sharp) on a desktop with a strong graphics card. iPad and phones keep the lighter ones to stay inside their memory'],
   ['0.6.20', 'Loading: no more stray explosion in the street on load (and no scorch mark left from it); the bar counts the download, the town fades in whole once it is ready',
     'Overwatch is now called Quick Draw',
     'Fan The Hammer: each fanned shot is −15 aim (was −20), the button shows the real odds of each shot, and two misses in a row steady the next one (+20)',
@@ -436,7 +437,12 @@ const DYN_RANGE = 11;   // tiles (XCOM grenades reach about 10 to 11)   // insid
 // =====================================================================
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 const cache = {};
-const load = f => (cache[f] ||= loader.loadAsync(`assets/models/${f}.glb`));
+// Sharper props on desktop: the street props and buildings ship with 512 px textures to fit phone and iPad memory;
+// on the high setting with a mouse (not touch) they load from assets/models/hd, built from the 1024 px Meshy masters
+// (same geometry, about 250 MB more texture memory, which an iPad can't hold). ?hdtex forces them on, ?nohd off.
+const HD_MODELS = new Set(['bank', 'barrels', 'cactus', 'covered_wagon', 'crates', 'general_store', 'hay_bales', 'hitching_post', 'horse', 'lantern', 'outhouse', 'poker_table', 'saloon', 'sheriff_office', 'stagecoach', 'telegraph_pole', 'wanted_board', 'water_tower', 'water_trough']);
+const HDTEX = /nohd/.test(QS) ? false : (HIGH && !TOUCH) || /hdtex/.test(QS);
+const load = f => (cache[f] ||= loader.loadAsync(`assets/models/${HDTEX && HD_MODELS.has(f) ? 'hd/' : ''}${f}.glb`));
 let toLoad = 0, loaded = 0;
 function loadBar(f, label) {   // downloads fill the bar to 90%; getting the effects ready fills the rest
   const b = $('#loadFill'), t = $('#loadTxt'); if (b) b.style.width = (100 * f) + '%';
