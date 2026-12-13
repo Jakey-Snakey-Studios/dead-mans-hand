@@ -10,8 +10,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.6.4';
+export const VERSION = '0.6.5';
 export const CHANGES = [
+  ['0.6.5', 'Real ragdoll deaths: a man who is shot goes limp under physics, pushed away from the shot (harder for rifles, buckshot and dynamite), knees buckling, landing against whatever is there.'],
   ['0.6.4', 'Smooth movement: one easy speed curve from start to stop, no stutter at each tile, legs matched to the ground (no more skating or rubber-banding on rifle men).',
     'Real Wild West guns: a black-powder .44 revolver, Marlin and Winchester lever rifles and a 20-gauge, with a real hammer cock and lever. No more double shots.',
     'Men shot in cover fall from where they are instead of standing up first; labels over heads no longer jiggle; smoother on laptops.'],
@@ -760,9 +761,9 @@ function dropGun(u) {
   scene.attach(h); h.visible = true;
   chunks.push({ m: h, v: new THREE.Vector3(rnd(-1, 1), rnd(1.5, 2.5), rnd(-1, 1)), w: new THREE.Vector3(rnd(-6, 6), rnd(-6, 6), rnd(-6, 6)), t: 0, keep: true });
 }
-function bloodPool(u) {
+function bloodPool(u, at) {
   const m = new THREE.Mesh(new THREE.CircleGeometry(1, 24), new THREE.MeshBasicMaterial({ map: TX.smoke, color: 0x3a0806, transparent: true, opacity: 0.85, depthWrite: false }));
-  m.rotation.x = -Math.PI / 2; m.position.set(u.g.position.x, 0.03, u.g.position.z); m.scale.setScalar(0.05); scene.add(m);
+  m.rotation.x = -Math.PI / 2; m.position.set(at ? at.x : u.g.position.x, 0.03, at ? at.z : u.g.position.z); m.scale.setScalar(0.05); scene.add(m);
   tweens.push({ t0: clock + 0.8, dur: 4, f: k => m.scale.setScalar(0.05 + 0.75 * Math.sqrt(Math.max(0, k))) });
 }
 function applyAim(u, dt) {
@@ -1108,6 +1109,110 @@ function chipCover(p, at) {
   if (p.hits >= 3) { p.alive = false; debrisFx(p); rebuildGrid(); floatText({ g: { position: p.box.getCenter(new THREE.Vector3()) }, h: 0.5 }, 'Cover Shot Away', '#ffcf6a'); for (const o of units) if (o.alive) setIdle(o); }
   else if (p.hits === 1) tip('chip', 'Half Cover Breaks Under Fire: Three Misses And It Is Gone');
 }
+// ---- Ragdoll (0.6.5): a small Verlet body, no library (offline, ~0.05 ms a body). 15 points at the joints held by
+// stiff links (the torso is braced as a box), gravity, ground and building collision, and a shove from the shot that
+// depends on the gun and where it hit. "Muscle" links from hip to foot, shoulder to hand and hips to head hold the
+// pose for a moment and then let go, so the knees buckle and he crumples instead of dropping like a sack.
+// The bones are then turned to follow the points every frame until the body comes to rest.
+const RAGP = [['Hips', 0.12], ['Spine02', 0.15], ['Head', 0.14], ['LeftArm', 0.07], ['LeftForeArm', 0.05], ['LeftHand', 0.04], ['RightArm', 0.07], ['RightForeArm', 0.05], ['RightHand', 0.04],
+  ['LeftUpLeg', 0.09], ['LeftLeg', 0.06], ['LeftFoot', 0.05], ['RightUpLeg', 0.09], ['RightLeg', 0.06], ['RightFoot', 0.05]];
+const RAGI = Object.fromEntries(RAGP.map(([n], i) => [n, i]));
+const RAGL = [['Hips', 'Spine02'], ['Spine02', 'Head'], ['Spine02', 'LeftArm'], ['Spine02', 'RightArm'], ['LeftArm', 'RightArm'], ['Hips', 'LeftUpLeg'], ['Hips', 'RightUpLeg'], ['LeftUpLeg', 'RightUpLeg'],
+  ['LeftArm', 'LeftUpLeg'], ['RightArm', 'RightUpLeg'], ['LeftArm', 'RightUpLeg'], ['RightArm', 'LeftUpLeg'], ['Head', 'LeftArm'], ['Head', 'RightArm'],
+  ['LeftArm', 'LeftForeArm'], ['LeftForeArm', 'LeftHand'], ['RightArm', 'RightForeArm'], ['RightForeArm', 'RightHand'],
+  ['LeftUpLeg', 'LeftLeg'], ['LeftLeg', 'LeftFoot'], ['RightUpLeg', 'RightLeg'], ['RightLeg', 'RightFoot']];
+// [a, b, shortest it may get (share of its length at death)]: the back barely bends, knees and elbows fold
+const RAGM = [['LeftUpLeg', 'LeftFoot', 0.5], ['RightUpLeg', 'RightFoot', 0.5], ['LeftArm', 'LeftHand', 0.45], ['RightArm', 'RightHand', 0.45], ['Hips', 'Head', 0.88], ['LeftFoot', 'RightFoot', 0.4], ['Hips', 'LeftFoot', 0.55], ['Hips', 'RightFoot', 0.55], ['Hips', 'LeftArm', 0.82], ['Hips', 'RightArm', 0.82]];
+// bones driven by a point pair: [bone, from point, to point]; the rest follow their parent
+const RAGB = [['LeftArm', 'LeftArm', 'LeftForeArm'], ['LeftForeArm', 'LeftForeArm', 'LeftHand'], ['RightArm', 'RightArm', 'RightForeArm'], ['RightForeArm', 'RightForeArm', 'RightHand'],
+  ['LeftUpLeg', 'LeftUpLeg', 'LeftLeg'], ['LeftLeg', 'LeftLeg', 'LeftFoot'], ['RightUpLeg', 'RightUpLeg', 'RightLeg'], ['RightLeg', 'RightLeg', 'RightFoot']];
+const _rv = new THREE.Vector3(), _rw = new THREE.Vector3(), _rq = new THREE.Quaternion(), _rm = new THREE.Matrix4();
+function ragBasis(P, a, b, l, r, out) {   // a frame from an up vector (a->b) and a side vector (l->r)
+  const up = _rv.subVectors(P[RAGI[b]].x, P[RAGI[a]].x).normalize(), sd = _rw.subVectors(P[RAGI[r]].x, P[RAGI[l]].x);
+  const fw = new THREE.Vector3().crossVectors(sd, up).normalize(); sd.crossVectors(up, fw).normalize();
+  return out.setFromRotationMatrix(_rm.makeBasis(sd, up, fw));
+}
+function startRagdoll(u, from, zone, gun) {
+  const B = u.bones; if (!RAGP.every(([n]) => B[n])) return false;
+  u.g.updateMatrixWorld(true);
+  const P = RAGP.map(([n, r]) => { const x = B[n].getWorldPosition(new THREE.Vector3()); return { x, p: x.clone(), r, n }; });
+  // the shove: away from the shooter, harder for long guns, buckshot and dynamite; where it lands decides what moves
+  const d = new THREE.Vector3(u.g.position.x - from.x, 0, u.g.position.z - from.z).normalize();
+  const F = { revolver: 2.4, lever_rifle: 3.0, shotgun: 3.8, blast: 5.5 }[gun] || 2.4, up = gun === 'blast' ? 3.2 : 0.35, h = 1 / 120;
+  const W = zone === 'head' ? { Head: 1.4, Spine02: 0.6, LeftArm: 0.5, RightArm: 0.5 } : zone === 'gut' ? { Hips: 1, Spine02: 0.35, LeftUpLeg: 0.7, RightUpLeg: 0.7 }
+    : zone === 'leg' ? { [Math.random() < 0.5 ? 'LeftLeg' : 'RightLeg']: 1.6, Hips: 0.3 } : { Spine02: 1, Head: 0.8, LeftArm: 0.8, RightArm: 0.8, Hips: 0.35 };
+  for (const q of P) { const k = (W[q.n] || 0) + 0.25; q.p.addScaledVector(d, -F * k * h); q.p.y -= up * (gun === 'blast' ? 1 : k) * h; }
+  if (gun !== 'blast' && zone !== 'leg') for (const n of ['LeftFoot', 'RightFoot', 'LeftLeg', 'RightLeg']) P[RAGI[n]].p.addScaledVector(d, 0.6 * h);  // feet go the other way: he topples
+  const len = ([a, b]) => P[RAGI[a]].x.distanceTo(P[RAGI[b]].x);
+  const R = { P, L: RAGL.map(e => [RAGI[e[0]], RAGI[e[1]], len(e)]), M: RAGM.map(e => [RAGI[e[0]], RAGI[e[1]], len(e), e[2]]), t: 0, still: 0, landed: false, q0: {}, hips0: new THREE.Quaternion(), chest0: new THREE.Quaternion() };
+  for (const n of Object.keys(B)) R.q0[n] = B[n].getWorldQuaternion(new THREE.Quaternion());
+  ragBasis(P, 'Hips', 'Spine02', 'LeftUpLeg', 'RightUpLeg', R.hips0).invert(); ragBasis(P, 'Spine02', 'Head', 'LeftArm', 'RightArm', R.chest0).invert();
+  R.d0 = {}; for (const [bn, a, b] of RAGB) R.d0[bn] = new THREE.Vector3().subVectors(P[RAGI[b]].x, P[RAGI[a]].x).normalize();
+  R.head0 = new THREE.Vector3().subVectors(P[RAGI.Head].x, P[RAGI.Spine02].x).normalize();
+  u.rag = R; u.springs.length = 0;
+  return true;
+}
+function ragStep(u, dt) {
+  const R = u.rag; if (R.sleep || dt <= 0) return;
+  const P = R.P, n = Math.min(8, Math.ceil(dt / (1 / 120))), h = dt / n;
+  for (let s = 0; s < n; s++) {
+    R.t += h; const tone = Math.max(0, 0.55 * Math.exp(-R.t / 0.3));
+    for (const q of P) { const vx = q.x.x - q.p.x, vy = q.x.y - q.p.y, vz = q.x.z - q.p.z; q.p.copy(q.x); q.x.x += vx * 0.996; q.x.y += vy * 0.996 - 9.8 * h * h; q.x.z += vz * 0.996; }
+    for (let it = 0; it < 6; it++) {
+      for (const [a, b, l] of R.L) stick(P[a].x, P[b].x, l, 1);
+      for (const [a, b, l, mn] of R.M) { const cur = P[a].x.distanceTo(P[b].x); if (cur < l * mn) stick(P[a].x, P[b].x, l * mn, 1); else if (tone > 0.01) stick(P[a].x, P[b].x, l, tone); }
+      for (const q of P) collide(q);
+    }
+  }
+  // settle: on the ground and barely moving for half a second
+  let mv = 0; for (const q of P) mv = Math.max(mv, q.x.distanceTo(q.p) / h);
+  const chest = P[RAGI.Spine02].x;
+  if (!R.landed && chest.y < 0.32) { R.landed = true; dustFx(new THREE.Vector3(chest.x, 0, chest.z)); sfx('wood', 0.3, rnd(0.5, 0.65), chest); }
+  R.still = mv < 0.12 && R.t > 1 ? R.still + dt : 0; if (R.still > 0.5) R.sleep = true;
+  ragPose(u);
+}
+function stick(a, b, l, k) {
+  const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, d = Math.hypot(dx, dy, dz) || 1e-6, f = (d - l) / d * 0.5 * k;
+  a.x += dx * f; a.y += dy * f; a.z += dz * f; b.x -= dx * f; b.y -= dy * f; b.z -= dz * f;
+}
+function collide(q) {
+  const x = q.x, r = q.r;
+  if (x.y < r) { x.y = r; q.p.x += (x.x - q.p.x) * 0.35; q.p.z += (x.z - q.p.z) * 0.35; }      // ground, with friction
+  for (const pr of props) {
+    if (!pr.alive || !pr.box) continue; const b = pr.box;
+    const inside = v => v.x > b.min.x - r && v.x < b.max.x + r && v.z > b.min.z - r && v.z < b.max.z + r && v.y < b.max.y + r && v.y > b.min.y - r;
+    if (!inside(x)) continue;
+    const pv = q.p; if (inside(pv)) continue;          // already in it last step (started there): let the links pull it out
+    // push it back out the side it came through, and kill its speed into that face
+    if (pv.y >= b.max.y + r - 1e-4) { x.y = b.max.y + r; q.p.x += (x.x - q.p.x) * 0.35; q.p.z += (x.z - q.p.z) * 0.35; }
+    else if (pv.x <= b.min.x - r) { x.x = b.min.x - r; q.p.x = x.x; }
+    else if (pv.x >= b.max.x + r) { x.x = b.max.x + r; q.p.x = x.x; }
+    else if (pv.z <= b.min.z - r) { x.z = b.min.z - r; q.p.z = x.z; }
+    else { x.z = b.max.z + r; q.p.z = x.z; }
+  }
+}
+function ragPose(u) {
+  const R = u.rag, P = R.P, B = u.bones, Q = {};
+  const hipD = ragBasis(P, 'Hips', 'Spine02', 'LeftUpLeg', 'RightUpLeg', new THREE.Quaternion()).multiply(R.hips0);
+  const chD = ragBasis(P, 'Spine02', 'Head', 'LeftArm', 'RightArm', new THREE.Quaternion()).multiply(R.chest0);
+  const hd = new THREE.Vector3().subVectors(P[RAGI.Head].x, P[RAGI.Spine02].x).normalize();
+  const headD = new THREE.Quaternion().setFromUnitVectors(R.head0.clone().applyQuaternion(chD), hd).multiply(chD);
+  const D = { Hips: hipD, Spine: hipD.clone().slerp(chD, 0.33), Spine01: hipD.clone().slerp(chD, 0.66), Spine02: chD, neck: chD.clone().slerp(headD, 0.5), Head: headD, LeftShoulder: chD, RightShoulder: chD };
+  for (const [bn, a, b] of RAGB) {
+    const par = D[B[bn].parent.name] || chD, d0 = R.d0[bn].clone().applyQuaternion(par), d1 = new THREE.Vector3().subVectors(P[RAGI[b]].x, P[RAGI[a]].x).normalize();
+    D[bn] = new THREE.Quaternion().setFromUnitVectors(d0, d1).multiply(par);
+  }
+  D.LeftHand = D.LeftForeArm; D.RightHand = D.RightForeArm; D.LeftFoot = D.LeftLeg; D.RightFoot = D.RightLeg;
+  // world rotation = change since death x rotation at death; set parents first, then children
+  const order = ['Hips', 'Spine', 'Spine01', 'Spine02', 'neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'RightUpLeg', 'RightLeg', 'RightFoot'];
+  for (const bn of order) {
+    const b = B[bn]; if (!b || !D[bn]) continue;
+    Q[bn] = D[bn].clone().multiply(R.q0[bn]);
+    b.parent.getWorldQuaternion(_rq); b.quaternion.copy(_rq.invert().multiply(Q[bn]));
+    if (bn === 'Hips') b.position.copy(b.parent.worldToLocal(P[RAGI.Hips].x.clone()));
+    b.updateMatrixWorld(true);
+  }
+}
 function snapToTile(u) {
   const x = tx(u.i), z = tz(u.j), sx = u.g.position.x, sz = u.g.position.z;
   tweens.push({ t0: clock, dur: 0.4, f: k => { u.g.position.x = sx + (x - sx) * k; u.g.position.z = sz + (z - sz) * k; } });
@@ -1115,6 +1220,13 @@ function snapToTile(u) {
 async function downUnit(t, from, zone = 'chest', gun = 'revolver') {
   t.alive = false; t.down = true; t.ow = false; t.aimGoal = 0;
   from = from || new THREE.Vector3(t.g.position.x, 0, t.g.position.z + 1);
+  t.faceTo = undefined;
+  if (startRagdoll(t, from, zone, gun)) {
+    dropGun(t); if (t.tag) t.tag.style.display = 'none';
+    wait(1300).then(() => { const h = t.rag.P[RAGI.Hips].x; bloodPool(t, h); });
+    await wait(400);
+    return;
+  }
   // The fall matches the shot: direction, where it hit and how hard the gun hits
   const toShooter = new THREE.Vector3(from.x - t.g.position.x, 0, from.z - t.g.position.z).normalize();
   const facing = new THREE.Vector3(Math.sin(t.g.rotation.y), 0, Math.cos(t.g.rotation.y));
@@ -2127,6 +2239,7 @@ function step(dt) {
   const gdt = dt * (deadEye.firing ? 0.55 : deadEye.on ? 0.35 : 1) * Math.max(game.fast || 1, holdFast ? 2.5 : 1);   // (0.2.1: no fast-forward on the lawmen turn)
   clock += gdt;
   for (const u of units) {
+    if (u.rag) { ragStep(u, gdt); applyAim(u, gdt); continue; }
     u.mixer.update(gdt);
     applyAim(u, gdt);
     applyFlinch(u, gdt);
@@ -2141,7 +2254,7 @@ function step(dt) {
   ambientTick(dt);
   placeCamera(dt);
   tilePlane.visible = camBlend < 0.4;   // no grid lines in the cinematic shots
-  for (const u of units) if (u.disc) { u.disc.position.set(u.g.position.x, 0.035, u.g.position.z); u.disc.visible = u.alive; u.contact.position.set(u.g.position.x, 0.04, u.g.position.z); }
+  for (const u of units) if (u.disc) { u.disc.position.set(u.g.position.x, 0.035, u.g.position.z); u.disc.visible = u.alive; u.contact.position.set(u.g.position.x, 0.04, u.g.position.z); u.contact.visible = !u.rag; }
   ringMat.opacity = 0.7 + 0.25 * Math.sin(cam.t * 4);
   aimMat.uniforms.uT.value = cam.t; arcMat.uniforms.uT.value = cam.t; reticle.rotation.z += dt * 1.2; reticle.scale.setScalar(1 + 0.06 * Math.sin(cam.t * 5));
   doorMark.position.y = 3.8 + Math.sin(cam.t * 3) * 0.15; doorMark.rotation.y += dt;
