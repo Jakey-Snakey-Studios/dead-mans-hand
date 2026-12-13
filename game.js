@@ -10,8 +10,12 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.7.1';
+export const VERSION = '0.8.0';
 export const CHANGES = [
+  ['0.8.0', 'New job: Saloon Standoff. Pick it on the title screen. A card game at the Gilded Spur with crooked Marshal Crowe ends in a draw: mark up to 3 of his men with Dead Eye and your gang fires first, then they answer',
+    'Flip Table: next to a table, tip it over (1 action) for full cover on its tile; three hits shoot it through',
+    'Drop the marshal, grab his $1,800 pot from the card table, and the man holding it walks out the front doors. If he goes down, the pot drops where he fell',
+    'More of the marshal\'s men come in through the back door from round 3; the walls between you and the room drop away so you can always see in'],
   ['0.7.1', 'Hands close round their guns: every man\'s fingers now wrap the grip, and the rifle and shotgun men hold the fore-end in a closed left hand',
     'Revolvers sit in the fist instead of floating beside the hand, and stay in hand in cover, the crouch walk and reloads'],
   ['0.7.0', 'The job opens unseen: the law doesn\'t know you\'re in town until you fire, something blows, or one of your men stops in the open within 6 tiles of a lawman. Use it to get into cover first',
@@ -146,6 +150,9 @@ const RAGDOLL = /ragdoll/.test(QS);
 // doesn't know the gang is in town until a shot, a blast, or one of them ends a move in the open close to a lawman,
 // and by the law's round-2 turn word has reached the sheriff anyway. Shots from hiding get +15 (Ambush). ?noambush: off
 const NOAMBUSH = /noambush/.test(QS);
+// Saloon Standoff (0.8.0): the second job, picked on the title screen (?job=saloon). Indoors at the Gilded Spur: a card
+// game with a crooked marshal, a Dead Eye draw to open, tables to flip for cover, his pot to take and the front doors out
+const SAL = /job=saloon/.test(QS);
 const BLOOM = /nobloom/.test(QS) ? false : HIGH || /bloom/.test(QS);
 const HDR = BLOOM ? 2.2 : 1;   // bright sources (muzzle flashes, sparks, lantern glow) are pushed past the bloom threshold
 renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? (HIGH ? 1.6 : 1.2) : 1.5));
@@ -419,8 +426,43 @@ const PROPS = [
 ];
 // Painted signs for the main buildings (planks board, lettering in the game's Rye face)
 const SIGNS = { bank: 'Dry Creek Bank', saloon: 'Saloon', general_store: 'General Store', sheriff_office: 'Sheriff' };
+// The Gilded Spur, inside: tile centres are x = -10.4 + 1.6 i, z = -7.2 + 1.6 j. The bar runs across the room with room
+// behind it, the poker game is in the middle, round tables (flip: tip one over for full cover) round the floor, the
+// front doors on the west wall (the way out) and the back door on the east wall (where the marshal's men come in)
+const SALOON = [
+  ['bar_counter', { h: 1.15, x: -1.6, z: -4.0, ry: 0, cover: 'full', len: 9.4 }],
+  ['back_cabinet', { h: 2.1, x: -1.6, z: -7.55, ry: 0, cover: 'full' }],
+  ['bottles', { h: 0.34, x: -3.1, z: -7.5, y: 2.1, ry: 0.2 }], ['bottles', { h: 0.34, x: -0.2, z: -7.5, y: 2.1, ry: -0.4 }],
+  ['bottles', { h: 0.3, x: 1.4, z: -4.0, y: 1.15, ry: 1.1 }], ['bottles', { h: 0.3, x: -4.6, z: -4.05, y: 1.15, ry: 2.4 }],
+  ['bar_mirror', { h: 1.5, x: -1.6, z: -7.92, y: 2.55, ry: 0 }],
+  ['grandfather_clock', { h: 2.3, x: -10.45, z: -7.45, ry: 0, cover: 'full' }],
+  ['poker_table', { h: 0.95, x: 0.8, z: 0.8, ry: 0, cover: 'half', flip: true }],
+  ['lantern', { h: 0.42, x: 1.25, z: 0.55, y: 0.95, ry: 0, lamp: 1 }], ['lantern', { h: 0.42, x: -5.2, z: -3.95, y: 1.15, ry: 0, lamp: 1 }],
+  ['saloon_table', { h: 0.8, x: -5.6, z: -0.8, ry: 0.3, cover: 'half', flip: true }],
+  ['saloon_table', { h: 0.8, x: 5.6, z: 2.4, ry: 1.1, cover: 'half', flip: true }],
+  ['saloon_table', { h: 0.8, x: -2.4, z: 4.0, ry: 2.0, cover: 'half', flip: true }],
+  ['saloon_table', { h: 0.8, x: 7.2, z: -2.4, ry: 0.7, cover: 'half', flip: true }],
+  ['saloon_chair', { h: 1.0, x: -6.45, z: -0.5, ry: 1.9 }], ['saloon_chair', { h: 1.0, x: 6.45, z: 2.0, ry: -1.4 }], ['saloon_chair', { h: 1.0, x: -1.6, z: 4.5, ry: -2.1 }],
+  ['saloon_chair', { h: 1.0, x: 7.6, z: -1.6, ry: 2.8 }],
+  ['bar_stool', { h: 0.8, x: -4.4, z: -3.05, ry: 0 }], ['bar_stool', { h: 0.8, x: -1.2, z: -3.05, ry: 0.5 }], ['bar_stool', { h: 0.8, x: 1.8, z: -3.05, ry: 1.2 }],
+  ['barrels', { h: 1.1, x: 8.8, z: 0.8, ry: 0.3, cover: 'half' }],
+  ['crates', { h: 1.5, x: 5.6, z: -5.6, ry: 0.1, cover: 'full' }],
+  ['crates', { h: 1.4, x: -7.2, z: 5.6, ry: -0.3, cover: 'full' }],
+  ['barrels', { h: 1.0, x: -8.8, z: -5.6, ry: 1.2, cover: 'half' }],
+];
 // Units. aim: base hit %. gun: revolver | lever_rifle | shotgun
-const ROSTER = [
+const ROSTER = SAL ? [
+  // the gang: Cole at the card table across from the marshal, the others spread round the room
+  { id: 'cole', file: 'outlaw', side: 'o', name: 'Cole Harlan', role: 'Gunslinger', h: 1.82, x: 0.8, z: 2.4, gun: 'revolver', hp: 8, aim: 72 },
+  { id: 'mae', file: 'sharpshooter', side: 'o', name: 'Mae Turner', role: 'Sharpshooter', h: 1.7, x: -8.8, z: -2.4, gun: 'lever_rifle', hp: 6, aim: 80 },
+  { id: 'kid', file: 'young_outlaw', side: 'o', name: 'Kid Reyes', role: 'Scout', h: 1.74, x: -3.2, z: 2.4, gun: 'revolver', hp: 6, aim: 66, move: 8 },
+  { id: 'elias', file: 'old_gunslinger', side: 'o', name: 'Elias Crane', role: 'Shotgunner', h: 1.78, x: -4.0, z: 5.6, gun: 'shotgun', hp: 8, aim: 64 },
+  // the marshal deals; his men hold the bar, the back and the corner
+  { id: 'sheriff', file: 'sheriff', side: 'l', name: 'Marshal Crowe', h: 1.85, x: 0.8, z: -0.8, gun: 'revolver', hp: 12, aim: 72, boss: true },
+  { id: 'deputy', file: 'deputy', side: 'l', name: 'Deputy Pike', h: 1.8, x: -0.8, z: -5.6, gun: 'lever_rifle', hp: 5, aim: 66 },
+  { id: 'pink', file: 'pinkerton', side: 'l', name: 'Agent Voss', h: 1.83, x: 8.8, z: -2.4, gun: 'revolver', hp: 6, aim: 70 },
+  { id: 'heavy', file: 'pinkerton_heavy', side: 'l', name: 'Agent Brand', h: 1.95, x: 7.2, z: 5.6, gun: 'shotgun', hp: 9, aim: 62 },
+] : [
   { id: 'cole', file: 'outlaw', side: 'o', name: 'Cole Harlan', role: 'Gunslinger', h: 1.82, x: -2.6, z: 4.2, gun: 'revolver', hp: 8, aim: 72 },
   { id: 'mae', file: 'sharpshooter', side: 'o', name: 'Mae Turner', role: 'Sharpshooter', h: 1.7, x: 9.3, z: 4.1, gun: 'lever_rifle', hp: 6, aim: 80 },
   { id: 'kid', file: 'young_outlaw', side: 'o', name: 'Kid Reyes', role: 'Scout', h: 1.74, x: 3.6, z: 4.5, gun: 'revolver', hp: 6, aim: 66, move: 8 },
@@ -514,7 +556,7 @@ function place(inner, x, z, ry) { const g = new THREE.Group(); g.add(inner); g.p
 // =====================================================================
 // Grid, cover, line of sight
 // =====================================================================
-const TS = 1.6, GX0 = -20.8, GZ0 = -10.4, NX = 28, NZ = 13;
+const TS = 1.6, GX0 = SAL ? -11.2 : -20.8, GZ0 = SAL ? -8 : -10.4, NX = SAL ? 14 : 28, NZ = SAL ? 10 : 13;   // the saloon room: 14 x 10 tiles
 const tx = i => GX0 + (i + 0.5) * TS, tz = j => GZ0 + (j + 0.5) * TS;
 const ti = x => Math.floor((x - GX0) / TS), tj = z => Math.floor((z - GZ0) / TS);
 const inGrid = (i, j) => i >= 0 && j >= 0 && i < NX && j < NZ;
@@ -537,6 +579,7 @@ function rebuildGrid() {
     }
   }
   if (doorTile) { blocked[K(...doorTile)] = 0; coverOf[K(...doorTile)] = 0; }
+  for (const p of props) if (p.flipped && p.alive) { const c = p.tile; blocked[K(...c)] = 1; coverOf[K(...c)] = 2; }   // a flipped table holds its own tile
 }
 const DIR4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 function coverAt(i, j, sx, sz) {
@@ -1149,7 +1192,7 @@ function damageRoll(a, t, crit = flanked(a, t) && Math.random() < 0.5) {
 const game = {
   state: 'title', round: 1, side: 'o', sel: null, tgt: null, mode: 'move', busy: false,
   vault: 0,     // 0 untouched, 1 charge planted, 2 blown, 3 looted
-  dyn: 2, loot: 0, reinf: false, over: false, alarm: NOAMBUSH, log: [], posseAt: 4, posseWave: 0, posseN: 0,   // posseAt: the round the next riders come in auto: SHOWCASE,
+  dyn: 2, loot: 0, reinf: false, over: false, alarm: NOAMBUSH || SAL, log: [], posseAt: SAL ? 3 : 4, posseWave: 0, posseN: 0,   // posseAt: the round the next riders come in auto: SHOWCASE,
 };
 const deadEye = { meter: 40, on: false, marks: [], by: new Map(), firing: false };
 const enemiesOf = u => units.filter(o => o.alive && o.side !== u.side);
@@ -1421,7 +1464,7 @@ function coverProp(t, from) {
   const dx = from.x - t.g.position.x, dz = from.z - t.g.position.z, dl = Math.hypot(dx, dz) || 1;
   let best = null, bd = 1e9;
   for (const p of props) {
-    if (!p.alive || p.o.cover !== 'half' || p.o.pole) continue;   // a pole doesn't get shot away
+    if (!p.alive || (p.o.cover !== 'half' && !p.flipped) || p.o.pole) continue;   // a pole doesn't get shot away; a flipped table does
     const c = p.box.getCenter(new THREE.Vector3()), vx = c.x - t.g.position.x, vz = c.z - t.g.position.z, d = Math.hypot(vx, vz);
     if (d < 3.2 && (vx * dx + vz * dz) / (d * dl || 1) > 0.2 && d < bd) { bd = d; best = p; }
   }
@@ -1619,6 +1662,10 @@ function snapToTile(u) {
 }
 async function downUnit(t, from, zone = 'chest', gun = 'revolver') {
   t.alive = false; t.down = true; t.ow = false; t.aimGoal = 0;
+  if (SAL && game.potBy === t) {   // the pot hits the floor where he falls: anyone can pick it up again
+    game.potBy = null; game.vault = 2; game.loot -= 1800; doorTile = [t.i, t.j]; rebuildGrid();
+    logLine(`${nm(t)} Drops The Pot`, 'o'); hud.refresh();
+  }
   from = from || new THREE.Vector3(t.g.position.x, 0, t.g.position.z + 1);
   t.faceTo = undefined;
   const ragOK = RAGP.every(([n]) => t.bones[n]);
@@ -2062,12 +2109,13 @@ const hud = {
     $('#selOdds').textContent = my && t && game.mode === 'move' ? (shotParts(s, t).p ? `${t.name}: ${oddsText(s, t)} = ${shotParts(s, t).p}% · ${dmgText(s, t)}` : `${t.name}: No Straight Shot`) : '';
     const ob = $('#job').querySelectorAll('p');
     ob[1].classList.toggle('done', game.vault >= 2); ob[2].classList.toggle('done', game.vault >= 3);
-    ob[3].classList.toggle('done', game.over && game.vault >= 3); ob[3].querySelector('span').textContent = game.vault >= 3 ? 'Ride Out Or Clear The Street' : 'Hold The Street';
-    ob[1].querySelector('span').textContent = game.vault === 1 ? 'Charge Lit…' : 'Blow The Vault';
+    ob[3].classList.toggle('done', game.over && game.vault >= 3); ob[3].querySelector('span').textContent = SAL ? (game.vault >= 3 ? 'Walk Out Or Clear The Room' : 'Hold The Room') : game.vault >= 3 ? 'Ride Out Or Clear The Street' : 'Hold The Street';
+    ob[1].querySelector('span').textContent = SAL ? 'Drop The Marshal' : game.vault === 1 ? 'Charge Lit…' : 'Blow The Vault';
+    if (SAL) { ob[0].querySelector('span').textContent = 'Take A Seat'; ob[2].querySelector('span').textContent = 'Grab The Pot'; $('#job h2').textContent = 'Saloon Standoff'; }
     const cur = game.vault < 2 ? 1 : game.vault < 3 ? 2 : 3; ob.forEach((p, n) => p.classList.toggle('cur', n === cur));
     $('#turn b').textContent = game.side === 'l' ? 'Lawmen Turn' : 'Outlaw Turn';
     $('#turn').classList.toggle('law', game.side === 'l');
-    { const k = game.posseAt - game.round; $('#turn span').textContent = `Round ${game.round} · ${alive('l').length} Lawmen Left${k === 1 ? ' · Riders Next Round' : k > 1 && k <= 2 ? ` · Riders In ${k}` : ''}`; }
+    { const k = game.posseAt - game.round; $('#turn span').textContent = `Round ${game.round} · ${alive('l').length} Lawmen Left${k === 1 ? ' · ' + RIDERS : k > 1 && k <= 2 ? ` · ${SAL ? 'More Men' : 'Riders'} In ${k}` : ''}`; }
     $('#hud').classList.toggle('enemy', game.side !== 'o');
     drawTiles(); updateAim(); updateArc();
   },
@@ -2128,11 +2176,11 @@ function updateAim() {
   if (ht) {
     doorMark.position.set(tx(ht[0]), 3.8, tz(ht[1])); doorRing.position.x = tx(ht[0]); doorRing.position.z = tz(ht[1]);
     doorMark.material.color.set(0x7fe07f); doorRing.material.color.set(0x7fe07f);
-    const dl = document.getElementById('doorTag'); dl.textContent = 'Horses · Ride Out'; dl.classList.add('open');
+    const dl = document.getElementById('doorTag'); dl.textContent = SAL ? 'Front Doors · Walk Out' : 'Horses · Ride Out'; dl.classList.add('open');
   } else if (doorTile) {
     doorMark.position.set(tx(doorTile[0]), 3.8, tz(doorTile[1]) - 0.4); doorRing.position.x = tx(doorTile[0]); doorRing.position.z = tz(doorTile[1]) - 0.4;
     const col = game.vault === 2 ? 0x7fe07f : 0xe8662e; doorMark.material.color.set(col); doorRing.material.color.set(col);
-    const dl = document.getElementById('doorTag'); dl.textContent = game.vault === 2 ? 'Vault Open · Grab The Money' : 'Bank Door · Plant Charge'; dl.classList.toggle('open', game.vault === 2);
+    const dl = document.getElementById('doorTag'); dl.textContent = SAL ? (game.vault === 2 ? 'The Pot · Grab It' : 'The Pot · Drop The Marshal First') : game.vault === 2 ? 'Vault Open · Grab The Money' : 'Bank Door · Plant Charge'; dl.classList.toggle('open', game.vault === 2);
   }
 }
 function banner(text, sub, cls = '') {
@@ -2166,9 +2214,46 @@ function tapEnemy(e) {
   if (game.tgt === e && shotParts(game.sel, e).p && game.sel.ap > 0) { act('shoot'); return; }
   game.tgt = e; game.useRico = false; focusOn(game.sel, e); hud.refresh();
 }
+// Flip a table (1 action): he shoves it over away from him, top facing the room, and it becomes full cover on its own
+// tile. Three hits shoot it through, like half cover.
+async function flipTable(u, p) {
+  const c = p.box.getCenter(new THREE.Vector3()); p.tile = [clamp(ti(c.x), 0, NX - 1), clamp(tj(c.z), 0, NZ - 1)];
+  let dx = c.x - u.g.position.x, dz = c.z - u.g.position.z;
+  if (Math.abs(dx) > Math.abs(dz)) { dx = Math.sign(dx); dz = 0; } else { dz = Math.sign(dz) || 1; dx = 0; }
+  u.faceTo = Math.atan2(dx, dz); play(u, CLIP.throw, { loop: false, speed: 1.4 });
+  await wait(450);
+  const g = p.g; g.traverse(o => { o.matrixAutoUpdate = true; });
+  const q0 = g.quaternion.clone(), x0 = g.position.x, z0 = g.position.z, ax = new THREE.Vector3(dz, 0, -dx), q = new THREE.Quaternion();
+  const tx0 = tx(p.tile[0]), tz0 = tz(p.tile[1]);
+  sfx('wood', 0.9, 0.8);
+  await new Promise(r => tweens.push({ t0: clock, dur: 0.42, f: k => { const e = k * k; q.setFromAxisAngle(ax, e * Math.PI / 2); g.quaternion.copy(q).multiply(q0);
+    g.position.x = x0 + (tx0 + dx * 0.45 - x0) * e; g.position.z = z0 + (tz0 + dz * 0.45 - z0) * e; g.position.y = Math.sin(k * Math.PI) * 0.12; }, r }));
+  g.position.y = 0; g.updateMatrixWorld(true); p.box.setFromObject(g);
+  p.flipped = true; p.hits = 0; p.o = { ...p.o, cover: 'full' };
+  dustFx(new THREE.Vector3(tx0 + dx * 0.6, 0, tz0 + dz * 0.6)); shakeA = Math.max(shakeA, 0.25);
+  rebuildGrid(); logLine(`${nm(u)} Flips A Table`, 'o'); floatText(u, 'Table Flipped · Full Cover', '#f2c66d');
+  tip('flip', 'A Flipped Table Is Full Cover On Its Tile, Until Three Shots Break It');
+  setIdle(u); for (const o of units) if (o.alive && o !== u) setIdle(o);
+}
+function flipFor(u) {   // an upright table he can reach to tip over
+  let best = null, bd = 9;
+  for (const p of props) if (p.alive && p.o.flip && !p.flipped) {
+    const c = p.box.getCenter(_fv), d = Math.max(Math.abs(ti(c.x) - u.i), Math.abs(tj(c.z) - u.j));
+    if (d <= 1 && d < bd) { bd = d; best = p; }
+  }
+  return best;
+}
+const _fv = new THREE.Vector3();
 function objectiveAction(u) {
   if (!u || !doorTile || !u.alive) return null;
   const near = Math.max(Math.abs(u.i - doorTile[0]), Math.abs(u.j - doorTile[1])) <= 1;
+  if (SAL) {
+    if (game.vault === 2 && near) return { label: 'Grab The Pot', id: 'loot' };
+    const h = horseTile();
+    if (game.vault >= 3 && game.potBy === u && Math.max(Math.abs(u.i - h[0]), Math.abs(u.j - h[1])) <= 1) return { label: 'Walk Out', id: 'ride' };
+    const t = flipFor(u); if (t) return { label: 'Flip Table', id: 'flip', p: t };
+    return null;
+  }
   if (game.vault === 0 && near) return { label: 'Plant Charge', id: 'plant' };
   if (game.vault === 2 && near) return { label: 'Grab The Money', id: 'loot' };
   const h = horseTile();
@@ -2208,6 +2293,9 @@ async function act(what) {
     else if (what === 'objective') {
       const o = objectiveAction(u);
       if (o && o.id === 'plant') { u.ap--; u.faceTo = Math.PI; play(u, CLIP.throw, { loop: false }); await wait(1400); game.vault = 1; floatText(u, 'Charge Lit · Blows Next Turn', '#ffb070'); logLine(`${nm(u)} Plants The Charge`, 'o'); setIdle(u); }
+      else if (o && o.id === 'flip') { u.ap--; await flipTable(u, o.p); }
+      else if (o && o.id === 'loot' && SAL) { u.ap--; game.vault = 3; game.loot += 1800; game.potBy = u; floatText(u, '+$1,800', '#9fe28a'); logLine(`${nm(u)} Takes The Pot (+$1,800)`, 'o'); sfx('paper', 0.8); tip('walkout', 'Pot In Hand: Get Him To The Front Doors To Walk Out, Or Clear The Room. If He Goes Down, The Pot Drops'); }
+      else if (o && o.id === 'ride' && SAL) { u.ap = 0; logLine(`${nm(u)} Walks Out With The Pot`, 'o'); floatText(u, 'Walking Out', '#9fe28a'); sfx('wood', 0.5); await wait(900); game.busy = false; finish(true); return; }
       else if (o && o.id === 'loot') { u.ap--; game.vault = 3; game.loot += 2350; floatText(u, '+$2,350', '#9fe28a'); logLine(`${nm(u)} Grabs The Money (+$2,350)`, 'o'); sfx('paper', 0.8); tip('rideout', 'Money In Hand: Get Any Outlaw To The Horses To Ride Out, Or Clear The Street'); }
       else if (o && o.id === 'ride') { u.ap = 0; logLine(`${nm(u)} Rides Out With The Money`, 'o'); sfx('horse', 0.8); floatText(u, 'Riding Out', '#9fe28a');
         // a low shot of him at the horses: the first of eight angles round him that nothing blocks
@@ -2242,10 +2330,12 @@ async function deadEyeFire() {
   const used = new Set();
   for (const t of deadEye.marks.slice()) { const u = deadEye.by.get(t) || game.sel; if (t.alive && u.alive) { used.add(u); if (u.ammo === 0) u.ammo = 1; await shoot(u, t); } }
   deadEye.firing = false; deadEye.on = false; deadEye.marks = []; deadEye.by.clear(); document.body.classList.remove('deadeye');
-  for (const u of used) u.ap = 0; game.busy = false; await afterAction();
+  for (const u of used) u.ap = 0;
+  if (game.draw) { game.draw = false; for (const u of alive('o')) u.ap = 0; }   // the draw is the whole opening volley: then they answer
+  game.busy = false; await afterAction();
 }
 $('#deFire').onclick = deadEyeFire;
-$('#deCancel').onclick = () => toggleDeadEye();
+$('#deCancel').onclick = () => { game.draw = false; toggleDeadEye(); };
 
 function aimDynamite(u, i, j) {
   if (Math.hypot(i - u.i, j - u.j) > DYN_RANGE) { $('#selRole').textContent = `Too Far · Dynamite Reaches ${DYN_RANGE} Tiles`; flashHint(); return; }
@@ -2329,7 +2419,7 @@ async function startPlayerTurn() {
   await checkSurrender();
   game.busy = false;
   if (await checkEnd()) return;
-  banner('Outlaw Turn', game.posseAt - game.round === 1 ? `Round ${game.round} · Riders Next Round` : `Round ${game.round}`);
+  banner('Outlaw Turn', game.posseAt - game.round === 1 ? `Round ${game.round} · ${RIDERS}` : `Round ${game.round}`);
   select(alive('o').find(o => o.ap > 0));
   if (game.auto) autoOutlaws();
 }
@@ -2355,23 +2445,23 @@ async function rideIn(u, dx, follow = false) {
 // Round pressure: the town keeps sending men. From round 4, every 3 rounds two riders come in at the law end of the
 // street, from the east road and the west road in turn (none while 6 lawmen are already up). The turn bar counts them
 // down, so creeping forward on Overwatch has a price; the horses give the gang a way out once the money is in hand.
-const POSSE_EVERY = 3, POSSE_CAP = 6;
+const POSSE_EVERY = 3, POSSE_CAP = 6, RIDERS = SAL ? 'More Men Next Round' : 'Riders Next Round';
 const POSSE = [['deputy', 'Deputy', 'revolver', 5, 64, 1.8], ['pinkerton', 'Agent', 'lever_rifle', 6, 68, 1.83]];
 const POSSE_NAMES = ['Hollis', 'Rourke', 'Briggs', 'Dunn', 'Pratt', 'Kell', 'Marsh', 'Tate', 'Wade', 'Cobb', 'Rusk', 'Lyle'];
 async function posse() {
   if (game.round < game.posseAt || game.over) return;
   game.posseAt = game.round + POSSE_EVERY;
   if (alive('l').length >= POSSE_CAP) return;
-  const east = game.posseWave++ % 2 === 0, x = east ? 21.6 : -19.2;
+  const east = SAL || game.posseWave++ % 2 === 0, x = SAL ? tx(13) : east ? 21.6 : -19.2;
   raiseAlarm('The Posse Rides In');
-  banner('Posse Rides In', east ? 'From the east road' : 'From the west road', 'law');
-  sfx('horse', 0.8);
+  if (SAL) banner('The Back Door Bangs Open', 'The marshal\'s men pile in', 'law'); else banner('Posse Rides In', east ? 'From the east road' : 'From the west road', 'law');
+  sfx(SAL ? 'wood' : 'horse', 0.8);
   const men = [];
-  for (const [k, z] of [[0, -6.2], [1, -2.8]]) {
+  for (const [k, z] of SAL ? [[0, tz(2)], [1, tz(3)]] : [[0, -6.2], [1, -2.8]]) {
     const [file, title, gun, hp, aim, h] = POSSE[k], n = game.posseN++;
     men.push(await makeUnit({ id: 'posse' + n, file, side: 'l', name: `${title} ${POSSE_NAMES[n % POSSE_NAMES.length]}`, h, x, z, gun, hp, aim }));
   }
-  logLine(`Posse Rides In: ${men.map(nm).join(', ')}`, 'l');
+  logLine(`${SAL ? 'Through The Back Door' : 'Posse Rides In'}: ${men.map(nm).join(', ')}`, 'l');
   ridersBeat(men, east ? 1 : -1);
   await Promise.all(men.map((u, k) => rideIn(u, east ? 9 : -9, k === 1)));
   await holdBeat('riders', 500); endBeat('riders');
@@ -2380,6 +2470,7 @@ async function posse() {
 // The gang's horses on their own side of the street: the nearest open tile beside the horse at the rail
 let horseT = null;
 function horseTile() {
+  if (SAL) return [0, 6];   // the front doors
   if (horseT) return horseT;
   const hi = clamp(ti(-14), 0, NX - 1), hj = clamp(tj(9.5) - 1, 0, NZ - 1);   // beside the horse, on the street side
   for (let r = 0; r < 4 && !horseT; r++) for (let a = -r; a <= r && !horseT; a++) for (let b = -r; b <= r && !horseT; b++) { const i = hi + a, j = hj + b; if (inGrid(i, j) && !blocked[K(i, j)]) horseT = [i, j]; }
@@ -2427,13 +2518,13 @@ async function autoOutlaws() {
     const u = alive('o').find(o => o.ap > 0); if (!u) { await endPlayerTurn(); return; }
     select(u); await wait(450);
     const o = objectiveAction(u);
-    if (o) { await act('objective'); continue; }
+    if (o && (o.id !== 'flip' || !hasCover(u.i, u.j))) { await act('objective'); continue; }   // a table only when he's in the open
     const [t, p] = bestShot(u);
     if (p >= 55 && u.ammo > 0) { game.tgt = t; await act('shoot'); continue; }
     if (u.ammo === 0) { await act('reload'); continue; }
     const r = reach(u, u.move || 6); let bi = u.i, bj = u.j, bs = -1e9;
     const goal = game.vault >= 3 ? horseTile() : doorTile;
-    const runner = game.vault !== 1 && goal && u.id === (alive('o').find(o => o.id === 'kid') ? 'kid' : alive('o')[0].id);
+    const runner = game.vault !== 1 && goal && (SAL && game.potBy ? u === game.potBy : u.id === (alive('o').find(o => o.id === 'kid') ? 'kid' : alive('o')[0].id));
     for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
       if (!isFinite(r.dist[K(i, j)])) continue;
       let s = scoreTile(u, i, j, enemiesOf(u));
@@ -2449,6 +2540,7 @@ async function autoOutlaws() {
 }
 async function checkEnd() {
   if (game.over) return true;
+  if (SAL && game.vault === 0) { const b = units.find(u => u.boss); if (b && !b.alive) { game.vault = 2; logLine('The Marshal Is Down · The Pot Is Open', 'o'); banner('The Marshal Is Down', 'Grab the pot'); tip('pot', 'The Pot Is On The Card Table: Get Next To It And Grab It'); hud.refresh(); } }
   if (!alive('o').length) { finish(false); return true; }
   if (!alive('l').length && game.vault >= 3) { finish(true); return true; }
   return false;
@@ -2468,11 +2560,11 @@ function finish(won) {
   game.over = true; game.side = 'x'; hud.refresh();
   const wounded = units.filter(u => u.side === 'o' && !u.alive);
   const lawDown = units.filter(u => u.side === 'l' && !u.alive && !u.surrendered).length;
-  const loot = [['Banknotes', '$' + game.loot.toLocaleString()], ['Gold Pocket Watch', '$120'], ['Schofield Revolver', '+8 Aim'], ['Box Of .44 Rounds', 'Ammo']];
-  $('#endT').textContent = won ? 'Job Done' : 'Run Out Of Town';
-  $('#endS').textContent = won ? 'The Dry Creek bank is cleaned out.' : 'The law holds Dry Creek. The gang scatters back to camp.';
+  const loot = SAL ? [['The Pot', '$' + game.loot.toLocaleString()], ['Marshal\'s Badge', 'Trophy'], ['Marked Deck', 'Card Tricks'], ['Bottle Of Rye', 'Steadies The Hand']] : [['Banknotes', '$' + game.loot.toLocaleString()], ['Gold Pocket Watch', '$120'], ['Schofield Revolver', '+8 Aim'], ['Box Of .44 Rounds', 'Ammo']];
+  $('#endT').textContent = won ? (SAL ? 'Pot Taken' : 'Job Done') : 'Run Out Of Town';
+  $('#endS').textContent = SAL ? (won ? 'The Gilded Spur\'s pot is yours, and the marshal won\'t deal again.' : 'The marshal\'s men hold the Gilded Spur. The gang limps back to camp.') : won ? 'The Dry Creek bank is cleaned out.' : 'The law holds Dry Creek. The gang scatters back to camp.';
   $('#endBody').innerHTML =
-    `<div class="col"><h4>Report</h4><p>Lawmen Down <b>${lawDown}</b></p>${units.some(u => u.surrendered) ? `<p>Surrendered <b>${units.filter(u => u.surrendered).length}</b></p>` : ''}<p>Rounds <b>${game.round}</b></p>` +
+    `<div class="col"><h4>Report</h4><p>${SAL ? 'Marshal\'s Men Down' : 'Lawmen Down'} <b>${lawDown}</b></p>${units.some(u => u.surrendered) ? `<p>Surrendered <b>${units.filter(u => u.surrendered).length}</b></p>` : ''}<p>Rounds <b>${game.round}</b></p>` +
     (wounded.length ? wounded.map(w => `<p class="w">${w.name} <b>Wounded · Sits Out 2 Jobs</b></p>`).join('') : '<p>No Outlaws Hurt <b>✓</b></p>') + '</div>' +
     (won ? `<div class="col"><h4>Loot</h4>${loot.map(l => `<p>${l[0]} <b>${l[1]}</b></p>`).join('')}</div>` : '');
   setTimeout(() => $('#end').classList.add('on'), swept ? 3400 : 900);
@@ -2603,7 +2695,7 @@ async function roundBeat() {
     dolly: new THREE.Vector3(Math.cos(yaw) * 3 * sd, -1.2, -Math.sin(yaw) * 3 * sd), dur: 2.6, fov: 48, loose: true }));
   if (!ok) return;
   const k = game.posseAt - game.round;
-  banner(`Round ${game.round}`, `${alive('o').length} Outlaws · ${alive('l').length} Lawmen${k === 1 ? ' · Riders Next Round' : ''}`);
+  banner(`Round ${game.round}`, `${alive('o').length} Outlaws · ${alive('l').length} Lawmen${k === 1 ? ' · ' + RIDERS : ''}`);
   await holdBeat('round', 1900);
   endBeat('round');
 }
@@ -2864,6 +2956,7 @@ function step(dt) {
   ringMat.opacity = 0.7 + 0.25 * Math.sin(cam.t * 4);
   aimMat.uniforms.uT.value = cam.t; arcMat.uniforms.uT.value = cam.t; reticle.rotation.z += dt * 1.2; reticle.scale.setScalar(1 + 0.06 * Math.sin(cam.t * 5));
   doorMark.position.y = 3.8 + Math.sin(cam.t * 3) * 0.15; doorMark.rotation.y += dt;
+  if (SAL) cutWalls();
   doorRing.material.opacity = 0.6 + 0.3 * Math.sin(cam.t * 2.5);
 }
 function frame(now) {
@@ -2895,6 +2988,7 @@ function start() {
   audioInit();
   game.state = 'play'; document.body.classList.add('play'); $('#title').classList.add('gone');
   introGoal = 0;
+  if (SAL) { saloonOpening(); return; }
   wait(SHOWCASE ? 50 : 1300).then(() => {
     document.documentElement.classList.remove('sc-wait');
     banner('Outlaw Turn', game.alarm ? 'Round 1 · Blow the vault, grab the money' : 'Round 1 · Unseen: Shots from hiding +15'); logLine('Round 1 · Outlaws', 'h');
@@ -2902,7 +2996,35 @@ function start() {
     if (game.auto) autoOutlaws();
   });
 }
+// Saloon Standoff opens on the card table: the last hand, then the draw. A free Dead Eye: mark up to three of them and
+// your men fire first (Jacob's pick, "poker-game opening with a Dead Eye quick-draw")
+async function saloonOpening() {
+  document.documentElement.classList.remove('sc-wait');
+  game.busy = true;
+  const cole = units.find(u => u.id === 'cole'), boss = units.find(u => u.boss);
+  await wait(900);
+  const mid = cole.g.position.clone().lerp(boss.g.position, 0.5);
+  beatCam('poker', { pos: new THREE.Vector3(mid.x + 4.4, 2.1, mid.z + 3.0), look: new THREE.Vector3(mid.x, 1.0, mid.z), dolly: new THREE.Vector3(-1.1, -0.15, -0.7), dur: 4.2, fov: 42 });
+  banner('Saloon Standoff', 'Marshal Crowe deals the last hand · The pot: $1,800'); logLine('Marshal Crowe Deals The Last Hand', 'h');
+  sfx('paper', 0.6);
+  await holdBeat('poker', 3200); endBeat('poker');
+  logLine('Round 1 · Outlaws', 'h');
+  game.busy = false;
+  banner('Draw!', 'Mark up to 3 of them · your men fire first, then they answer');
+  deadEye.meter = 100; game.draw = true; select(cole); toggleDeadEye();
+  tip('draw', 'The Draw: Tap Up To 3 Of The Marshal\'s Men (Tap Another Outlaw\'s Poster To Give Him A Mark), Then Fire');
+  if (game.auto) {   // the bot: each outlaw marks his best shot, three at most
+    for (const o of alive('o')) { if (deadEye.marks.length >= 3) break; const t = alive('l').filter(e => !deadEye.marks.includes(e)).sort((a, b) => hitChance(o, b) - hitChance(o, a))[0]; if (t && hitChance(o, t) > 0) { select(o); tapEnemy(t); } }
+    await wait(300); await deadEyeFire(); if (!game.over && game.side === 'o') autoOutlaws();
+  }
+}
 $('#ride').onclick = start;
+// the job picker on the title: the other job loads fresh (each job builds its own place)
+for (const b of document.querySelectorAll('#jobs .jb')) {
+  b.classList.toggle('on', (b.dataset.job === 'saloon') === SAL);
+  b.onclick = () => { if ((b.dataset.job === 'saloon') === SAL) return; const q = new URLSearchParams(location.search); if (SAL) q.delete('job'); else q.set('job', 'saloon'); location.search = q.toString(); };
+}
+if (SAL) { $('#jobSub').textContent = 'Saloon Standoff At The Gilded Spur'; $('#ride').textContent = 'Walk In'; $('#loadTxt').textContent = 'Loading The Saloon'; }
 $('#changesBtn').onclick = () => $('#changes').classList.toggle('on');
 $('#changes').innerHTML = '<h3>Changes</h3>' + CHANGES.map(c => `<h4>${c[0]}</h4><ul>${c.slice(1).map(x => `<li>${x}</li>`).join('')}</ul>`).join('') + '<button class="close">Close</button>';
 $('#changes .close').onclick = () => $('#changes').classList.remove('on');
@@ -3000,22 +3122,84 @@ async function dressTown() {
     const m = new THREE.Mesh(geo, mesaMat); m.position.set(Math.cos(a) * d, h / 2 - 0.5, Math.sin(a) * d); m.rotation.y = MR() * 6; scene.add(m);
   }
 }
+// The Gilded Spur's room: Poly Haven wood floor and plank walls (dark panelling below the rail). Walls between the
+// camera and the room drop to the rail (a cutaway) but keep casting their shadows, so the room stays indoors-dark
+// with the low sun coming in through the front doors only.
+const salWalls = [];
+function boxUV(geo, s = 2) {   // world-scale UVs so the boards keep one size on every piece
+  const p = geo.attributes.position, n = geo.attributes.normal, uv = geo.attributes.uv;
+  for (let k = 0; k < p.count; k++) { const ax = Math.abs(n.getX(k)), ay = Math.abs(n.getY(k)); uv.setXY(k, (ax > 0.5 ? p.getZ(k) : p.getX(k)) / s, (ay > 0.5 ? p.getZ(k) : p.getY(k)) / s); }
+  uv.needsUpdate = true; return geo;
+}
+function dressSaloon() {
+  const W = 1.15, H = 4.6, T = 0.3, X = NX * TS / 2, Z = NZ * TS / 2;   // rail height, wall height, thickness; half room size
+  const floorM = new THREE.MeshStandardMaterial({ map: tex('sal_floor_col', 1, 1), normalMap: tex('sal_floor_nrm', 0, 1), roughnessMap: tex('sal_floor_rgh', 0, 1), color: 0xd8c2a8 });
+  for (const m of [floorM.map, floorM.normalMap, floorM.roughnessMap]) m.repeat.set(X / 1.4, Z / 1.4);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(X * 2 + 0.6, Z * 2 + 0.6), floorM);
+  floor.rotation.x = -Math.PI / 2; floor.position.set(GX0 + X, 0.016, GZ0 + Z); floor.receiveShadow = true; scene.add(floor);
+  const wallT = [tex('sal_wall_col', 1, 1), tex('sal_wall_nrm', 0, 1)], panelT = [tex('sal_panel_col', 1, 1), tex('sal_panel_nrm', 0, 1)];
+  const panelM = new THREE.MeshStandardMaterial({ map: panelT[0], normalMap: panelT[1], color: 0xb08a6a, roughness: 0.8 });
+  const railM = new THREE.MeshStandardMaterial({ color: 0x3b2414, roughness: 0.55 });
+  // one wall: from a to b along its own x, outward normal n; gaps [from, to, top] in metres along it
+  const wall = (ax, az, bx, bz, nx, nz, gaps = []) => {
+    const L = Math.hypot(bx - ax, bz - az), g = new THREE.Group(), upM = new THREE.MeshStandardMaterial({ map: wallT[0], normalMap: wallT[1], color: 0xc29a76, roughness: 0.9 });
+    const seg = (s0, s1, y0, y1, m) => { if (s1 - s0 < 0.02) return; const geo = boxUV(new THREE.BoxGeometry(s1 - s0, y1 - y0, T).translate((s0 + s1) / 2, (y0 + y1) / 2, 0)); const me = new THREE.Mesh(geo, m); me.castShadow = me.receiveShadow = true; g.add(me); };
+    let s = 0;
+    for (const [g0, g1, top] of [...gaps, [L, L, 0]]) { seg(s, g0, 0, W, panelM); seg(s, g0, W, H, upM); seg(s, g0, W - 0.05, W + 0.07, railM); if (g1 > g0) seg(g0, g1, top, H, upM); s = g1; }
+    g.position.set(ax, 0, az); g.rotation.y = -Math.atan2(bz - az, bx - ax); scene.add(g); g.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(g), pr = { g, o: { wall: true }, box, alive: true, name: 'wall' }; props.push(pr);
+    salWalls.push({ cx: (ax + bx) / 2, cz: (az + bz) / 2, nx, nz, mat: upM, p: pr, cut: false });
+  };
+  const x0 = GX0 - T / 2, x1 = GX0 + 2 * X + T / 2, z0 = GZ0 - T / 2, z1 = GZ0 + 2 * Z + T / 2;
+  wall(x0 - T / 2, z0, x1 + T / 2, z0, 0, -1);                                   // back wall (behind the bar)
+  wall(x0 - T / 2, z1, x1 + T / 2, z1, 0, 1);                                    // front of the room (camera side)
+  const fd = tz(6), bd = (tz(2) + tz(3)) / 2;
+  wall(x0, z0, x0, z1, -1, 0, [[fd - 1.05 - z0, fd + 1.05 - z0, 2.7]]);           // street wall: the front doors
+  wall(x1, z0, x1, z1, 1, 0, [[bd - 1.7 - z0, bd + 1.7 - z0, 2.6]]);             // the back door
+  // batwing doors, swung a little open
+  const bat = new THREE.MeshStandardMaterial({ map: panelT[0], color: 0x8a6446, roughness: 0.75 });
+  for (const sd of [-1, 1]) {
+    const piv = new THREE.Group(); piv.position.set(x0, 0, fd + sd * 1.05);
+    const leaf = new THREE.Mesh(boxUV(new THREE.BoxGeometry(0.06, 1.25, 1.0), 1).translate(0, 1.15, -sd * 0.5), bat); leaf.castShadow = true; piv.add(leaf);
+    piv.rotation.y = sd * 0.35; scene.add(piv);
+  }
+  // the back door, open against the outside wall
+  const bdoor = new THREE.Mesh(boxUV(new THREE.BoxGeometry(0.07, 2.5, 1.5), 1), bat); bdoor.position.set(x1 + 0.9, 1.25, bd - 1.7 - 0.05); bdoor.rotation.y = Math.PI / 2 + 0.25; bdoor.castShadow = true; scene.add(bdoor);
+  // lamplight: the lanterns glow and light the room warm
+  for (const p of props) if (p.o.lamp) {
+    p.g.traverse(o => { if (o.isMesh && o.material) { o.material.emissive = new THREE.Color(0xff9a40); o.material.emissiveIntensity = 0.5; } });
+    const c = p.box.getCenter(new THREE.Vector3()); const sp = new THREE.Sprite(GLOW_MAT); sp.position.copy(c); sp.scale.setScalar(0.9); scene.add(sp);
+  }
+  for (const [x, y, z, i] of [[1.4, 3.4, 0.2, 16], [-3.6, 3.2, -3.4, 14], [6.2, 3.4, 1.6, 12], [-7.0, 3.4, 3.2, 10]]) { const l = new THREE.PointLight(0xffa860, i * HDR, 0, 1.6); l.position.set(x, y, z); scene.add(l); }
+  sun.intensity = 4.2;
+}
+function cutWalls() {
+  for (const w of salWalls) {
+    const out = (camera.position.x - w.cx) * w.nx + (camera.position.z - w.cz) * w.nz > 0.4;
+    if (out === w.cut) continue;
+    w.cut = out; w.mat.colorWrite = !out; w.mat.depthWrite = !out; w.p.box.max.y = out ? 1.2 : 4.6;
+  }
+}
 async function build() {
-  const files = new Set([...PROPS.map(p => p[0]), ...ROSTER.map(u => u.file), ...Object.keys(GUN)]);   // (lantern and poker_table are in the repo already)
+  // the saloon keeps the town's main buildings outside its walls (the room sits in Main Street)
+  const LAYOUT = SAL ? [...SALOON, ...PROPS.filter(([f, o]) => o.h >= 5 && !o.sign && f !== 'saloon').map(([f, o]) => [f, { ...o, bank: false, cover: undefined }])] : PROPS;
+  const files = new Set([...LAYOUT.map(p => p[0]), ...ROSTER.map(u => u.file), ...Object.keys(GUN)]);   // (lantern and poker_table are in the repo already)
   toLoad = files.size; await Promise.all([...files].map(f => load(f).then(loadTick)));
-  for (const [f, o] of PROPS) {
+  for (const [f, o] of LAYOUT) {
     const g0 = (await load(f)).scene.clone(true);
     if (o.tint) g0.traverse(m => { if (m.isMesh && m.material) { m.material = m.material.clone(); m.material.color.multiply(new THREE.Color(o.tint)); } });   // repainted copies
     prep(g0, o.h >= 5 ? 'bld' : 'prop'); fitHeight(g0, o.h, o.floor || 0);
-    const g = place(g0, o.x, o.z, o.ry); g.updateMatrixWorld(true);
+    if (o.len) { const b0 = new THREE.Box3().setFromObject(g0), w0 = b0.max.x - b0.min.x; if (w0 > 0.01) g0.scale.x *= o.len / w0; }   // the saloon bar, stretched to run across the room
+    const g = place(g0, o.x, o.z, o.ry); if (o.y) g.position.y = o.y; g.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(g);
     props.push({ g, o, box, alive: true, name: f });
     if (o.bank) doorTile = [ti(o.x), clamp(tj(box.max.z + 0.9), 0, NZ - 1)];
   }
+  if (SAL) doorTile = [6, 5];   // the pot, on the card table beside the marshal
   rebuildGrid();
-  await dressTown();
+  if (SAL) dressSaloon(); else await dressTown();
   const IRON = { lantern: 'Lantern Bracket', hitching_post: 'Hitching Rail', water_trough: 'Trough Band', telegraph_pole: 'Telegraph Fitting', wanted_board: 'Sign Frame' };
-  for (const p of props) if (IRON[p.name]) { const c = p.box.getCenter(new THREE.Vector3()); RICO.push({ x: c.x, z: c.z, y: Math.min(p.box.max.y, 2.4), name: IRON[p.name] }); }
+  if (!SAL) for (const p of props) if (IRON[p.name]) { const c = p.box.getCenter(new THREE.Vector3()); RICO.push({ x: c.x, z: c.z, y: Math.min(p.box.max.y, 2.4), name: IRON[p.name] }); }
   for (const d of ROSTER) await makeUnit(d);
   for (const u of units) faceFoe(u);
   hud.init(); hud.refresh();
@@ -3060,7 +3244,8 @@ window.__dmh = {
   start, select: id => select(units.find(u => u.id === id)), target: id => { game.tgt = units.find(u => u.id === id); hud.refresh(); },
   act, endTurn: () => endPlayerTurn(), skipIntro() { cam.intro = 0; introGoal = 0; }, look(y, p) { cam.yaw = y; cam.pitch = p; },
   setCam(p, l) { manual = true; camera.position.set(...p); camera.lookAt(...l); }, hitChance,
-  tiles: { tx, tz, ti, tj, K, blocked, coverOf, NX, NZ, hasCover, door: () => doorTile, reach },
+  tiles: { tx, tz, ti, tj, K, blocked, coverOf, NX, NZ, hasCover, door: () => doorTile, exit: () => horseTile(), reach },
+  props: () => props, chip: p => chipCover(p, p.box.getCenter(new THREE.Vector3())),
   checkSurrender, checkEnd, ragdoll: RAGDOLL, spotCheck,
   tapTile(i, j) { const v = new THREE.Vector3(tx(i), 0, tz(j)).project(camera); tapGround((v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight); },
   auto(on) { game.auto = on; if (on && game.side === 'o' && !game.busy) autoOutlaws(); },

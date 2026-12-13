@@ -67,7 +67,6 @@ Jacob asked "let's add more". Pick any; each is a MINOR version.
   - Train robbery: board a moving train car by car, uncouple the express car, blow the safe before the next station (moving cover, timer).
   - Stagecoach ambush: canyon road, the coach rolls through in turns, shoot the team or block the road, guards on the roof.
   - Jailbreak: spring a gang member from the Dry Creek jail at night; break the wall with dynamite or steal the keys, then ride out under fire.
-  - Saloon standoff: indoor fight among the tables (flip tables for cover), poker-game opening with a Dead Eye quick-draw.
 - **More Posse Members** (each with his or her own gun and perk)
   - Knife thrower (silent kills, no Overwatch trigger), a Native tracker with a bow (shoots over cover), a doctor (heals, revives a downed man once), a dynamite expert (extra sticks, bigger blast), a scattergun brute (knock-back, kicks over cover).
 - **Campaign Map With Bounty And Reputation**
@@ -106,6 +105,8 @@ Jacob asked "let's add more". Pick any; each is a MINOR version.
 - [x] Town build-out: the street runs on at both ends (assay office, livery, hotel, barber), horses at more rails, lanterns, poker table, wagons, cacti and a telegraph line — 0.2.0
 - [x] (0.6.18) Ragdoll arms and legs calmer; vault blast spares the gang; telegraph pole is cover; balance pass (+1 outlaw health, balance harness)
 - [x] (0.6.19) Special attacks in slow motion on the target; better kill cam
+- [x] (0.8.0) Saloon Standoff: indoor job at the Gilded Spur, job picker, poker opening with a Dead Eye draw, Flip Table, the marshal's pot and the front doors, men through the back door
+- [ ] Saloon Standoff follow-ups: a balcony with stairs (high ground), a piano, swinging batwing doors, the lawmen flipping tables too
 - [x] (0.7.1) Gun handling: hands close round guns (knuckle bones), guns seated in the fist, revolver shown in every pistol pose
 - [x] (0.7.0) Unseen opening with Ambush +15 (early-round slaughter); portrait odds line clear of End Turn
 - [x] (0.6.22) Recorded deaths played whole instead of the ragdoll; death clips no longer stand back up; steadier resolution at game start

@@ -3,6 +3,18 @@
 
 
 
+## 0.8.0 (Dec 13, 2026)
+- New job: Saloon Standoff (Jacob picked it as the next pass). A job picker on the title screen loads it (`?job=saloon`); each job builds its own place.
+  - The room: the Gilded Spur, a 14 x 10 tile room in Main Street with the town's main buildings outside. Built from free Poly Haven assets: dark wood plank floor, plank walls with dark panelling below a rail, round tables, chairs, bar stools, a back-bar cabinet, bottles, a mirror and a grandfather clock, plus the game's own bar counter, poker table, lanterns, barrels and crates. No Meshy credits spent.
+  - Cutaway walls: a wall between the camera and the room drops to the rail but keeps casting its shadow, so the room stays lamp-lit with the low sun coming in through the front doors.
+  - Story: only the eight animated characters exist, so the rival boss is a crooked lawman: Marshal Crowe (12 health) deals the card game, with his deputy and two Pinkertons.
+  - Opening: the last hand (a camera on the card table), then "Draw!": a free Dead Eye. Mark up to 3 of his men, each mark by the outlaw selected when it was made; they fire first, then the marshal's side answers. Cancel to hold fire and play a normal turn instead.
+  - Flip Table (new action, 1 action point): tip an adjacent table over, away from you. It becomes full cover on its own tile and breaks after three hits.
+  - Objective: drop the marshal, grab his $1,800 pot from the card table, and the man holding it walks out the front doors. If he goes down, the pot drops on his tile and anyone can pick it up.
+  - Pressure: from round 3, every 3 rounds, two of the marshal's men come in through the back door.
+- Tests: `tools/qa/saloon.js` (26 checks: the room, the draw, flipping and breaking tables, the pot and the carrier rule, the back door, the win). The bank job's mechanics test still passes 98/98. The bot harness can play the saloon (`batch(n, { q: '&job=saloon' })`) and counts its win card. Bots won 3 of 8 (the bank job is 4 to 5 of 10).
+- The bot outlaws only flip a table when they stand in the open, and in the draw each one marks his own best shot.
+
 ## 0.7.1 (Dec 13, 2026)
 - Gun handling pass (Jacob: "we need to fix all the gun handling still?"). A new audit (`tools/qa/grip.js`, plus close-up contact sheets of every man in every pose) found three things:
   - Open hands: no rig has finger bones (the hands are modelled flat and skinned to the wrist), so every gun sat against a flat palm. Each hand now gets a knuckle bone at load: the finger vertices past the knuckle line move onto it, blended over the end of the palm, and it curls the fingers round the grip. The gun hand closes whenever the gun is in it; the left hand closes on a rifle's or shotgun's fore-end and cups under a two-handed revolver. The rigs don't agree on which way a hand closes, so each hand works it out the first time it holds the gun.

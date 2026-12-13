@@ -5,7 +5,7 @@ export async function batch(n, opt = {}) {
   const out = [];
   for (let k = 0; k < n; k++) {
     const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;left:0;top:0;width:844px;height:390px;border:0;z-index:99';
-    f.src = '/index.html?bal=' + Date.now() + k; document.body.appendChild(f);
+    f.src = '/index.html?bal=' + Date.now() + k + (opt.q || '');   // opt.q: more query, e.g. '&job=saloon' document.body.appendChild(f);
     await new Promise(r => f.onload = r);
     try { out.push(await play({ ...opt, w: f.contentWindow })); } catch (e) { out.push({ crash: String(e) }); }
     f.remove(); await new Promise(r => setTimeout(r, 200));
@@ -35,7 +35,7 @@ export async function play({ dt = 1 / 30, maxSec = 900, w = window, setup = null
   }
   const o = D.units.filter(u => u.side === 'o'), law = D.units.filter(u => u.side === 'l');
   return {
-    won: w.document.querySelector('#endT').textContent === 'Job Done', over: g.over, rounds: g.round, secs: Math.round(t),
+    won: ['Job Done', 'Pot Taken'].includes(w.document.querySelector('#endT').textContent), over: g.over, rounds: g.round, secs: Math.round(t),
     outlawsLeft: o.filter(u => u.alive).length, outlawHp: o.map(u => `${u.id}:${u.alive ? u.hp : 'x'}`),
     lawDown: law.filter(u => !u.alive && !u.surrendered).length, surrendered: law.filter(u => u.surrendered).length, lawTotal: law.length,
     ev, shots, errs, shared,

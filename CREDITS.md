@@ -31,3 +31,8 @@ Gun sounds from Freesound, all CC0 (public domain), cut and levelled for the gam
 - sa_cock: "Single Action Revolver Cocked" by shelbyshark (freesound.org/s/501561)
 - lever_cyc, lever_cyc2: "Winchester Lever Hammer Cocking" by craigsmith (freesound.org/s/675634)
 Pistol animations (Cole): Quaternius Universal Animation Library (CC0), retargeted with tools/retarget.
+
+## 0.8.0 (Saloon Standoff)
+Poly Haven (polyhaven.com), all CC0, converted to webp-textured glb (assets/models) and 512-1024 px webp (assets/tex):
+- Models: Round Wooden Table 01 (saloon_table), Wooden Chair 01 (saloon_chair), Bar Chair Round 01 (bar_stool), Wine Bottles 01 (bottles), Vintage Cabinet 01 (back_cabinet), Ornate Mirror 01 (bar_mirror), Vintage Grandfather Clock 01 (grandfather_clock).
+- Textures: Dark Wooden Planks (sal_floor), Brown Planks 05 (sal_wall), Dark Paneled Wood (sal_panel).
