@@ -125,13 +125,14 @@ Jacob asked "let's add more". Pick any; each is a MINOR version.
 - [x] (0.8.4) Bank town round the Gilded Spur (Jacob, Dec 13)
 - [x] (0.8.5) Mixamo directional hit reactions on every body (deaths were already Mixamo)
 - [x] (0.8.9) Thumbs down on the grip (Jacob: "finger down next to the rest on the handle")
-- [ ] Saloon test: one run in three missed "The pot is $1,800 and taken" and "The carrier goes down" (reruns clean): find the flake
+- [x] (0.8.12) Saloon test: one run in three missed "The pot is $1,800 and taken" and "The carrier goes down" (reruns clean): find the flake — the draw's rig ended at 4 s but the marshal's shot lands at 9 s; the rig now holds until both marks drop
+- [x] (0.8.12) Big frontal rifle hit reaction (Dir100) put the arm over the hat: Rifle Hit Front instead
 - [x] (0.8.11) Shot while on overwatch: arms no longer fold over the head during the hit reaction
 - [x] (0.8.10) Revolver kneel aim: the support hand wraps the gun hand instead of hanging open below it
 - [x] (0.8.8) Mixamo rifle hit reactions (mixamo.com rifle Hit Reaction set, by direction, plus crouched)
 - [x] (0.8.7) Rifle stance elbows: the aim code overrode the Mixamo arms at rest
 - [x] (0.8.8) Mixamo pistol kneel for overwatch in cover (Pistol Handgun pack downloaded; its aimed walks and runs are filed in Game Assets, unused while revolvers holster at rest)
-- [ ] Fan test: the fan waits on real-time timers, so its 0.45 s gap check depends on machine load
+- [x] (0.8.12) Fan test: the fan waits on real-time timers, so its 0.45 s gap check depends on machine load — not so: wait() runs on the game clock, so the check is deterministic (gaps 0.53 s)
 - [x] (0.8.2) Support-hand fingers wrap the fore-end; saloon exterior (front, porch, roof) on the title and walk-in
 - [ ] Fallout-style two-handed revolver stance
 - [x] (0.8.0) Saloon Standoff: indoor job at the Gilded Spur, job picker, poker opening with a Dead Eye draw, Flip Table, the marshal's pot and the front doors, men through the back door

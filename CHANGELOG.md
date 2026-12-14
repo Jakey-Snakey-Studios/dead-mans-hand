@@ -10,6 +10,11 @@
 - Not in this pass: the pack's stand-to-kneel and kneel-to-stand. Going into cover already uses the recorded drop.
 - Tests: mechanics 98/99 (the known fan-timing check, 0.43 s against 0.45 s); saloon 27/27.
 
+## 0.8.12 (Dec 13, 2026)
+- Rifle and shotgun men hit hard from the front no longer play Mixamo's Rifle Hit Dir100: it ducks the head into the raised arms, and on our men (hats, bigger heads) the left arm went over the hat and the gun swung down. This was the frame in Jacob's "arm broken" screenshot (Agent Brand). They play Rifle Hit Front instead, checked close up on Brand, Elias and Mae.
+- Sweep over three full AI fights (main street twice, saloon once): no elbow within 13.5 cm of a head (the closest is Mae's rifle run at port).
+- Saloon test flake fixed: the opening draw was rigged to hit for a fixed 4 s, but the marshal's shot lands about 9 s in, so it rolled real dice and missed about one run in five. The rig now holds until both marks are down (8/8 and 3/3 clean).
+
 ## 0.8.11 (Dec 13, 2026)
 - Hit while aiming (overwatch): the aim kept both arms pinned to the shouldered pose in mid-air while the recorded hit reaction threw his body, so an arm folded over his head (Jacob: "arm broken", Agent Brand in Dead Eye; elbow 9 cm from the head). A hit now drops the aim fast (0.14 s) for the reaction and setIdle raises it again if he is still on watch. Elbow now stays 20-25 cm clear on Brand and Elias.
 

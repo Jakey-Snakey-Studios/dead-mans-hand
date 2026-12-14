@@ -13,6 +13,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 export const VERSION = '0.8.12';
 export const CHANGES = [
   ['0.8.12', 'Revolver men keep the gun out once they have fired: they stand, walk and run with it raised in both hands (recorded Mixamo pistol moves), instead of holstering between shots'],
+  ['0.8.12', 'A long-gun man hit square from the front doubles over with the gun across him (the big reaction ducked his head into his arms, so an arm went over his hat and the gun swung down)'],
   ['0.8.11', 'A man shot while on overwatch lowers his gun as he reels from the hit and raises it again after (his arms used to stay locked in the aim and fold over his head)'],
   ['0.8.10', 'Overwatch kneel: the free hand now wraps around the gun hand, so revolver men hold the gun in both hands instead of letting the other hand hang open below it'],
   ['0.8.9', 'Thumbs: every hand that holds a gun now lays its thumb down on the grip beside the fingers, instead of sticking straight up off the gun'],
@@ -1229,7 +1230,9 @@ function reactClip(t, from, big) {
   // Riflemen: Mixamo's rifle hit reactions (mixamo.com, 0.8.8), the rifle kept in both hands. Measured head throw:
   // Front back and to his right, Dir100 straight back, Dir0 to his right (hit from his left), Left to his left and forward
   // (hit from his right or from behind)
-  if (t.C.rifle && t.acts['R Rifle Hit Front']) return { name: dir === 'Front' ? (big ? 'R Rifle Hit Dir100' : 'R Rifle Hit Front') : dir === 'Left' ? 'R Rifle Hit Dir0' : 'R Rifle Hit Left', dir, front: dir === 'Front', rifle: true };
+  // Big frontal hits used Dir100, but it ducks the head into the raised arms: on our men (hats, bigger heads) the arm went
+  // over the hat and the gun swung down (Jacob: "arm broken", 0.8.12). Front doubles him over with the gun across instead.
+  if (t.C.rifle && t.acts['R Rifle Hit Front']) return { name: dir === 'Front' ? 'R Rifle Hit Front' : dir === 'Left' ? 'R Rifle Hit Dir0' : 'R Rifle Hit Left', dir, front: dir === 'Front', rifle: true };
   const name = clipLike(t, `R Standing React ${big && (dir === 'Front' || dir === 'Left') ? 'Large' : 'Small'} From ${dir}`);
   return name ? { name, dir, front: dir === 'Front' } : null;
 }

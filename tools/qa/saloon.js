@@ -25,7 +25,10 @@ export async function run() {
   D.tapEnemy(boss.id); D.select('mae'); D.tapEnemy(mt.id);
   ok('Two marks, by two outlaws', D.deadEye.marks.length === 2 && new Set(D.deadEye.by.values()).size === 2, D.deadEye.marks.map(m => m.id));
   let un = rig(0.01); boss.hp = 1; mt.hp = 1;
-  const fire = D.deadEyeFire(); await tick(60 * 4); un();   // only the draw is rigged to hit; their answer is left to chance
+  // only the draw is rigged to hit; their answer is left to chance. Rigged until both marks are down (up to 12 s): a fixed
+  // 4 s let the marshal's shot land after the rig ended one run in five, and the dice then missed him
+  const fire = D.deadEyeFire(); let drawT = 0; while (drawT < 60 * 12 && (boss.alive || mt.alive)) { await tick(10); drawT += 10; } un();
+  out.drawSecs = drawT / 60;
   for (const u of D.units) if (u.side === 'o') u.hp = 99;      // nobody of ours dies to the answer, so the rest can run
   await until(fire);
   ok('Both marks drop', !boss.alive && !mt.alive, { boss: boss.alive, [mt.id]: mt.alive });
