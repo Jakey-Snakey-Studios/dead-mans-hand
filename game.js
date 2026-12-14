@@ -10,8 +10,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.8.12';
+export const VERSION = '0.8.13';
 export const CHANGES = [
+  ['0.8.13', 'Quicker turns: shorter pauses before and after each shot, a quicker Lawmen Turn banner and round shot, and lawmen who do nothing no longer hold the camera. A shot takes about 2 seconds (was 2.5) and the lawmen turn about half as long'],
   ['0.8.12', 'Revolver men keep the gun out once they have fired: they stand, walk and run with it raised in both hands (recorded Mixamo pistol moves), instead of holstering between shots'],
   ['0.8.12', 'A long-gun man hit square from the front doubles over with the gun across him (the big reaction ducked his head into his arms, so an arm went over his hat and the gun swung down)'],
   ['0.8.11', 'A man shot while on overwatch lowers his gun as he reels from the hit and raises it again after (his arms used to stay locked in the aim and fold over his head)'],
@@ -1561,7 +1562,9 @@ async function shoot(a, t, mod = 0, opt = {}) {
   // 1) Show the target and its status before anything happens
   focusOn(t); focusSpeed = 3.5;
   const FAN_PEN = 15; callout(t, a, opt.fan ? clamp(p - FAN_PEN, 0, 95) : p);
-  await wait(opt.quick ? 250 : deadEye.firing ? 450 : 700);
+  // pacing pass (0.8.13): the outlaw player picked this target and saw the odds already, so his callout is a short beat;
+  // a lawman's shot needs a moment longer to read who is shooting whom
+  await wait(opt.quick ? 250 : deadEye.firing ? 400 : a.side === 'o' ? 420 : 560);
   // 2) The shooter rises, turns and brings the gun up on the target
   focusOn(a, t);
   a.faceTo = Math.atan2(t.g.position.x - a.g.position.x, t.g.position.z - a.g.position.z);
@@ -1573,7 +1576,7 @@ async function shoot(a, t, mod = 0, opt = {}) {
   play(a, a.C.aim, { fade: 0.3 });   // rise out of cover into a steady stance (long guns: a recorded rifle aim)
   a.aimAt.set(t.g.position.x, t.h * 0.68, t.g.position.z); a.aimGoal = 1;
   wait(260).then(() => COCKSFX[a.gun](a.g.position));   // hammer back / lever / pump as the gun comes up
-  await wait(opt.quick ? 380 : 650);
+  await wait(opt.quick ? 380 : 520);
   // the action camera has to land before the trigger is pulled: a short beat after it settles
   for (let n = 0; n < 30 && camOverride && cam.bk < 1; n++) await wait(30);
   if (camOverride && !opt.quick) await wait(120);
@@ -1659,7 +1662,7 @@ async function shoot(a, t, mod = 0, opt = {}) {
     logLine(`${nm(a)} ${verb} ${nm(t)} (${opt.fan ? clamp(p - FAN_PEN, 0, 95) + '% Each' : p + '%'}): ${res}`, a.side);
   }
   // 4) Hold on the result, lower the gun, then hand the camera back
-  await wait(killed ? 1000 : 650);
+  await wait(killed ? 1000 : 480);
   a.aimGoal = 0;
   await wait(250);
   if (a.alive) setIdle(a);
@@ -2647,7 +2650,7 @@ async function endPlayerTurn() {
   logLine(`Round ${game.round} · Lawmen`, 'h');
   if (!game.alarm && game.round >= 2) raiseAlarm('Word Reaches The Sheriff');
   hud.refresh(); banner('Lawmen Turn', game.alarm ? 'The law returns fire' : 'They haven\'t seen you yet', 'law');
-  await wait(1400);
+  await wait(950);
   await enemyTurn();
 }
 async function startPlayerTurn() {
@@ -2744,7 +2747,7 @@ function scoreTile(u, i, j, foes) {
 function bestShot(u) { let b = null, bp = 0; for (const f of enemiesOf(u)) { const p = hitChance(u, f); if (p > bp) { bp = p; b = f; } } return [b, bp]; }
 async function aiUnit(u) {
   const foes = enemiesOf(u); if (!foes.length || !u.alive) return;
-  focusOn(u); await wait(550);
+  focusOn(u); await wait(380);
   let [t, p] = bestShot(u);
   if (u.ap > 0 && (p < 45 || hasCover(u.i, u.j) === 0)) {
     const r = reach(u, u.move || 6); let bi = u.i, bj = u.j, bs = scoreTile(u, u.i, u.j, foes) + 4;
@@ -2756,12 +2759,12 @@ async function aiUnit(u) {
   if (u.ammo === 0 && u.ap > 0) { u.ap--; logLine(`${nm(u)} Reloads`, 'l'); play(u, u.C.reload, { loop: false }); reloadSfx(u); await wait(1500); u.ammo = GUN[u.gun].ammo; setIdle(u); }
   if (u.ap > 0 && t && p >= 20 && u.ammo > 0) { await shoot(u, t); u.ap = 0; }
   else if (u.ap > 0) { u.ow = true; u.ap = 0; setIdle(u); floatText(u, 'Quick Draw', '#ff9c7a'); logLine(`${nm(u)} Readies A Quick Draw`, 'l'); }
-  hud.refresh(); await wait(300);
+  hud.refresh(); await wait(160);
 }
 async function enemyTurn() {
   if (!game.alarm) { logLine('The Law Keeps Watch, Unaware', 'l'); for (const u of alive('l')) u.ap = 0; await wait(600); await startPlayerTurn(); return; }
   for (const u of alive('l')) { if (game.over) return; await aiUnit(u); if (await checkEnd()) return; }
-  await wait(500);
+  await wait(300);
   await startPlayerTurn();
 }
 // Showcase / attract mode: the outlaws play themselves
@@ -2951,7 +2954,7 @@ async function roundBeat() {
   if (!ok) return;
   const k = game.posseAt - game.round;
   banner(`Round ${game.round}`, `${alive('o').length} Outlaws · ${alive('l').length} Lawmen${k === 1 ? ' · ' + RIDERS : ''}`);
-  await holdBeat('round', 1900);
+  await holdBeat('round', 1400);
   endBeat('round');
 }
 // Riders: a low camera at the roadside, ahead of them in town, panning with the last man as they run in

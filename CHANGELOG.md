@@ -3,6 +3,10 @@
 
 
 
+## 0.8.13 (Dec 13, 2026)
+- Pacing pass. Fixed pauses trimmed: the callout before a shot (outlaw 0.70 to 0.42 s, since the player already saw the odds; lawman 0.70 to 0.56 s), the gun coming up (0.65 to 0.52 s), the hold after a hit or miss (0.65 to 0.48 s; kills keep 1.0 s for the kill camera), the Lawmen Turn banner (1.4 to 0.95 s), each lawman's look (0.55 to 0.38 s, and 0.30 to 0.16 s after), the end of their turn (0.5 to 0.3 s) and the round's wide shot (1.9 to 1.4 s).
+- Measured with new tools/qa/pace.js (bots play both sides, real seconds per turn) and tools/qa/pace-shot.js (one shot start to finish): a shot went from 2.4-2.7 s to 1.9-2.2 s; a lawmen turn from about 15 s to about 8 s on average; a round from 26-36 s to 21-26 s. A real-speed video of a lawmen turn (phone landscape) shows each callout up about a second before its result.
+
 ## 0.8.12 (Dec 13, 2026)
 - Revolver men keep the gun drawn once they have fired (Jacob picked item 1 of the Mixamo plan in BACKLOG.md). Before their first shot they stay holstered as before. After it, their idle, walk and run are the recorded Mixamo Pistol Idle, Pistol Walk and Pistol Run (Pistol Handgun Locomotion Pack, already in Game Assets), retargeted onto the five revolver bodies with tools/retarget/rt_mix.html into `<body>_mpistol.json` (about 153 KB each, up from 89 KB).
 - The recorded support hand hung open beside the gun hand, as on the overwatch kneel before 0.8.10. The same two-hand grip now applies to the drawn idle, walk and run: the left hand wraps the gun hand (7.7 cm apart on Cole, the Kid, the Sheriff and Agent Voss, checked in close-ups).
