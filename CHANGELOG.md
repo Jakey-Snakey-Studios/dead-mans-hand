@@ -3,6 +3,13 @@
 
 
 
+## 0.8.12 (Dec 13, 2026)
+- Revolver men keep the gun drawn once they have fired (Jacob picked item 1 of the Mixamo plan in BACKLOG.md). Before their first shot they stay holstered as before. After it, their idle, walk and run are the recorded Mixamo Pistol Idle, Pistol Walk and Pistol Run (Pistol Handgun Locomotion Pack, already in Game Assets), retargeted onto the five revolver bodies with tools/retarget/rt_mix.html into `<body>_mpistol.json` (about 153 KB each, up from 89 KB).
+- The recorded support hand hung open beside the gun hand, as on the overwatch kneel before 0.8.10. The same two-hand grip now applies to the drawn idle, walk and run: the left hand wraps the gun hand (7.7 cm apart on Cole, the Kid, the Sheriff and Agent Voss, checked in close-ups).
+- The hand-on-holster idle gesture is skipped once the gun is out.
+- Not in this pass: the pack's stand-to-kneel and kneel-to-stand. Going into cover already uses the recorded drop.
+- Tests: mechanics 98/99 (the known fan-timing check, 0.43 s against 0.45 s); saloon 27/27.
+
 ## 0.8.11 (Dec 13, 2026)
 - Hit while aiming (overwatch): the aim kept both arms pinned to the shouldered pose in mid-air while the recorded hit reaction threw his body, so an arm folded over his head (Jacob: "arm broken", Agent Brand in Dead Eye; elbow 9 cm from the head). A hit now drops the aim fast (0.14 s) for the reaction and setIdle raises it again if he is still on watch. Elbow now stays 20-25 cm clear on Brand and Elias.
 

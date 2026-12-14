@@ -10,8 +10,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.8.11';
+export const VERSION = '0.8.12';
 export const CHANGES = [
+  ['0.8.12', 'Revolver men keep the gun out once they have fired: they stand, walk and run with it raised in both hands (recorded Mixamo pistol moves), instead of holstering between shots'],
   ['0.8.11', 'A man shot while on overwatch lowers his gun as he reels from the hit and raises it again after (his arms used to stay locked in the aim and fold over his head)'],
   ['0.8.10', 'Overwatch kneel: the free hand now wraps around the gun hand, so revolver men hold the gun in both hands instead of letting the other hand hang open below it'],
   ['0.8.9', 'Thumbs: every hand that holds a gun now lays its thumb down on the grip beside the fingers, instead of sticking straight up off the gun'],
@@ -738,6 +739,12 @@ async function makeUnit(d) {
     acts[c.name] = mixer.clipAction(c); } });
   if (d.gun !== 'revolver') animClips(d.file, 'rreact').then(rc => { if (rc) for (const c of rc) acts[c.name] = mixer.clipAction(c); });   // Mixamo rifle hit reactions (mixamo.com, 0.8.8)
   else animClips(d.file, 'mpistol').then(pc => { if (!pc) return;   // Mixamo Pistol/Handgun Locomotion Pack and Pistol Kneeling Idle (mixamo.com, 0.8.8)
+    // Gun drawn after his first shot (0.8.12, Jacob): the pack's recorded pistol idle, walk and run, so he stops
+    // holstering between shots and carries it through the fight. Before the first shot he stays holstered as before.
+    const DRAWN = { 'R Pistol Idle': 'P Pistol Drawn Idle', 'R Pistol Walk': 'P Pistol Drawn Walk', 'R Pistol Run': 'P Pistol Drawn Run' };
+    for (const c of pc) if (DRAWN[c.name]) { c.name = DRAWN[c.name]; if (!/Idle/.test(c.name)) flattenTravel(c); acts[c.name] = mixer.clipAction(c); }
+    if (acts['P Pistol Drawn Idle'] && acts['P Pistol Drawn Walk'] && acts['P Pistol Drawn Run'])
+      C.drawnSet = { idle: 'P Pistol Drawn Idle', alert: 'P Pistol Drawn Idle', walk: 'P Pistol Drawn Walk', run: 'P Pistol Drawn Run' };
     const k = pc.find(c => c.name === 'R Pistol Kneeling Idle'); if (!k) return;
     // overwatch in cover: a real kneel, both hands on the revolver, in place of the cover crouch with a pistol arm grafted on
     k.name = 'P Pistol Kneel Aim'; acts[k.name] = mixer.clipAction(k); C.owc = k.name; });
@@ -967,8 +974,15 @@ function play(u, name, { loop = true, fade = 0.25, from = 0, speed = 1 } = {}) {
   if (u.cur && u.cur !== a) u.cur.crossFadeTo(a, fade, false); else if (fade) a.fadeIn(fade);
   u.cur = a; return a;
 }
+// A revolver man who has fired keeps the gun out: his idle, walk and run become the recorded drawn-pistol clips
+// (the clips load in the background, so this is checked again whenever he settles or moves)
+function applyDrawn(u) {
+  if (!u.drawn || !u.alive || !u.C.drawnSet || u.C.isDrawn) return;
+  Object.assign(u.C, u.C.drawnSet, { isDrawn: true });
+}
 function setIdle(u, instant) {
   if (!u.alive) return;
+  applyDrawn(u);
   const c = hasCover(u.i, u.j);
   // Overwatch: gun up and on the nearest foe (crouched over cover, or standing aimed in the open), so the
   // board shows who is watching; it drops when the watch ends
@@ -988,7 +1002,7 @@ const _gr1 = new THREE.Vector3(), _gr2 = new THREE.Vector3(), _gr3 = new THREE.V
 // thicker hand and on these bodies hung open 12-17 cm off the gun hand (0.8.10). Bring the left wrist in beside the
 // right one, a little under it, so the left hand wraps the gun hand and closes (handCurl closes it within 20 cm).
 function gripTwoHand(u) {
-  if (u.gun !== 'revolver' || !u.alive || u.rag || !u.cur || u.cur.getClip().name !== 'P Pistol Kneel Aim') return;
+  if (u.gun !== 'revolver' || !u.alive || u.rag || !u.cur || !TWOHAND_CLIPS.has(u.cur.getClip().name)) return;
   const B = u.bones, lh = B.LeftHand, rh = B.RightHand; if (!lh || !rh || !B.LeftArm) return;
   const w = clamp(u.cur.getEffectiveWeight(), 0, 1); if (w < 0.01) return;
   u.m.updateMatrixWorld(true);
@@ -997,6 +1011,8 @@ function gripTwoHand(u) {
   const pole = B.LeftArm.getWorldPosition(new THREE.Vector3()).addScaledVector(UP, -0.6);
   twoBoneIK(B.LeftArm, B.LeftForeArm, lh, tgt, pole, w);
 }
+// the drawn idle, walk and run hold it in both hands too (0.8.12): same open support hand, same fix
+const TWOHAND_CLIPS = new Set(['P Pistol Kneel Aim', 'P Pistol Drawn Idle', 'P Pistol Drawn Walk', 'P Pistol Drawn Run']);
 const TWOHAND = { gap: 0.07, down: -0.02, curl: 1.2, ax: 'z', zs: -1 };   // the left hand wraps the gun hand closing about its Z (checked on all four revolver men)
 function gripLongGun(u) {
   if (u.gun === 'revolver' || !u.alive || u.rag || !u.muzzle) return;
@@ -1084,7 +1100,7 @@ function idleLife(u, dt) {
     if (r < 0.55) look(); else { u.cur.timeScale = rnd(0.75, 1.2); jolt(u, new THREE.Vector3(Math.cos(u.g.rotation.y), 0, -Math.sin(u.g.rotation.y)), [['Spine01', 0.3], ['Spine02', 0.3]], rnd(-1.5, 1.5), 12, 7); }
     return;
   }
-  if (r < 0.3 && !u.C.rifle && u.acts['Gesture with Hand on Gun']) {
+  if (r < 0.3 && !u.C.rifle && !u.C.isDrawn && u.acts['Gesture with Hand on Gun']) {   // hand on the holstered gun: not once it's out
     const a = play(u, 'Gesture with Hand on Gun', { loop: false, fade: 0.4, speed: rnd(0.85, 1.1) });
     if (a) wait((a.getClip().duration / a.timeScale - 0.45) * 1000).then(() => { if (u.cur === a && u.alive) setIdle(u); });
   } else if (r < 0.55) {
@@ -1438,6 +1454,7 @@ function raiseAlarm(why) {
 }
 async function moveUnit(u, path) {
   if (path.length < 2) return;
+  applyDrawn(u);
   const run = path.length > 3, dest = path[path.length - 1], intoCover = hasCover(dest[0], dest[1]);
   const sneak = !run && intoCover && u.acts[u.C.sneak];
   let speed = run ? 4.2 : sneak ? 1.6 : 1.8;   // 0.1.7 run pace (0.2.0 was too quick); walk paced to its legs
@@ -1589,6 +1606,7 @@ async function shoot(a, t, mod = 0, opt = {}) {
     shake(opt.both ? 0.45 : a.gun === 'shotgun' ? 0.25 : 0.14);
     a.kick = a.gun === 'revolver' ? 1 : opt.both ? 1.3 : 0.7;
     if (a.C.fire) play(a, a.C.fire, { loop: false, fade: 0.05, speed: opt.fan ? 1.6 : 1 });   // recorded recoil from the aim pose
+    if (a.gun === 'revolver') a.drawn = true;   // from here on he keeps it out (applyDrawn)
     await wait(70);
     if (hit) {
       const r0 = damageRoll(a, t, crit0), d = r0.d + (opt.both ? 3 : 0), crit = r0.crit;

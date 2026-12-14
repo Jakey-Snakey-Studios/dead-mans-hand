@@ -1,6 +1,6 @@
 # Dead Man's Hand Backlog
 
-Stage: Vertical Slice → Alpha   Current version: 0.6.3
+Stage: Vertical Slice → Alpha   Current version: 0.8.12
 
 Jacob's verdict after a full round (Dec 12, 2026): "I liked it. We can really do something here."
 
@@ -35,6 +35,21 @@ Polish means (Jacob, Dec 12 15:52): check textures for breaks and lighting; chec
 - [ ] Idle animations 2: more recorded clips per character (look around, wipe brow, spin revolver, check rifle, spit) from Meshy's library so each man has 3+ of his own — Dec 12, Jacob ("several variations per character")
 - [ ] Town 2: unique Meshy buildings for the new ends of the street (hotel, livery stable, barber, church at the far end) instead of re-used copies; unused Meshy props in the library (bar_counter, gunsmith_bench, vault_door) for interiors and the vault — Dec 12, Jacob ("start building it out and refining it")
 - [ ] Graphics 2: wood and paint detail textures on the Meshy buildings (ambientCG Planks / Paint via triplanar), dust motes in the sunbeams, heat haze — Dec 12, Jacob ("wood and paint texture")
+
+## Plan: More Mixamo Motion (Dec 13; 1 done in 0.8.12, 2-4 waiting on Jacob's pick)
+Jacob asked why Knuckle Row's Mixamo animations aren't used here too. They already are, in a different way. Knuckle Row renders its fighters to sprites. Here the Mixamo clips are retargeted in the browser onto the eight Meshy rigs (tools/retarget/rt_mix.html) and played live in three.js from `assets/anim/<character>_<set>.json`. That has to stay: the free camera orbits, pinches and goes close for kill cams, so pre-rendered sprites can't work. It also means nothing gets uploaded to Mixamo's auto-rigger. We only download clips (FBX Binary, 30 fps, Without Skin, on Mixamo's stock character) into `Game Assets/Mixamo/Packs/<Set>`, then retarget them onto every body.
+
+Already Mixamo: deaths (10, by direction), hit reactions (Pro Magic Pack for revolver men, rifle set for riflemen), the Pro Rifle Pack stances and moves for all long guns, the overhand dynamite throw, the drop into cover and the revolver overwatch kneel. Still Meshy or procedural: revolver men's walk, run and idle; every shot's recoil; Fan Hammer and Both Barrels; reloads (Meshy/Quaternius); idle variety; the poker opening; flip table; surrender (a procedural hunch).
+
+Proposed, best value first. Each is one PATCH or MINOR, about one session:
+1. [x] (0.8.12, Jacob picked it: drawn after the first shot; the kneel moves are still to do) **Revolver men in a fight (no download, in the library now).** Pistol Handgun Locomotion Pack: pistol idle, walk, run, stand to kneel, kneel to stand. Once a revolver man has fired, he walks and runs with the gun drawn, and goes in and out of cover on the recorded kneel. Before the first shot he stays holstered. This also covers the "Fallout-style two-handed revolver stance" item. Jacob's call: drawn after the first shot, or holstered as now.
+2. **Firing and reloading (download).** Recorded shots and reloads for revolver and rifle: search terms "Shooting", "Pistol Shooting", "Rifle Firing", "Reloading", "Rifle Reload", standing and kneeling. These replace the procedural kick and the Meshy reloads, and give Fan Hammer and Both Barrels a real body behind them. It closes the open "guns still look weird when held and fired" item.
+3. **Idle variety (download).** Three or more per man for Idle Animations 2: search "Looking Around", "Bored", "Weight Shift", "Rifle Idle" variants, "Wiping Sweat" (checked on Mixamo before downloading).
+4. **Saloon moves (download).** Seated idle and "Sitting To Standing" for the poker opening and Draw!, a bartender idle, "Surrender" / "Kneeling" for lawmen who give up, a push or kick for Flip Table.
+
+Weight: the clip sets are already 15 MB, and each death set is about 785 KB per body. New sets load in the background (as deaths do), with keys thinned to 15 fps on the low setting. Checks use tools/qa/clips.js contact sheets and hands.js close-ups, as in 0.8.8.
+
+Not proposed: re-rigging the Meshy men through Mixamo's auto-rigger. The finger, knuckle and thumb fixes in 0.7.1 and 0.8.9 are tied to the current rigs.
 
 ## P3 (Polish And Ideas)
 - [ ] Enemy turn: skip moves of lawmen the player can't see (XCOM 2 option) — if the turn still feels long
