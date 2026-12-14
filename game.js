@@ -10,8 +10,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.8.10';
+export const VERSION = '0.8.11';
 export const CHANGES = [
+  ['0.8.11', 'A man shot while on overwatch lowers his gun as he reels from the hit and raises it again after (his arms used to stay locked in the aim and fold over his head)'],
   ['0.8.10', 'Overwatch kneel: the free hand now wraps around the gun hand, so revolver men hold the gun in both hands instead of letting the other hand hang open below it'],
   ['0.8.9', 'Thumbs: every hand that holds a gun now lays its thumb down on the grip beside the fingers, instead of sticking straight up off the gun'],
   ['0.8.8', 'Riflemen take hits with Mixamo rifle hit reactions, gun kept in both hands, reeling away from the side the shot came from (and a flinch of their own when hit in cover). Gunslingers on overwatch in cover kneel with both hands on the revolver (Mixamo Pistol Kneeling Idle)'],
@@ -1244,7 +1245,8 @@ function bloodPool(u, at) {
   tweens.push({ t0: clock + 0.8, dur: 4, f: k => m.scale.setScalar(0.05 + 0.75 * Math.sqrt(Math.max(0, k))) });
 }
 function applyAim(u, dt) {
-  u.aimW += (u.aimGoal - u.aimW) * Math.min(1, dt * (u.aimGoal ? 7 : 5));
+  if (u.aimGoal) u.aimDrop = false;
+  u.aimW += (u.aimGoal - u.aimW) * Math.min(1, dt * (u.aimGoal ? 7 : u.aimDrop ? 16 : 5));   // shot: the gun comes down with the hit (0.14 s fade)
   u.kick *= Math.pow(0.0004, dt);
   const long = u.gun !== 'revolver';
   // Revolvers: drawn from the holster for the shot, holstered again after
@@ -1605,6 +1607,10 @@ async function shoot(a, t, mod = 0, opt = {}) {
         const crouchedT = t.cur && t.cur.getClip().name === t.C.cover;   // a recorded hit would stand him up out of cover
         const rx = !crouchedT && reactClip(t, a.g.position, crit || d >= 4 || a.gun === 'shotgun' || a.gun === 'lever_rifle');
         const rifleRx = t.C.rifle && (crouchedT ? (t.acts['R Rifle Hit Crouch'] && { name: 'R Rifle Hit Crouch' }) : rx && rx.rifle && rx);   // riflemen flinch in cover too, staying down
+        // A man shot while aiming (on overwatch) drops his aim for the reaction: the aim pins his arms to the shoulder in
+        // mid-air while the clip throws his body, and the arm folded over his head (Jacob: "arm broken", 0.8.11).
+        // setIdle raises it again if he is still on watch.
+        if (t.aimGoal || t.aimW > 0.01) { t.aimGoal = 0; t.owAim = false; t.aimDrop = true; }
         if (rifleRx && (zone !== 'leg' || a.gun === 'shotgun')) play(t, rifleRx.name, { loop: false, fade: 0.14, speed: rnd(1.25, 1.35) });
         else if (!crouchedT && zone === 'head' && rx && rx.front && t.acts['P Hit Head']) play(t, 'P Hit Head', { loop: false, fade: 0.05, speed: rnd(0.9, 1.05) });   // the head snaps back
         else if (!crouchedT && (zone === 'chest' || zone === 'gut' || zone === 'head' || a.gun === 'shotgun'))

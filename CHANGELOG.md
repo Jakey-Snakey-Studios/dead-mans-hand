@@ -3,6 +3,9 @@
 
 
 
+## 0.8.11 (Dec 13, 2026)
+- Hit while aiming (overwatch): the aim kept both arms pinned to the shouldered pose in mid-air while the recorded hit reaction threw his body, so an arm folded over his head (Jacob: "arm broken", Agent Brand in Dead Eye; elbow 9 cm from the head). A hit now drops the aim fast (0.14 s) for the reaction and setIdle raises it again if he is still on watch. Elbow now stays 20-25 cm clear on Brand and Elias.
+
 ## 0.8.10 (Dec 13, 2026)
 - Revolver overwatch kneel (Mixamo Pistol Kneeling Idle): the recorded support hand was made for a bigger hand, and on our men it hung open 12-17 cm off the gun hand. New gripTwoHand pulls the left wrist in beside the right one (7 cm, a little under it) with the arm IK, so the hands are 8 cm apart on all four revolver men.
 - With the left hand on the gun hand it closes fully, about its Z axis (about X it only splayed the fingers sideways; checked both ways and both signs on Cole, the Kid, the Sheriff and the Pinkerton).

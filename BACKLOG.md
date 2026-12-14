@@ -111,6 +111,7 @@ Jacob asked "let's add more". Pick any; each is a MINOR version.
 - [x] (0.8.5) Mixamo directional hit reactions on every body (deaths were already Mixamo)
 - [x] (0.8.9) Thumbs down on the grip (Jacob: "finger down next to the rest on the handle")
 - [ ] Saloon test: one run in three missed "The pot is $1,800 and taken" and "The carrier goes down" (reruns clean): find the flake
+- [x] (0.8.11) Shot while on overwatch: arms no longer fold over the head during the hit reaction
 - [x] (0.8.10) Revolver kneel aim: the support hand wraps the gun hand instead of hanging open below it
 - [x] (0.8.8) Mixamo rifle hit reactions (mixamo.com rifle Hit Reaction set, by direction, plus crouched)
 - [x] (0.8.7) Rifle stance elbows: the aim code overrode the Mixamo arms at rest
