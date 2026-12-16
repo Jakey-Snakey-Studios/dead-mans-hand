@@ -3,6 +3,10 @@
 
 
 
+## 0.8.14 (Dec 16, 2026)
+- Fills the whole iPhone screen when played from the Home Screen. It had no Home Screen fit at all, so iOS left a black strip along the bottom; it now gets the studio's fit like every other game.
+- The Turn Your Phone card clears promptly after you turn the phone, and looks again once the turn settles, so it can't hang around when iOS reports the old screen size for a moment.
+
 ## 0.8.13 (Dec 13, 2026)
 - Pacing pass. Fixed pauses trimmed: the callout before a shot (outlaw 0.70 to 0.42 s, since the player already saw the odds; lawman 0.70 to 0.56 s), the gun coming up (0.65 to 0.52 s), the hold after a hit or miss (0.65 to 0.48 s; kills keep 1.0 s for the kill camera), the Lawmen Turn banner (1.4 to 0.95 s), each lawman's look (0.55 to 0.38 s, and 0.30 to 0.16 s after), the end of their turn (0.5 to 0.3 s) and the round's wide shot (1.9 to 1.4 s).
 - Measured with new tools/qa/pace.js (bots play both sides, real seconds per turn) and tools/qa/pace-shot.js (one shot start to finish): a shot went from 2.4-2.7 s to 1.9-2.2 s; a lawmen turn from about 15 s to about 8 s on average; a round from 26-36 s to 21-26 s. A real-speed video of a lawmen turn (phone landscape) shows each callout up about a second before its result.

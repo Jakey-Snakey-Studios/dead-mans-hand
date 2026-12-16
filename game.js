@@ -10,7 +10,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.8.13';
+export const VERSION = '0.8.14';
 export const CHANGES = [
   ['0.8.13', 'Quicker turns: shorter pauses before and after each shot, a quicker Lawmen Turn banner and round shot, and lawmen who do nothing no longer hold the camera. A shot takes about 2 seconds (was 2.5) and the lawmen turn about half as long'],
   ['0.8.12', 'Revolver men keep the gun out once they have fired: they stand, walk and run with it raised in both hands (recorded Mixamo pistol moves), instead of holstering between shots'],
