@@ -3,6 +3,9 @@
 
 
 
+## 0.8.15 — 2026-12-18 · iPad Screen Fit
+- On the iPad played from the Home Screen, the game no longer runs past the bottom of the screen. The Home Screen fix from Dec 16 (stretch to the full screen height, made for the iPhone's black strip) now runs on phones only; on the iPad it pushed the bottom controls off the screen and made the HUD jump. Same fix as Crumple Zone 0.9.19, which Jacob confirmed on the iPad.
+
 ## 0.8.14 (Dec 16, 2026)
 - Fills the whole iPhone screen when played from the Home Screen. It had no Home Screen fit at all, so iOS left a black strip along the bottom; it now gets the studio's fit like every other game.
 - The Turn Your Phone card clears promptly after you turn the phone, and looks again once the turn settles, so it can't hang around when iOS reports the old screen size for a moment.
