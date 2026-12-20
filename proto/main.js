@@ -15,7 +15,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-const VERSION = '0.6.0';
+const VERSION = '0.7.0';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -34,7 +34,7 @@ const sstep = t => t * t * (3 - 2 * t);
 
 // ---------- tuning (Normal) ----------
 const T = {
-  ring: 1.6,          // seconds from a ring appearing to the shot (Easy 2.2, Hard 1.0 later)
+  ring: 1.45,         /* seconds from the sight appearing to the shot (VC2 measured 1.2-1.7) */
   maxRings: 2,        // never more than two rings closing at once
   recover: [1.3, 2.2],
   coverTime: 0.17,
@@ -50,7 +50,7 @@ const canvas = document.getElementById('c');
 const POST = Q.has('post');
 /* ?arcade: every model converted to one look, the Model 2 way: Gouraud (Lambert) shading, one small cleaned colour texture each,
    no normal or shine maps, the same colour treatment for everything. ?arcade=flat adds faceted flat shading. */
-const ARCADE = Q.has('arcade'), ARCADE_FLAT = Q.get('arcade') === 'flat';
+const ARCADE = !Q.has('classic'), ARCADE_FLAT = Q.get('arcade') === 'flat';   /* the arcade look is the default; ?classic for the old one */
 const hurtEl = document.getElementById('hurt');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !POST, powerPreference: 'high-performance', preserveDrawingBuffer: MANUAL });
 /* resolution adapts to the device: start near 1 pixel per screen point, drop if frames run long, climb back if there is room */
@@ -405,7 +405,7 @@ const AREAS = [
     { file: 'sheriff', at: 3.4, enter: 'rise', from: [-4.75, -8.95] },
   ] },
   { name: 'The Floor', pos: [4.6, 1.64, -3.0], look: [-3.0, 1.25, -11],
-    rail: [[0, 1.58, 0.6], [2.6, 1.62, 0.95], [4.75, 1.64, 0.05], [4.95, 1.64, -1.9], [4.6, 1.64, -3.0]], lookRail: [[0, 1.22, -12], [3, 1.4, -8], [1, 1.35, -12], [-3.0, 1.25, -11]], railTime: 3.2,
+    rail: [[0, 1.58, 0.6], [2.6, 1.62, 0.95], [4.75, 1.64, 0.05], [4.95, 1.64, -1.9], [4.6, 1.64, -3.0]], lookRail: [[0, 1.22, -12], [3, 1.4, -8], [1, 1.35, -12], [-3.0, 1.25, -11]], railTime: 1.5,
     wave: [
       { file: 'pinkerton', at: 0.9, enter: 'step', from: [7.8, -9.3], to: [2.4, -8.2], quick: true },   // an ambush on the move
       { file: 'deputy', at: 3.4, enter: 'window', from: [-4.5, -14.55] },
@@ -414,7 +414,7 @@ const AREAS = [
       { file: 'deputy', at: 6.0, enter: 'doors', from: [0, -14.7], to: [-0.6, -11.8] },
     ] },
   { name: 'The Balcony', pos: [3.4, 1.64, -7.4], look: [0, 2.6, -13.2],
-    rail: [[4.6, 1.64, -3.0], [4.85, 1.66, -5.3], [3.4, 1.64, -7.4]], lookRail: [[-3.0, 1.25, -11], [2, 1.9, -12], [0, 2.6, -13.2]], railTime: 2.6,
+    rail: [[4.6, 1.64, -3.0], [4.85, 1.66, -5.3], [3.4, 1.64, -7.4]], lookRail: [[-3.0, 1.25, -11], [2, 1.9, -12], [0, 2.6, -13.2]], railTime: 1.3,
     wave: [
       { file: 'deputy', at: 2.4, enter: 'throw', from: [-3.2, -13.35], y: 3.02 },
       { file: 'pinkerton', at: 3.0, enter: 'rise', from: [1.6, -13.35], y: 3.02 },
@@ -447,14 +447,13 @@ function aimGun(e, w) {
   const B = e.bones; if (!B.RightArm || !B.RightForeArm || !B.RightHand) return;
   e.g.updateMatrixWorld(true);
   if (w > 0.001 && e.armed) {
-    /* arcade read: aim a little to his right of the camera line, so the gun shows in profile instead of end-on */
-    const fwd = e.g.getWorldDirection(new THREE.Vector3()), right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
-    const tgt = camera.position.clone().add(new THREE.Vector3(0, -0.35, 0)).addScaledVector(right, 1.1);
-    pointBone(B.RightArm, B.RightForeArm, tgt, w); pointBone(B.RightForeArm, B.RightHand, tgt, w);
+    /* Virtua Cop 2 (measured): on foot they aim square to the camera, two hands together at face height, gun at the player */
+    const tgt = camera.position.clone().add(new THREE.Vector3(0, -0.3, 0));
+    const neck = (B.Neck || B.Head).getWorldPosition(new THREE.Vector3()), toCam = tgt.clone().sub(neck).normalize();
+    const meet = neck.clone().addScaledVector(toCam, 0.5).add(new THREE.Vector3(0, -0.08, 0));   /* where the hands meet, in front of the face */
+    pointBone(B.RightArm, B.RightForeArm, meet, w); pointBone(B.RightForeArm, B.RightHand, tgt, w);
     if (B.LeftArm && B.LeftForeArm && B.LeftHand) {
-      const fwd = e.g.getWorldDirection(new THREE.Vector3()), sh = B.LeftArm.getWorldPosition(new THREE.Vector3());
-      const down = sh.clone().add(new THREE.Vector3(0, -1, 0)).addScaledVector(fwd, 0.18);
-      pointBone(B.LeftArm, B.LeftForeArm, down, w); pointBone(B.LeftForeArm, B.LeftHand, down.addScaledVector(fwd, 0.25), w);
+      pointBone(B.LeftArm, B.LeftForeArm, meet, w); pointBone(B.LeftForeArm, B.LeftHand, B.RightHand.getWorldPosition(new THREE.Vector3()).addScaledVector(toCam, 0.04), w);
     }
   }
   gripGun(e);
@@ -540,6 +539,8 @@ function updateEnemy(e, dt) {
       break;
   }
   e.mixer.update(dt); applyFlinch(e, dt);
+  if (e.flashT > 0 && (e.flashT -= dt) <= 0) bodyFlashEnd(e);
+  if (e.ringDead > 0) e.ringDead -= dt;
   if (e.vy || e.lift) { e.lift = (e.lift || 0) + (e.vy || 0) * dt; e.vy = (e.vy || 0) - 9.8 * dt; if (e.lift <= 0) { e.lift = 0; e.vy = 0; } e.g.position.y = (e.w.y || 0) + e.lift; if (e.state === 'dead' && e.lift > 0.05) e.t = Math.min(e.t, 1.0); }
   e.key.position.set(e.g.position.x, (e.w.y || 0) + 0.015, e.g.position.z); e.key.visible = e.g.visible;
   const aimW = e.state === 'aim' ? 1 : e.state === 'recover' || e.state === 'settle' ? 0.6 : 0;
@@ -593,9 +594,16 @@ const player = { cover: 0, coverWant: false, rounds: T.rounds, lives: T.lives, i
 const game = { u: { value: 0 }, t: 0, area: 0, areaT: 0, score: 0, combo: 1, hitsRow: 0, slow: 1, slowTarget: 1, stop: 0, cleared: false, clearT: 0, weapon: 'revolver', rifle: 0, fireCool: 0, rail: null, stats: null, results: false, resultsT: 0, log: [] };
 const aim = { x: innerWidth / 2, y: innerHeight * 0.45, out: false, outT: 0, down: false, held: false };
 function newStats() { return { shots: 0, hits: 0, justice: 0, heads: 0, civ: 0, hurt: 0, t0: game.t }; }
+function crack() {
+  const el = document.createElement('canvas'), S = 260; el.width = el.height = S; el.className = 'crack'; const x = el.getContext('2d'); x.strokeStyle = '#f4fbff'; x.lineCap = 'round';
+  for (let i = 0; i < 11; i++) { let a = Math.random() * 6.28, px = S / 2, py = S / 2; x.lineWidth = 2.2; x.beginPath(); x.moveTo(px, py); for (let j = 0; j < 5; j++) { a += rnd(-0.5, 0.5); px += Math.cos(a) * rnd(14, 30); py += Math.sin(a) * rnd(14, 30); x.lineTo(px, py); } x.stroke(); }
+  x.lineWidth = 1.4; for (let r = 18; r < 70; r += 22) { x.beginPath(); x.arc(S / 2, S / 2, r + rnd(-4, 4), 0, 6.28); x.stroke(); }
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(S / 2, S / 2, 7, 0, 6.28); x.fill();
+  el.style.left = rnd(30, 70) + '%'; el.style.top = rnd(30, 65) + '%'; document.body.appendChild(el); pops.push({ d: el, t: 0.35 });
+}
 function hurtPlayer(msg) {
   player.lives--; player.invuln = T.invuln; game.combo = Math.max(1, game.combo - 2); game.hitsRow = 0; game.stats.hurt++;
-  sfx(pick(['whiz1', 'whiz2']), 0.9); sfx('metal1', 0.4, 0.6); shake(0.6); game.hurt = 1; hud.lives(); hud.combo();
+  sfx(pick(['whiz1', 'whiz2']), 0.9); sfx('metal1', 0.4, 0.6); game.hurt = 1; hud.lives(); hud.combo(); crack();   /* measured: glass crack + red flicker, no shake, no pause */
   popup(innerWidth / 2, innerHeight * 0.5, msg, 'bad');
   if (player.lives <= 0) { player.lives = T.lives; hud.lives(); popup(innerWidth / 2, innerHeight * 0.42, 'Continue', 'j'); }   // prototype: free continue
 }
@@ -626,7 +634,8 @@ function shoot(sx, sy) {
   if (rifle && game.rifle <= 0) { game.weapon = 'revolver'; hud.cyl(); popup(innerWidth / 2, innerHeight * 0.6, 'Out Of Rifle Rounds'); }
   if (game.weapon === 'revolver' && player.rounds <= 0) hud.reload(true);
 }
-function scorePts(base, sx, sy, label, cls = '') { const pts = base * game.combo; game.score += pts; hud.score(); popup(sx, sy - 24, label ? `${label} ${pts}` : `${pts}`, cls); return pts; }
+/* measured: score shows as a small number in the corner (by the score), never at the enemy */
+function scorePts(base, sx, sy, label, cls = '') { const pts = base * game.combo; game.score += pts; hud.score(); const n = pops.filter(q => q.d.classList.contains('c')).length; popup(innerWidth - 24, 92 + n * 26, label ? `${label} ${pts}` : `${pts}`, 'c ' + cls); return pts; }
 function missed() { if (game.hitsRow > 0) { game.combo = Math.max(1, game.combo - 1); game.hitsRow = 0; hud.combo(); } }
 const ZONES = [
   ['hat', 'Head', 0.25, 0.15], ['head', 'Head', 0.08, 0.13], ['gun', null, 0, 0.13], ['hand', 'RightHand', 0, 0.1],
@@ -669,18 +678,26 @@ function applyFlinch(e, dt) {
     _q.setFromAxisAngle(f.axis, ang * k); b.quaternion.premultiply(pw.clone().invert().multiply(_q).multiply(pw)); b.updateMatrixWorld(true);
   }
 }
+/* every hit (measured): body flat white for 2 frames, pale-cyan 8-spike starburst ~0.1 s */
+const burstTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.translate(64, 64); x.fillStyle = '#eaffff';
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + (i % 2) * 0.2, L = i % 2 ? 40 : 62; x.beginPath(); x.moveTo(Math.cos(a - 0.16) * 8, Math.sin(a - 0.16) * 8); x.lineTo(Math.cos(a) * L, Math.sin(a) * L); x.lineTo(Math.cos(a + 0.16) * 8, Math.sin(a + 0.16) * 8); x.fill(); }
+  const g = x.createRadialGradient(0, 0, 0, 0, 0, 20); g.addColorStop(0, '#fff'); g.addColorStop(1, '#9fe8ff00'); x.fillStyle = g; x.fillRect(-20, -20, 40, 40); return new THREE.CanvasTexture(c); })();
+const burstMat = new THREE.SpriteMaterial({ map: burstTex, color: 0xbff4ff, transparent: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false });
+function starburst(p) { const sp = new THREE.Sprite(burstMat.clone()); sp.position.copy(p); sp.material.rotation = Math.random() * 6; const s0 = rnd(0.55, 0.75); sp.scale.setScalar(s0); addFx(sp, 0.12, (f, k) => { sp.scale.setScalar(s0 * (0.8 + k * 0.5)); sp.material.opacity = 1 - k * k; }); }
+function bodyFlash(e) { e.flashT = 0.034; if (e.flashU) e.flashU.value = 1; }   /* measured: the whole body goes flat white for 2 frames */
+function bodyFlashEnd(e) { if (e.flashU) e.flashU.value = 0; }
 function juggleHit(e, zone, p, sx, sy) {
   const dir = p.clone().sub(camera.position).normalize();
   e.juggle = (e.juggle || 0) + 1; e.t = Math.min(e.t, 0.9);   /* each hit keeps him in the air a moment longer */
   game.stats.hits++; game.hitsRow++; if (game.hitsRow % 2 === 0) game.combo = Math.min(8, game.combo + 1); hud.combo();
-  flinch(e, dir, 0.6); const push = dir.clone().setY(0).normalize(); e.g.position.addScaledVector(push, 0.12);   /* grounded, like the arcade: a hard jolt, no flying */
-  sparks(p, 4);
+  flinch(e, dir, 0.6); bodyFlash(e); starburst(p); e.ringDead = 0.3;   /* staggers in place (measured): no lift, no slide */
   blood(p, dir, 0.7); sfx('wood', 0.2, 0.9); hitStop(0.03);
   scorePts(100 * e.juggle, sx, sy, e.juggle > 1 ? `x${e.juggle}` : 'Bonus', e.juggle >= 3 ? 'j' : '');
 }
 function hitEnemy(e, zone, p, sx, sy) {
   const dir = p.clone().sub(camera.position).normalize();
   if (e.hostile) flinch(e, dir, zone === 'head' ? 0.55 : zone === 'gun' ? 0.2 : 0.4);
+  bodyFlash(e); starburst(zone === 'gun' ? e.gun.getWorldPosition(new THREE.Vector3()) : p); if (e.hostile) e.ringDead = 0.3;
   if (!e.hostile) {
     // a townsperson: never shoot townsfolk
     game.stats.civ++; game.combo = 1; game.hitsRow = 0; hud.combo(); game.score = Math.max(0, game.score - 1000); hud.score();
@@ -714,7 +731,7 @@ function hostilesLeft() { return men.some(m => m.area === game.area && m.hostile
 function checkClear() {
   if (hostilesLeft() || game.cleared) return;
   game.cleared = true; game.clearT = 0;
-  game.slowTarget = 0.22;   // kill cam: the last man falls in slow motion (timed on the game clock in tick)
+  if (game.area === AREAS.length - 1) game.slowTarget = 0.22;   /* the stage's last man falls in slow motion; between stops the camera just moves on */
 }
 function hitStop(s) { game.stop = Math.max(game.stop, s); }
 
@@ -828,17 +845,25 @@ const pops = [];
 // Virtua Cop lock-on rings: a ring closing in on the man who is about to fire, green to yellow to red
 function drawRings() {
   const w = rc.width, h = rc.height, k = DPR; rx.clearRect(0, 0, w, h);
+  /* measured: zooms in from huge (0.15 s), sized to the man, cyan > green > yellow-green > yellow > orange > red and he fires; cyan on the body after a hit */
+  const COLS = ['#45d8ff', '#4fd35a', '#a6dc3c', '#f2d03b', '#ff9a2a', '#ff3b2a'], STOPS = [0.07, 0.3, 0.55, 0.78, 0.92, 1.01];
   for (const e of men) {
-    if (!e.alive || e.state !== 'aim') continue;
+    const aiming = e.alive && e.state === 'aim', after = e.ringDead > 0 && e.g.visible;
+    if (!aiming && !after) continue;
     const c = e.bones.Spine02.getWorldPosition(new THREE.Vector3()).project(camera); if (c.z > 1) continue;
-    const x = (c.x * 0.5 + 0.5) * w, y = (-c.y * 0.5 + 0.5) * h, p = clamp(e.ring, 0, 1);
-    const R = lerp(Math.min(w, h) * 0.2, Math.min(w, h) * 0.045, sstep(p));
-    const col = p < 0.45 ? '#5fd35a' : p < 0.75 ? '#f2d03b' : '#ff3b2a';
-    rx.lineWidth = (p > 0.75 ? 5 : 3.5) * k; rx.strokeStyle = col; rx.shadowColor = '#000'; rx.shadowBlur = 6 * k;
-    rx.beginPath(); rx.arc(x, y, R, 0, Math.PI * 2); rx.stroke();
-    const a0 = p * Math.PI; rx.lineWidth = 3 * k;
-    for (let i = 0; i < 4; i++) { const a = a0 + i * Math.PI / 2; rx.beginPath(); rx.arc(x, y, R + 9 * k, a - 0.25, a + 0.25); rx.stroke(); }
-    if (p > 0.75 && (game.t * 10 | 0) % 2) { rx.fillStyle = col; rx.font = `${14 * k}px Rye`; rx.textAlign = 'center'; rx.fillText('!', x, y - R - 14 * k); }
+    const hd = e.bones.Head.getWorldPosition(new THREE.Vector3()).project(camera), ft = e.g.position.clone().project(camera);
+    const x = (c.x * 0.5 + 0.5) * w, y = (-c.y * 0.5 + 0.5) * h, tall = Math.abs(hd.y - ft.y) * 0.5 * h;
+    let R = Math.max(tall * 0.62, Math.min(w, h) * 0.05), p = aiming ? clamp(e.ring, 0, 1) : 0;
+    if (aiming && e.t < 0.15) R *= lerp(5, 1, sstep(e.t / 0.15));
+    const col = aiming ? COLS[STOPS.findIndex(s => p < s)] : COLS[0];
+    rx.shadowColor = '#000'; rx.shadowBlur = 4 * k; rx.strokeStyle = col;
+    rx.lineWidth = 3 * k; rx.beginPath(); rx.arc(x, y, R, 0, Math.PI * 2); rx.stroke();
+    rx.lineWidth = 1.5 * k; rx.beginPath(); rx.arc(x, y, R * 0.9, 0, Math.PI * 2); rx.stroke();
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; rx.beginPath(); rx.moveTo(x + Math.cos(a) * R * 0.86, y + Math.sin(a) * R * 0.86); rx.lineTo(x + Math.cos(a) * R * 1.04, y + Math.sin(a) * R * 1.04); rx.stroke(); }
+    if (aiming && p > 0.55) {   /* the closing spikes on the diagonals */
+      const sp = R * lerp(1.7, 1.02, (p - 0.55) / 0.45); rx.fillStyle = p > 0.92 ? '#ff3b2a' : '#ffd34d'; rx.lineWidth = 2 * k;
+      for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2, ux = Math.cos(a), uy = Math.sin(a); rx.beginPath(); rx.moveTo(x + ux * sp, y + uy * sp); rx.lineTo(x + ux * (sp + 16 * k) - uy * 5 * k, y + uy * (sp + 16 * k) + ux * 5 * k); rx.lineTo(x + ux * (sp + 16 * k) + uy * 5 * k, y + uy * (sp + 16 * k) - ux * 5 * k); rx.fill(); }
+    }
   }
   // a lit stick of dynamite gets a flashing marker: shoot it
   for (const s of sticks) { if (!s.alive) continue; const c = s.m.position.clone().project(camera); if (c.z > 1) continue; const x = (c.x * 0.5 + 0.5) * w, y = (-c.y * 0.5 + 0.5) * h; rx.strokeStyle = (game.t * 12 | 0) % 2 ? '#ff3b2a' : '#ffd34d'; rx.lineWidth = 4 * k; rx.beginPath(); rx.arc(x, y, 22 * k, 0, Math.PI * 2); rx.stroke(); }
@@ -993,8 +1018,9 @@ function tick(dtReal) {
   if (game.cleared && !game.results) {
     game.clearT += dtReal;
     if (game.clearT > 1.1 && game.slowTarget < 1) game.slowTarget = 1;
-    if (game.clearT > 0.9 && !game.stamped) { game.stamped = true; hud.stamp(true, game.area === AREAS.length - 1 ? 'Stage Clear' : 'Area Clear'); sfx('sa_cock', 0.5); }
-    if (game.clearT > 2.8) {
+    const last = game.area === AREAS.length - 1;
+    if (last && game.clearT > 0.9 && !game.stamped) { game.stamped = true; hud.stamp(true, 'Stage Clear'); sfx('sa_cock', 0.5); }
+    if (game.clearT > (last ? 2.8 : 0.45)) {
       if (game.area < AREAS.length - 1) startArea(game.area + 1);
       else { game.results = true; game.resultsT = 0; hud.stamp(false); hud.results(true); }
     }
@@ -1018,7 +1044,7 @@ function tick(dtReal) {
   camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
   game.hurt = Math.max(0, (game.hurt || 0) - dtReal * 1.6); grade.uniforms.hurt.value = game.hurt;
   grade.uniforms.slow.value = 1 - game.slow;
-  if (!POST) { const sl = Math.max(0, 1 - game.slow); hurtEl.style.opacity = game.hurt.toFixed(3);  }
+  if (!POST) { const sl = Math.max(0, 1 - game.slow); hurtEl.style.opacity = game.hurt > 0.45 ? ((game.t * 60 | 0) % 2 ? '1' : '0.4') : (game.hurt * 0.8).toFixed(3);   /* measured: red flickers frame by frame ~0.4 s */  }
 }
 function render() { headlight.position.copy(camera.position).add(_hl.set(0.3, 0.6, 0).applyQuaternion(camera.quaternion)); if (POST) composer.render(); else renderer.render(scene, camera); drawRings(); }
 /* one soft light from the player's side lights every man who faces the camera (it replaces a light per man) */
@@ -1089,6 +1115,8 @@ async function boot() {
     /* arcade lighting is bright and even: lift the fill so every man and prop reads, the way Model 2 games were lit */
     scene.traverse(o => { if (o.isHemisphereLight) o.intensity *= 2.4; else if (o.isDirectionalLight) o.intensity *= 2.0; });
     renderer.toneMappingExposure = 1.75; if (scene.fog) scene.fog.density *= 0.5; }
+  /* each man gets his own materials with a flash uniform, so the white hit flash lights only him and never recompiles a shader mid-fight */
+  for (const e of men) { e.flashU = { value: 0 }; e.g.traverse(o => { if (!o.isMesh || !o.material) return; const one = m => { const n = m.clone(); n.onBeforeCompile = sh => { sh.uniforms.uFlash = e.flashU; sh.fragmentShader = 'uniform float uFlash;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0), uFlash);'); }; n.customProgramCacheKey = () => 'flash1'; return n; }; o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); }); }
   scene.updateMatrixWorld(true);   // everything placed, so rays see it before the first frame renders
   // warm-up: one of every effect, and every man drawn once (textures only reach the GPU the first time something is drawn,
   // and every shader compiles on first use: either is a 150 ms stall mid-fight)
