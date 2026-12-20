@@ -27,7 +27,7 @@ async function retarget(GLB, FILES){const T=THREE;
   const clip=s.animations[0]; const mx=new T.AnimationMixer(s); const a=mx.clipAction(clip); a.play();
   const fps=30, N=Math.max(2,Math.round(clip.duration*fps)+1), times=[]; const qv={}, pv=[]; for(const k of ORD) qv[k]=[];
   const k2=tgtHipY/srcHipY; const hp=[];
-  for(let i=0;i<N;i++){ const t=Math.min(clip.duration,i/fps); times.push(t); mx.setTime(t); s.updateMatrixWorld(true);
+  for(let i=0;i<N;i++){ const t=Math.min(clip.duration,i/fps); times.push(t); mx.setTime(Math.min(t,clip.duration-1e-3)); s.updateMatrixWorld(true);
    for(const k of ORD){ const tB=tb[MAP[k]]; const Wt=wq(sb[k]).multiply(Qs0[k].clone().invert()).multiply(Qt0[k]); const pw=wq(tB.parent); tB.quaternion.copy(pw.invert().multiply(Wt)); tB.updateMatrixWorld(true); qv[k].push(...tB.quaternion.toArray()) }
    hp.push(wp(sb.Hips)) }
   // hips: vertical bob and sway scaled to the hero; travel removed (in place), measured as the clip's speed

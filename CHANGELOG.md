@@ -1,5 +1,8 @@
 # Dead Man's Hand Changelog
 
+## Overhaul Prototype (proto/) 0.15.0 — 2026-12-20 · Review 2 Fixes
+Dead men stay down: the death animations' last frame snapped back to standing, so men got up and blinked out on their feet (the flicker). The Balcony stop is gone, so nobody appears upstairs out of nowhere; the stage runs Behind The Bar, The Floor, Out The Batwings, Main Street, The Bank. The badly rigged Pinkerton is replaced by the Heavy. The street doors are real panelled doors with frames and handles. Main Street is fuller: a stagecoach, crates, hay, a second horse and a back row of buildings, all from models already loaded. Men coming out of the bank stop in the clear lane between the porch benches and rails. A man hit while throwing dynamite gets his pistol back.
+
 ## Overhaul Prototype (proto/) 0.14.0 — 2026-12-20 · Real Hands
 Every outlaw is re-rigged through Mixamo's auto-rigger, so their hands have real fingers. Gun hands close round the revolver's handle, the support hand cups under it, and fingers move in the hit, death and react animations. All seven outlaws went through one Blender clean-up so they match on screen: the rougher four were smoothed up to the same detail as the rest, with smooth shading and the same texture size. The dynamite throw is now Mixamo's overhand throw.
 

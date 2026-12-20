@@ -15,7 +15,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-const VERSION = '0.14.0';
+const VERSION = '0.15.0';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -158,10 +158,24 @@ async function place(name, o) {
 
 /* a real door over a dark doorway, facing +z; it swings open (toward +z) just before a man whose 'doors' entry starts at it steps out */
 const holeM = new THREE.MeshBasicMaterial({ color: 0x0a0705 });
-function addDoor(cx, y0, y1, w, z, leafM) {
-  const h = y1 - y0, hole = new THREE.Mesh(new THREE.PlaneGeometry(w, h), holeM); hole.position.set(cx, y0 + h / 2, z + 0.012); scene.add(hole);
-  const piv = new THREE.Group(); piv.position.set(cx - w / 2, 0, z + 0.04);
-  const leaf = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.05), leafM); leaf.position.set(w / 2, y0 + h / 2, 0); leaf.castShadow = false; piv.add(leaf); scene.add(piv);
+const doorCasingM = new THREE.MeshStandardMaterial({ color: 0xc9b48e, roughness: 0.8 }), doorPanelM = new THREE.MeshStandardMaterial({ color: 0x4a2f1d, roughness: 0.75 }),
+  doorKnobM = new THREE.MeshStandardMaterial({ color: 0xb08a3a, roughness: 0.35, metalness: 0.8 });
+function addDoor(cx, y0, y1, w, z, leafM, M = { cas: doorCasingM, pnl: doorPanelM, knob: doorKnobM }) {
+  /* Review 2 (Jacob: broken door texture, door looks bad): a dark recess, a painted casing over the seam with the building, and a
+     panelled leaf with rails, stiles and a handle instead of a flat plank slab */
+  const h = y1 - y0, hole = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.06, h + 0.04), holeM); hole.position.set(cx, y0 + h / 2, z + 0.012); scene.add(hole);
+  const cas = M.cas, t = 0.1;
+  for (const [bw, bh, x, y] of [[t, h + t, cx - w / 2 - t / 2 + 0.02, y0 + (h + t) / 2], [t, h + t, cx + w / 2 + t / 2 - 0.02, y0 + (h + t) / 2], [w + 2 * t, t, cx, y1 + t / 2 - 0.01]]) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.07), cas); m.position.set(x, y, z + 0.05); scene.add(m); }
+  const piv = new THREE.Group(); piv.position.set(cx - w / 2 + 0.01, 0, z + 0.04);
+  const lw = w - 0.02, leaf = new THREE.Group(); leaf.position.set(lw / 2, y0 + h / 2, 0);
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(lw, h - 0.01, 0.045), leafM); leaf.add(slab);
+  /* four sunk panels framed by raised rails and stiles */
+  const pw = lw * 0.34, ph = (h - 0.36) / 2;
+  for (const px of [-lw * 0.22, lw * 0.22]) for (const py of [ph / 2 + 0.06, -ph / 2 - 0.06]) {
+    const pnl = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, 0.012), M.pnl); pnl.position.set(px, py, 0.026); leaf.add(pnl); }
+  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), M.knob); knob.position.set(lw * 0.4, -0.05, 0.05); leaf.add(knob);
+  piv.add(leaf); scene.add(piv);
   streetDoors.push({ piv, cx, z, y: y0, open: 0 });
 }
 
@@ -288,8 +302,8 @@ function buildStreet(plankM, trimM) {
   add(18, 0.2, 0.12, trimM, 0, 3.0, z0 - 2.3);
   /* the street buildings' doors are painted on, so men had nothing to come out of: each gets a real door leaf over a dark doorway.
      A door swings open just before its man steps out (positions measured by raycasting the models' doorways). */
-  const leafM = new THREE.MeshStandardMaterial({ map: tex('planks_col', true, [0.6, 1.2]), color: 0x6b4a32, roughness: 0.85 }); moonlit(leafM, 0.35);
-  for (const [cx, y0, y1, w, z] of [[-9.5, 0.48, 2.27, 0.98, -28.85], [0.56, 0.33, 2.1, 1.13, -29.55], [9.0, 0.25, 2.6, 1.2, -29.2]]) addDoor(cx, y0, y1, w, z, leafM);
+  const leafM = new THREE.MeshStandardMaterial({ map: tex('planks_col', true, [0.35, 0.8]), color: 0x8a5d3b, roughness: 0.8 }); moonlit(leafM, 0.35); const outM = { cas: moonlit(doorCasingM.clone(), 0.06), pnl: doorPanelM.clone(), knob: doorKnobM.clone() }; outM.pnl.map = leafM.map; outM.pnl.color = new THREE.Color(0x5a3a24);   /* plain colours take the moonlight tint as purple: keep it faint */
+  for (const [cx, y0, y1, w, z] of [[-9.5, 0.48, 2.27, 0.98, -28.85], [0.56, 0.33, 2.1, 1.13, -29.55], [9.0, 0.25, 2.6, 1.2, -29.2]]) addDoor(cx, y0, y1, w, z, leafM, outM);
   /* alleys past the side windows: the neighbours' plank walls */
   const sideM = new THREE.MeshStandardMaterial({ map: tex('boards_col', true, [5, 3]), color: 0x6e5a4a, roughness: 0.9 }); moonlit(sideM, 0.3);
   for (const [x, ry] of [[x0 - 2.6, Math.PI / 2], [x1 + 2.6, -Math.PI / 2]]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(16, 6.5), sideM); w.rotation.y = ry; w.position.set(x, 3.2, z0 + 7); scene.add(w); solids.push(w); }
@@ -345,6 +359,16 @@ async function dressRoom() {
     /* Main Street cover for the street stops (outlaws rise from behind these) */
     ['covered_wagon', { h: 2.7, out: 0.45, x: -5.6, z: -23.6, ry: 1.45 }], ['hay_bales', { h: 1.0, out: 0.45, x: 3.0, z: -22.0, ry: 0.2 }],
     ['barrels', { h: 1.1, out: 0.45, x: -3.4, z: -27.2, ry: 0.6 }], ['crates', { h: 1.4, out: 0.45, x: 6.2, z: -25.8, ry: -0.3 }],
+    /* Review 2 (Jacob: empty street, big open space): a fuller town from models already loaded (shared geometry, ~20 more draws).
+       Kept off the men's paths and the townsfolk's run lanes (z -24.6 and -26.2). */
+    ['stagecoach', { h: 2.6, out: 0.45, x: -10.8, z: -21.2, ry: 1.25 }], ['hay_bales', { h: 0.9, out: 0.45, x: -7.6, z: -20.4, ry: 1.1 }],
+    ['barrels', { h: 1.0, out: 0.45, x: -8.3, z: -19.2, ry: 2.0 }], ['crates', { h: 1.1, out: 0.45, x: -6.9, z: -18.9, ry: 0.5 }],
+    ['water_trough', { h: 0.7, out: 0.45, x: -12.6, z: -27.8, ry: 0 }], ['barrels', { h: 1.1, out: 0.45, x: 12.4, z: -28.4, ry: 1.0 }],
+    ['hitching_post', { h: 1.1, out: 0.45, x: 11.0, z: -21.6, ry: 0 }], ['horse', { h: 1.75, out: 0.45, x: 11.4, z: -22.6, ry: -Math.PI / 2 }],
+    ['general_store', { h: 5.4, out: 0.45, x: -18.6, z: -30.0, ry: -1.25 }], ['sheriff_office', { h: 4.8, out: 0.45, x: 19.5, z: -29.4, ry: 1.25 }],   /* side-on: no second set of signs */
+    ['general_store', { h: 5.8, out: 0.45, x: 6.0, z: -41.0, ry: 1.5 }], ['sheriff_office', { h: 5.0, out: 0.45, x: -6.5, z: -40.0, ry: -1.5 }],
+    ['outhouse', { h: 2.4, out: 0.45, x: 5.6, z: -34.0, ry: 0.3 }], ['telegraph_pole', { h: 6.5, out: 0.45, x: 4.8, z: -36.5, ry: 0.1 }],
+    ['cactus', { h: 2.0, out: 0.45, x: -13, z: -44, ry: 0.5 }], ['cactus', { h: 2.6, out: 0.45, x: 12, z: -47, ry: 2.4 }], ['water_tower', { h: 9, out: 0.45, x: -22, z: -48, ry: 1.2 }],
   ];
   for (const [n, o] of LAYOUT) {
     const p = await place(n, o);
@@ -406,6 +430,9 @@ async function makeMan(file) {
   const gltf = await loadGLB(file); const g = skClone(gltf.scene); prep(g, true);
   const bones = {}; g.traverse(o => { if (o.isBone) bones[o.name] = o; });
   const clips = [...(await Promise.all((file === 'sharpshooter' ? ['react'] : bones.RightHandIndex1 ? ['pistol', 'mpistol', 'hit', 'react', 'death', 'throw'] : ['pistol', 'mpistol', 'hit', 'react', 'death']).map(k => k === 'pistol' && ANIM_FROM[file] ? animJSON(ANIM_FROM[file], k).then(cs => cs.map(c => { const n = c.clone(), hy = bones.Hips.position.y; for (const t of n.tracks) if (t.name === 'Hips.position') { const sc = hy / t.values[1]; for (let i = 1; i < t.values.length; i += 3) t.values[i] *= sc; } return n; })) : animJSON(file, k)))).flat(), ...gltf.animations.filter(c => /^(Run|Crouch Pull and Throw|Walk)$/.test(c.name)).map(c => c.clone())];
+  /* one-shot clips (deaths, reacts, throws) were sampled with the last key wrapped round to frame 0, so a dead man stood back up
+     when his clip ended (Jacob, Review 2): hold the second-last key instead */
+  for (const c of clips) if (/Death|React|Throw|Hit|To Crouch/.test(c.name)) for (const t of c.tracks) { const n = t.times.length, w = t.values.length / n; if (n > 2) for (let k = 0; k < w; k++) t.values[(n - 1) * w + k] = t.values[(n - 2) * w + k]; }
   for (const c of clips) if (/Walk|Run|Idle|Aim|Kneeling/.test(c.name)) for (const t of c.tracks) if (t.name === 'Hips.position') { const v = t.values; for (let k = 0; k < v.length; k += 3) { v[k] = v[0]; v[k + 2] = v[2]; } }
   const mixer = new THREE.AnimationMixer(g); const act = {};
   for (const c of clips) act[c.name] = mixer.clipAction(c);
@@ -477,17 +504,7 @@ const AREAS = [
       { file: 'pinkerton_heavy', at: 7.2, enter: 'doors', from: [0, -14.7], to: [1.0, -11.5] },
       { file: 'outlaw', at: 8.0, enter: 'rise', from: [-4.75, -8.95] },
     ] },
-  { name: 'The Balcony', pos: [3.4, 1.64, -7.4], look: [0, 2.6, -13.2],
-    rail: [[4.6, 1.64, -3.0], [4.85, 1.66, -5.3], [3.4, 1.64, -7.4]], lookRail: [[-3.0, 1.25, -11], [2, 1.9, -12], [0, 2.6, -13.2]], railTime: 1.3,
-    wave: [
-      { file: 'deputy', at: 1.2, enter: 'throw', from: [-3.0, -13.55], y: 3.02 },   /* crouched behind the balcony barrels */
-      { file: 'pinkerton', at: 1.8, enter: 'doors', from: [0.9, -13.85], to: [1.5, -13.25], y: 3.02 },
-      { file: 'old_gunslinger', at: 3.9, enter: 'doors', from: [-5.2, -13.85], to: [-4.5, -13.25], y: 3.02 },
-      { file: 'sheriff', at: 3.4, enter: 'doors', from: [0, -14.7], to: [0.3, -11.0] },
-      { file: 'pinkerton', at: 4.6, enter: 'step', from: [7.8, -9.3], to: [2.0, -11.4] },
-      { file: 'young_outlaw', at: 5.4, enter: 'doors', from: [4.6, -13.85], to: [3.9, -13.25], y: 3.02 },
-      { file: 'pinkerton_heavy', at: 6.4, enter: 'doors', from: [0, -14.7], to: [-1.4, -11.2] },
-    ] },
+  /* The Balcony stop is gone (Jacob, Review 2): men upstairs seemed to come from nowhere. The balcony stays as scenery. */
   /* Main Street: out through the batwings, down the street to the bank (stage lengthened 20 Dec 2026) */
   { name: 'Out The Batwings', pos: [0, 1.64, -19.0], look: [0, 1.45, -30], drift: [0.5, 1.64, -20.4], driftT: 10,
     rail: [[3.4, 1.64, -7.4], [1.2, 1.64, -10.5], [0, 1.64, -13.0], [0, 1.64, -14.8], [0, 1.64, -16.8], [0, 1.64, -19.0]], lookRail: [[0, 2.6, -13.2], [0, 1.6, -16], [0, 1.5, -25], [0, 1.45, -30]], railTime: 2.5,
@@ -506,10 +523,10 @@ const AREAS = [
     rail: [[0, 1.64, -19.0], [-1.0, 1.64, -21.0], [-0.8, 1.64, -22.8]], lookRail: [[0, 1.45, -30], [2, 1.5, -29.5], [3, 1.6, -29]], railTime: 1.4,
     wave: [
       { file: 'deputy', at: 0.7, enter: 'rise', from: [6.2, -26.7] },
-      { file: 'outlaw', at: 1.6, enter: 'doors', from: [0.56, -29.4], to: [1.2, -28.2] },
+      { file: 'outlaw', at: 1.6, enter: 'doors', from: [0.56, -29.4], to: [1.0, -27.6] },
       { file: 'pinkerton', at: 3.0, enter: 'step', from: [14, -26], to: [5.6, -27.0], quick: true },
       { file: 'deputy', at: 4.4, enter: 'throw', from: [8.0, -28.6] },
-      { file: 'outlaw', at: 5.6, enter: 'doors', from: [0.56, -29.4], to: [-0.6, -28.4] },
+      { file: 'outlaw', at: 5.6, enter: 'doors', from: [0.56, -29.4], to: [-0.2, -27.4] },
       { file: 'pinkerton_heavy', at: 6.8, enter: 'doors', from: [9.0, -29.05], to: [7.6, -27.2] },
       { file: 'outlaw', at: 8.0, enter: 'rise', from: [6.2, -26.7] },
     ] },
@@ -520,16 +537,16 @@ const AREAS = [
       { file: 'pinkerton', at: 1.4, enter: 'rise', from: [-3.4, -28.1] },
       { file: 'sharpshooter', at: 3.2, enter: 'run', from: [-12, -26.2], to: [12, -26.2] },
       { file: 'deputy', at: 2.4, enter: 'step', from: [5.8, -31.0], to: [4.2, -28.6] },   /* out of the alley between the bank and the jail */
-      { file: 'sheriff', at: 4.0, enter: 'doors', from: [0.56, -29.4], to: [2.2, -28.4] },
+      { file: 'sheriff', at: 4.0, enter: 'doors', from: [0.56, -29.4], to: [1.0, -27.5] },
       { file: 'outlaw', at: 5.0, enter: 'throw', from: [-2.2, -29.0] },
-      { file: 'pinkerton', at: 6.2, enter: 'doors', from: [0.56, -29.4], to: [-1.2, -28.4] },
+      { file: 'pinkerton', at: 6.2, enter: 'doors', from: [0.56, -29.4], to: [-0.1, -27.7] },
       { file: 'young_outlaw', at: 5.6, enter: 'step', from: [-4.6, -31.5], to: [-2.8, -28.9] },
-      { file: 'pinkerton_heavy', at: 7.4, enter: 'doors', from: [0.56, -29.4], to: [1.6, -28.2] },
+      { file: 'pinkerton_heavy', at: 7.4, enter: 'doors', from: [0.56, -29.4], to: [1.2, -28.75] },   /* porch stops kept in the clear lane between the benches and rails (Jacob: clipping) */
     ] },
 ];
 function spawn(e, w) {
   e.w = w; e.state = 'wait'; e.t = 0; e.ring = 0; e.alive = true; e.armed = w.enter !== 'run'; e.hostile = w.enter !== 'run'; e.hits = 0; e.g.visible = false;
-  e.losAt = -9; e.juggle = 0; e.fl = null; e.vy = 0; e.lift = 0; e.hatGone = false; e.gaveUp = false; e.threw = false; e.fired = false; e.area = game.area;
+  e.losAt = -9; e.vt = 0; e.juggle = 0; e.fl = null; e.vy = 0; e.lift = 0; e.hatGone = false; e.gaveUp = false; e.threw = false; e.fired = false; e.area = game.area;
   if (e.gun.parent !== e.holder) e.holder.add(e.gun);
   e.gun.position.set(0, 0.07, 0.02); e.gun.rotation.set(0, Math.PI, 0); e.gun.visible = e.armed;
   e.g.position.set(w.from[0], w.y || 0, w.from[1]); faceUs(e, 1);
@@ -651,6 +668,7 @@ function updateEnemy(e, dt) {
       break; }
     case 'settle':
       faceUs(e, Math.min(1, dt * 6));
+      if (e.armed && !e.gun.visible && e.gun.parent === e.holder) e.gun.visible = true;   /* hit mid-throw: the pistol comes back out */
       if (e.t > (w.quick ? 0.15 : 0.45) && ringsActive() < T.maxRings && !game.rail && inView(e)) startAim(e);
       /* safety net: a man with no clear shot for 3 s ducks away and counts as gone, so an area can never stall */
       else if (!game.rail && e.t > 3 && !inView(e)) { e.state = 'off'; e.g.visible = false; e.alive = false; checkClear(); }
@@ -662,6 +680,7 @@ function updateEnemy(e, dt) {
       break;
     case 'recover':
       faceUs(e, Math.min(1, dt * 6));
+      if (e.armed && !e.gun.visible && e.gun.parent === e.holder) e.gun.visible = true;
       if (e.t > e.wait && ringsActive() < T.maxRings && inView(e)) startAim(e);
       else if (!game.rail && e.t > e.wait + 3 && !inView(e)) { e.state = 'off'; e.g.visible = false; e.alive = false; checkClear(); }   /* same safety net as settle: never stall an area */
       break;
@@ -677,7 +696,8 @@ function updateEnemy(e, dt) {
       break;
     case 'dead':
       /* like the arcade: the body lies a moment, blinks, and is gone */
-      if (e.t > 3.0) vanish(e, e.t - 3.0);
+      /* the blink-out waits until he is down: a man shot again while falling restarts his death clip */
+      if (e.t > 3.0 && (!e.cur || e.cur.paused || e.t > 6)) { e.vt = (e.vt || 0) + dt; vanish(e, e.vt); }
       break;
   }
   e.mixer.update(dt); applyFlinch(e, dt);
@@ -1275,6 +1295,9 @@ function arcadeize(root) { root.traverse(o => { if (!o.isMesh || !o.material) re
 async function boot() {
   resize(); addEventListener('resize', resize);
   buildRoom(); makeMotes(); for (const L of flashPool) scene.add(L); scene.add(headlight);
+  /* the first Pinkerton's Mixamo rig came out broken twice (fused fingers, bad skinning: Jacob "all messed up"): the Heavy, the
+     other Pinkerton, takes his places */
+  for (const a of AREAS) for (const w of a.wave) if (w.file === 'pinkerton') w.file = 'pinkerton_heavy';
   // the pool: as many of each man as any one area needs
   const need = {}; for (const a of AREAS) { const c = {}; for (const w of a.wave) c[w.file] = (c[w.file] || 0) + 1; for (const f in c) need[f] = Math.max(need[f] || 0, c[f]); }
   const jobs = []; for (const f in need) for (let i = 0; i < need[f]; i++) jobs.push(makeMan(f));
