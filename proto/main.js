@@ -15,7 +15,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-const VERSION = '0.10.0';
+const VERSION = '0.11.0';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -175,7 +175,7 @@ function startMusic() {
 }
 
 // ---------- the room: the Gilded Spur at night ----------
-const breakables = [], solids = [], lampLights = [], doors = [], panes = [];
+const breakables = [], solids = [], lampLights = [], doors = [], streetDoors = [], panes = [];
 const ROOM = { x0: -7, x1: 7, z0: -14, z1: 1.6, h: 4.8 };
 function buildRoom() {
   const { x0, x1, z0, z1, h } = ROOM, W = x1 - x0, D = z1 - z0;
@@ -229,7 +229,7 @@ function buildRoom() {
   }
   buildStreet(plankM, trimM);
   const moon = new THREE.SpotLight(0x8fb0f0, 60, 26, 0.6, 0.6, 1.1); moon.position.set(-3.5, 5.5, z0 - 4); moon.target.position.set(-1, 0, -7);
-  moon.castShadow = true; moon.shadow.mapSize.setScalar(PC ? 4096 : 1024); moon.shadow.bias = -0.0004; scene.add(moon, moon.target);
+  moon.castShadow = true; moon.shadow.mapSize.setScalar(PC ? 2048 : 1024); moon.shadow.bias = -0.0004; scene.add(moon, moon.target);
   for (const [x, z, ry] of [[x0 + 2.5, z0 + 0.2, 0], [x0 + 11.5, z0 + 0.2, 0], [x0 + 0.2, z0 + 7.0, Math.PI / 2]]) shaft(x, z, ry);
   lightPool(new THREE.Vector3(0.2, 0, -6.5), UP, 3.4, 0xffb060, 0.28);   /* under the big hanging lamp */
   lightPool(new THREE.Vector3(0.2, h - 0.01, -6.5), UP.clone().negate(), 1.6, 0xffc27a, 0.3);
@@ -274,6 +274,16 @@ function buildStreet(plankM, trimM) {
   for (const x of [-8, -3.2, 3.2, 8]) add(0.18, 3.1, 0.18, postM, x, 1.55, z0 - 2.25);
   add(18, 0.12, 2.5, moonlit(plankM([9, 1.2]), 0.2), 0, 3.15, z0 - 1.2);
   add(18, 0.2, 0.12, trimM, 0, 3.0, z0 - 2.3);
+  /* the street buildings' doors are painted on, so men had nothing to come out of: each gets a real door leaf over a dark doorway.
+     A door swings open just before its man steps out (positions measured by raycasting the models' doorways). */
+  const leafM = new THREE.MeshStandardMaterial({ map: tex('planks_col', true, [0.6, 1.2]), color: 0x6b4a32, roughness: 0.85 }); moonlit(leafM, 0.35);
+  const holeM = new THREE.MeshBasicMaterial({ color: 0x0a0705 });
+  for (const [cx, y0, y1, w, z] of [[-9.5, 0.48, 2.27, 0.98, -28.85], [0.56, 0.33, 2.1, 1.13, -29.55], [9.0, 0.25, 2.6, 1.2, -29.2]]) {
+    const h = y1 - y0, hole = new THREE.Mesh(new THREE.PlaneGeometry(w, h), holeM); hole.position.set(cx, y0 + h / 2, z + 0.012); scene.add(hole);
+    const piv = new THREE.Group(); piv.position.set(cx - w / 2, 0, z + 0.04);
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.05), leafM); leaf.position.set(w / 2, y0 + h / 2, 0); leaf.castShadow = false; piv.add(leaf); scene.add(piv);
+    streetDoors.push({ piv, cx, z, open: 0 });
+  }
   /* alleys past the side windows: the neighbours' plank walls */
   const sideM = new THREE.MeshStandardMaterial({ map: tex('boards_col', true, [5, 3]), color: 0x6e5a4a, roughness: 0.9 }); moonlit(sideM, 0.3);
   for (const [x, ry] of [[x0 - 2.6, Math.PI / 2], [x1 + 2.6, -Math.PI / 2]]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(16, 6.5), sideM); w.rotation.y = ry; w.position.set(x, 3.2, z0 + 7); scene.add(w); solids.push(w); }
@@ -338,7 +348,7 @@ async function dressRoom() {
       breakables.push(b);
     } else solidify(p);
   }
-  const key = new THREE.PointLight(0xffb36b, 30, 16, 1.6); key.position.set(0.2, 3.7, -6.5); key.castShadow = true; key.shadow.mapSize.setScalar(PC ? 4096 : 1024); key.shadow.bias = -0.002; key.shadow.radius = 4; scene.add(key);
+  const key = new THREE.PointLight(0xffb36b, 30, 16, 1.6); key.position.set(0.2, 3.7, -6.5); key.castShadow = true; key.shadow.mapSize.setScalar(1024);   /* a point light's shadow is 6 faces packed 4x2: 4096 here meant a 16384x8192 map (~0.5 GB) */ key.shadow.bias = -0.002; key.shadow.radius = 4; scene.add(key);
   const fill = new THREE.PointLight(0xff9a55, 2.5, 7, 2); fill.position.set(0, 3.4, 1.2); scene.add(fill);
   scene.add(new THREE.HemisphereLight(0x7a8cb0, 0x2a1810, 1.0));
   // the room is lit for the lawmen: a cool rim from the street side and a soft warm front light, so every man reads
@@ -441,36 +451,36 @@ const AREAS = [
     rail: [[3.4, 1.64, -7.4], [1.2, 1.64, -10.5], [0, 1.64, -13.0], [0, 1.64, -14.8], [0, 1.64, -16.8], [0, 1.64, -19.0]], lookRail: [[0, 2.6, -13.2], [0, 1.6, -16], [0, 1.5, -25], [0, 1.45, -30]], railTime: 2.5,
     wave: [
       { file: 'outlaw', at: 0.6, enter: 'rise', from: [3.0, -22.9] },
-      { file: 'deputy', at: 1.8, enter: 'doors', from: [-9.5, -29.6], to: [-1.6, -27.6] },   /* stops in the open, not behind the wagon */
+      { file: 'deputy', at: 1.8, enter: 'doors', from: [-9.5, -28.7], to: [-1.6, -27.6] },   /* stops in the open, not behind the wagon */
       { file: 'pinkerton', at: 3.2, enter: 'rise', from: [-3.4, -28.1] },
       { file: 'sharpshooter', at: 4.0, enter: 'run', from: [-16, -24.6], to: [16, -24.6] },
       { file: 'outlaw', at: 5.2, enter: 'throw', from: [-2.8, -24.9] },   /* at the wagon's end, not behind it: he must be shootable */
-      { file: 'sheriff', at: 6.4, enter: 'doors', from: [9.6, -29.4], to: [7.4, -26.8] },
+      { file: 'sheriff', at: 6.4, enter: 'doors', from: [9.0, -29.05], to: [7.4, -26.8] },
     ] },
   { name: 'Main Street', pos: [-0.8, 1.64, -22.8], look: [3, 1.6, -29],
     rail: [[0, 1.64, -19.0], [-1.0, 1.64, -21.0], [-0.8, 1.64, -22.8]], lookRail: [[0, 1.45, -30], [2, 1.5, -29.5], [3, 1.6, -29]], railTime: 1.4,
     wave: [
       { file: 'deputy', at: 0.7, enter: 'rise', from: [6.2, -26.7] },
-      { file: 'outlaw', at: 1.6, enter: 'doors', from: [0.6, -30.5], to: [1.2, -28.2] },
+      { file: 'outlaw', at: 1.6, enter: 'doors', from: [0.56, -29.4], to: [1.2, -28.2] },
       { file: 'pinkerton', at: 3.0, enter: 'step', from: [14, -26], to: [8.5, -25], quick: true },
       { file: 'deputy', at: 4.4, enter: 'throw', from: [8.0, -28.6] },
-      { file: 'outlaw', at: 5.6, enter: 'doors', from: [0.6, -30.5], to: [-0.6, -28.4] },
+      { file: 'outlaw', at: 5.6, enter: 'doors', from: [0.56, -29.4], to: [-0.6, -28.4] },
     ] },
   { name: 'The Bank', pos: [0.4, 1.64, -24.2], look: [0.6, 2.0, -31],
     rail: [[-0.8, 1.64, -22.8], [0.4, 1.64, -24.2]], lookRail: [[3, 1.6, -29], [1.5, 1.8, -30], [0.6, 2.0, -31]], railTime: 1.3,
     wave: [
-      { file: 'outlaw', at: 0.6, enter: 'doors', from: [0.6, -30.5], to: [0.6, -28.6] },
+      { file: 'outlaw', at: 0.6, enter: 'doors', from: [0.56, -29.4], to: [0.6, -28.6] },
       { file: 'pinkerton', at: 1.4, enter: 'rise', from: [-3.4, -28.1] },
-      { file: 'deputy', at: 2.4, enter: 'step', from: [7.5, -30], to: [4.2, -28.6] },
+      { file: 'deputy', at: 2.4, enter: 'step', from: [5.8, -31.0], to: [4.2, -28.6] },   /* out of the alley between the bank and the jail */
       { file: 'sharpshooter', at: 3.2, enter: 'run', from: [-12, -26.2], to: [12, -26.2] },
-      { file: 'sheriff', at: 4.0, enter: 'doors', from: [0.6, -30.5], to: [2.2, -28.4] },
+      { file: 'sheriff', at: 4.0, enter: 'doors', from: [0.56, -29.4], to: [2.2, -28.4] },
       { file: 'outlaw', at: 5.0, enter: 'throw', from: [-2.2, -29.0] },
-      { file: 'pinkerton', at: 6.2, enter: 'doors', from: [0.6, -30.5], to: [-1.2, -28.4] },
+      { file: 'pinkerton', at: 6.2, enter: 'doors', from: [0.56, -29.4], to: [-1.2, -28.4] },
     ] },
 ];
 function spawn(e, w) {
   e.w = w; e.state = 'wait'; e.t = 0; e.ring = 0; e.alive = true; e.armed = w.enter !== 'run'; e.hostile = w.enter !== 'run'; e.hits = 0; e.g.visible = false;
-  e.juggle = 0; e.fl = null; e.vy = 0; e.lift = 0; e.hatGone = false; e.gaveUp = false; e.threw = false; e.fired = false; e.area = game.area;
+  e.losAt = -9; e.juggle = 0; e.fl = null; e.vy = 0; e.lift = 0; e.hatGone = false; e.gaveUp = false; e.threw = false; e.fired = false; e.area = game.area;
   if (e.gun.parent !== e.holder) e.holder.add(e.gun);
   e.gun.position.set(0, 0.07, 0.02); e.gun.rotation.set(0, Math.PI, 0); e.gun.visible = e.armed;
   e.g.position.set(w.from[0], w.y || 0, w.from[1]); faceUs(e, 1);
@@ -517,10 +527,24 @@ function gripGun(e) {
 }
 // fairness (Virtua Cop's rule): nobody starts a shot at you from outside the frame
 const losRay = new THREE.Raycaster();
+/* nearest solid along a ray, testing props nearest-first and stopping at the first real hit.
+   intersectObjects tested every triangle of everything the ray passed (bank, jail and store through the saloon wall): ~10 ms per shot indoors. */
+const _sb = new THREE.Box3(), _sp = new THREE.Vector3(), _sc = [], _sh = [];
+function nearestSolid(rc, filter) {
+  _sc.length = 0; const o = rc.ray.origin;
+  for (const m of solids) { const g = m.geometry; if (!g) continue; if (!g.boundingBox) g.computeBoundingBox(); _sb.copy(g.boundingBox).applyMatrix4(m.matrixWorld);
+    let dd; if (_sb.containsPoint(o)) dd = 0; else { if (!rc.ray.intersectBox(_sb, _sp)) continue; dd = _sp.distanceTo(o); } if (dd <= rc.far) _sc.push([dd, m]); }
+  _sc.sort((a, b) => a[0] - b[0]);
+  let best = null;
+  for (const [dd, m] of _sc) { if (best && dd > best.distance) break; _sh.length = 0; m.raycast(rc, _sh); for (const h of _sh) if ((!filter || filter(h)) && (!best || h.distance < best.distance)) best = h; }
+  return best;
+}
 /* on screen AND a clear shot at his chest: a man never raises his sight from where the player can't hit him (Virtua Cop rule: every shooter is shootable) */
-function clearTo(w) { const d = w.clone().sub(camera.position), L = d.length(); losRay.set(camera.position, d.divideScalar(L)); losRay.far = L - 0.3; return losRay.intersectObjects(solids, false).length === 0; }
+function clearTo(w) { const d = w.clone().sub(camera.position), L = d.length(); losRay.set(camera.position, d.divideScalar(L)); losRay.far = L - 0.3; return nearestSolid(losRay) === null; }
 function inView(e) { const w = e.bones.Spine02.getWorldPosition(new THREE.Vector3()), c = w.clone().project(camera); if (!(c.z < 1 && Math.abs(c.x) < 0.88 && Math.abs(c.y) < 0.9)) return false;
-  return clearTo(w) || clearTo(e.bones.Head.getWorldPosition(new THREE.Vector3())); }
+  /* the clear-shot ray tests every prop triangle: run it 5 times a second per man, not every frame (it caused 10-15 ms stutters in the saloon) */
+  if (game.t - (e.losAt ?? -9) < 0.2) return e.los; e.losAt = game.t;
+  return (e.los = clearTo(w) || clearTo(e.bones.Head.getWorldPosition(new THREE.Vector3()))); }
 function ringsActive() { return men.filter(e => e.alive && e.state === 'aim').length; }
 function startAim(e) { e.state = 'aim'; e.t = 0; e.ring = 0; e.ringTime = e.w.quick && !e.fired ? T.ring * 0.75 : T.ring; play(e, 'P Pistol Aim Neutral', { fade: 0.2 }); sfx('sa_cock', 0.55); }
 function vanish(e, k) { if (k > 0.8) { e.g.visible = false; e.state = 'off'; } else e.g.visible = Math.floor(k * 14) % 2 === 0; }
@@ -714,7 +738,7 @@ function resolveShot(r) {
     }
   }
   for (const b of breakables) { if (!b.alive) continue; const p = r.intersectBox(b.box, new THREE.Vector3()); if (p) consider(p.distanceTo(r.origin), { brk: b, point: p }); }
-  ray.far = 60; const hs = ray.intersectObjects(solids, false).filter(h => !(h.object.userData.clipY && h.point.y > h.object.userData.clipY));
+  ray.far = 60; const h0 = nearestSolid(ray, h => !(h.object.userData.clipY && h.point.y > h.object.userData.clipY)), hs = h0 ? [h0] : [];
   if (hs[0]) consider(hs[0].distance + 0.01, { point: hs[0].point, normal: hs[0].face ? hs[0].face.normal.clone().transformDirection(hs[0].object.matrixWorld) : new THREE.Vector3(0, 0, 1) });
   return best;
 }
@@ -1063,6 +1087,9 @@ function tick(dtReal) {
   player.invuln = Math.max(0, player.invuln - dt);
   for (const e of men) updateEnemy(e, dt);
   updateSticks(dt);
+  for (const d of streetDoors) { let want = 0; for (const e of men) { const w = e.w; if (!w || w.enter !== 'doors' || e.area !== game.area || Math.abs(w.from[0] - d.cx) > 0.8 || Math.abs(w.from[1] - d.z) > 0.8) continue;
+      if ((e.state === 'wait' && game.areaT > w.at - 0.35) || (e.state === 'walk' && e.t < 1.2)) want = 1; }
+    d.open = lerp(d.open, want, 1 - Math.exp(-dt * (want ? 10 : 2))); d.piv.rotation.y = -d.open * 1.55; }
   for (const d of doors) { let near = 0; for (const e of men) if (e.g.visible && Math.abs(e.g.position.z - ROOM.z0) < 1 && Math.abs(e.g.position.x - (d.piv.position.x + d.sd * 0.55)) < 1.6) near = 1; if (Math.abs(camera.position.z - ROOM.z0) < 3.2 && Math.abs(camera.position.x - (d.piv.position.x + d.sd * 0.55)) < 2) near = -1;   /* the camera pushes them outward on its way into the street */ d.open = lerp(d.open, near, 1 - Math.exp(-dt * (near ? 9 : 2.5))); d.piv.rotation.y = d.sd * (-0.12 - d.open * 1.2 + Math.sin(game.t * 7) * 0.05 * d.open); }
   for (const L of flashPool) { L.userData.t = Math.max(0, L.userData.t - dt); L.intensity = L.userData.t > 0 ? 30 * Math.min(1, L.userData.t / 0.07) : 0; }
   for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dt; const k = Math.min(1, f.t / f.life); f.up(f, k, dt); if (k >= 1 && !f.keep) { scene.remove(f.o); fx.splice(i, 1); } }
@@ -1152,7 +1179,9 @@ function arcadeMat(m) {
   if (!m || !m.isMeshStandardMaterial) return m;
   if (arcMatCache.has(m.uuid)) return arcMatCache.get(m.uuid);
   const tiled = m.map && (m.map.repeat.x > 1.5 || m.map.repeat.y > 1.5);
-  const n = new THREE.MeshLambertMaterial({ map: lowTex(m.map, tiled ? 256 : 96), color: m.color, emissive: m.emissive, emissiveMap: lowTex(m.emissiveMap, 128), emissiveIntensity: m.emissiveIntensity,
+  /* simple but CLEAN (Jacob, 20 Dec): keep the arcade lighting and colour, never shrink textures until signs and windows smear. PC keeps full detail up to 2048. */
+  const TX = PC ? 2048 : 512;
+  const n = new THREE.MeshLambertMaterial({ map: lowTex(m.map, TX), color: m.color, emissive: m.emissive, emissiveMap: lowTex(m.emissiveMap, TX), emissiveIntensity: m.emissiveIntensity,
     transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest, side: m.side, depthWrite: m.depthWrite, vertexColors: m.vertexColors, flatShading: ARCADE_FLAT, clippingPlanes: m.clippingPlanes, fog: m.fog });
   n.userData = m.userData; arcMatCache.set(m.uuid, n); return n;
 }
@@ -1190,9 +1219,11 @@ async function boot() {
   for (const f of fx) scene.remove(f.o); fx.length = 0;
   men.forEach(e => { e.g.visible = false; });
   renderer.shadowMap.needsUpdate = true;   /* draw the room's shadows once, now that it is all placed */
+  /* ...and do it NOW, behind the loading screen: on the first frame of the fight it compiled 4 shadow shaders and cost a 35 ms stutter */
+  renderer.render(scene, camera);
   startArea(0);
   $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 700);
-  window.__dm = { solids, breakables, sticks, tick, render, game, player, men, enemies: men, aim, setAim, shoot, reload, camera, renderer, AREAS, restart, ready: true };
+  window.__dm = { THREE, streetDoors, solids, breakables, sticks, tick, render, game, player, men, enemies: men, aim, setAim, shoot, reload, camera, renderer, AREAS, restart, ready: true };
   requestAnimationFrame(frame);
 }
 boot().catch(e => { $('load').innerHTML = 'Load Error<small>' + e.message + '</small>'; console.error(e); });

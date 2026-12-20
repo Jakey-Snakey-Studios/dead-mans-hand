@@ -1,5 +1,8 @@
 # Dead Man's Hand Changelog
 
+## Overhaul Prototype (proto/) 0.11.0 — 2026-12-20 · Smooth And Clean
+The saloon now plays as smoothly as the street: shots no longer cost a 10 ms hitch indoors, and the fight starts without a stutter. Textures stay simple but sharp, so the BANK, STORE and SHERIFF signs read. Men come out of the street buildings through real doors that swing open.
+
 ## Overhaul Prototype (proto/) 0.10.0 — 2026-12-20 · Main Street
 The stage carries on out through the batwing doors and down Main Street to the bank: 3 new stops, about 63 s of play instead of 26. Outlaws join the cast. Every shooter is shootable (no aiming from behind cover). No mid-stage hitch on the first look at the street.
 
