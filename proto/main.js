@@ -369,7 +369,7 @@ async function makeMan(file) {
   gun.scale.multiplyScalar(LEN / Math.max(gs.x, gs.y, gs.z)); gun.updateMatrixWorld(true);
   const bb = new THREE.Box3().setFromObject(gun), c = bb.getCenter(new THREE.Vector3());
   gun.position.sub(new THREE.Vector3(bb.max.x - GRIP * LEN, c.y, c.z));
-  const pivot = new THREE.Group(); pivot.add(gun); pivot.rotation.set(0, Math.PI, 0); pivot.position.set(0, 0.07, 0.02);
+  const pivot = new THREE.Group(); pivot.add(gun);
   const muzzle = new THREE.Object3D(); muzzle.position.set(-(1 - GRIP) * LEN, 0.03, 0); pivot.add(muzzle);
   const hand = bones.RightHand; g.updateMatrixWorld(true); const ws = new THREE.Vector3(); hand.getWorldScale(ws);
   const holder = new THREE.Group(); holder.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z); holder.add(pivot); hand.add(holder);
@@ -425,14 +425,40 @@ function spawn(e, w) {
 function faceUs(e, k) { const dx = camera.position.x - e.g.position.x, dz = camera.position.z - e.g.position.z; const want = Math.atan2(dx, dz); let d = want - e.g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); e.g.rotation.y += d * k; }
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion();
 // point the revolver at us: rotate the hand so the barrel lines up on the camera (the clips' aim is generic)
+/* Aim and grip from joint POSITIONS, never from bone rotations (Meshy hand bones point the wrong way: lesson from the Jacob character).
+   1) gun arm straightened toward the player, other arm lowered, weighted in while he aims;
+   2) the revolver set in world space every frame: barrel along the forearm (wrist minus elbow), top toward world up, handle in the palm. */
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _m4 = new THREE.Matrix4(), _m5 = new THREE.Matrix4();
+function pointBone(b, child, tgt, w) {
+  b.getWorldPosition(_a); child.getWorldPosition(_b);
+  const d0 = _b.sub(_a).normalize(), d1 = _c.copy(tgt).sub(_a).normalize();
+  _q.setFromUnitVectors(d0, d1).multiply(b.getWorldQuaternion(_q2));
+  b.quaternion.slerp(b.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(_q), w); b.updateMatrixWorld(true);
+}
 function aimGun(e, w) {
-  if (w <= 0 || !e.armed) return;
-  const H = e.bones.RightHand; e.g.updateMatrixWorld(true);
-  const hp = H.getWorldPosition(new THREE.Vector3()), mz = e.muzzle.getWorldPosition(new THREE.Vector3());
-  const d0 = mz.sub(hp).normalize(), d1 = camera.position.clone().add(new THREE.Vector3(0, -0.25, 0)).sub(hp).normalize();
-  _q.setFromUnitVectors(d0, d1).multiply(H.getWorldQuaternion(_q2));
-  const lq = H.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(_q);
-  H.quaternion.slerp(lq, w); H.updateMatrixWorld(true);
+  const B = e.bones; if (!B.RightArm || !B.RightForeArm || !B.RightHand) return;
+  e.g.updateMatrixWorld(true);
+  if (w > 0.001 && e.armed) {
+    const tgt = camera.position.clone().add(new THREE.Vector3(0, -0.2, 0));
+    pointBone(B.RightArm, B.RightForeArm, tgt, w); pointBone(B.RightForeArm, B.RightHand, tgt, w);
+    if (B.LeftArm && B.LeftForeArm && B.LeftHand) {
+      const fwd = e.g.getWorldDirection(new THREE.Vector3()), sh = B.LeftArm.getWorldPosition(new THREE.Vector3());
+      const down = sh.clone().add(new THREE.Vector3(0, -1, 0)).addScaledVector(fwd, 0.18);
+      pointBone(B.LeftArm, B.LeftForeArm, down, w); pointBone(B.LeftForeArm, B.LeftHand, down.addScaledVector(fwd, 0.25), w);
+    }
+  }
+  gripGun(e);
+}
+function gripGun(e) {
+  const pv = e.gun; if (pv.parent !== e.holder || !e.g.visible) return;
+  const W = e.bones.RightHand.getWorldPosition(new THREE.Vector3()), F = e.bones.RightForeArm.getWorldPosition(new THREE.Vector3());
+  const bar = W.clone().sub(F).normalize();
+  let up = new THREE.Vector3(0, 1, 0); up.addScaledVector(bar, -up.dot(bar)); if (up.lengthSq() < 1e-4) up = e.g.getWorldDirection(new THREE.Vector3()); up.normalize();
+  const x = bar.clone().negate(), z = new THREE.Vector3().crossVectors(x, up);
+  const palm = W.clone().addScaledVector(bar, 0.075).addScaledVector(up, 0.035);
+  _m4.makeBasis(x, up, z).setPosition(palm);
+  e.holder.updateMatrixWorld(true); _m5.copy(e.holder.matrixWorld).invert().multiply(_m4);
+  _m5.decompose(pv.position, pv.quaternion, pv.scale);
 }
 // fairness (Virtua Cop's rule): nobody starts a shot at you from outside the frame
 function inView(e) { const c = e.bones.Spine02.getWorldPosition(new THREE.Vector3()).project(camera); return c.z < 1 && Math.abs(c.x) < 0.88 && Math.abs(c.y) < 0.9; }
@@ -608,7 +634,8 @@ function resolveShot(r) {
       if ((zone === 'gun' || zone === 'hand') && (!e.armed || !e.gun.visible)) continue;
       if (zone === 'gun') { e.gun.getWorldPosition(_v); e.muzzle.getWorldPosition(_w); _s.center.copy(_v).lerp(_w, 0.45); }
       else { const b = e.bones[bone]; if (!b) continue; b.getWorldPosition(_s.center); _s.center.y += up; }
-      _s.radius = rad * (TOUCH ? 1.35 : 1);
+      /* generous hit areas (Jacob: easier to hit); the hat stays close so it doesn't steal headshots */
+      _s.radius = rad * (zone === 'hat' ? 1.1 : 1.3) * (TOUCH ? 1.3 : 1);
       const p = r.intersectSphere(_s, new THREE.Vector3()); if (p) consider(p.distanceTo(r.origin) - (zone === 'gun' || zone === 'hand' || zone === 'hat' ? 0.15 : 0), { enemy: e, zone: zone === 'hand' ? 'gun' : zone, point: p });
     }
   }
