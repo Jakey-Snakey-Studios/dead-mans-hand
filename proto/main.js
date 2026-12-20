@@ -15,7 +15,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-const VERSION = '0.9.0';
+const VERSION = '0.10.0';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -323,6 +323,9 @@ async function dressRoom() {
     ['telegraph_pole', { h: 6.5, out: 0.45, x: -6.2, z: -26.5, ry: 0.1 }], ['telegraph_pole', { h: 6.5, out: 0.45, x: 13, z: -26.5, ry: 0.1 }],
     ['water_tower', { h: 10, out: 0.45, x: 17, z: -42, ry: 0.6 }], ['cactus', { h: 2.4, out: 0.45, x: -18, z: -36, ry: 1 }], ['cactus', { h: 1.8, out: 0.45, x: 21, z: -30, ry: 2 }],
     ['lantern', { h: 0.45, x: -3.2, z: -16.0, y: 2.2, lamp: 0xff9a40, floorY: 0.15 }], ['lantern', { h: 0.45, x: 3.2, z: -16.0, y: 2.2, lamp: 0xff9a40, floorY: 0.15 }],
+    /* Main Street cover for the street stops (outlaws rise from behind these) */
+    ['covered_wagon', { h: 2.7, out: 0.45, x: -5.6, z: -23.6, ry: 1.45 }], ['hay_bales', { h: 1.0, out: 0.45, x: 3.0, z: -22.0, ry: 0.2 }],
+    ['barrels', { h: 1.1, out: 0.45, x: -3.4, z: -27.2, ry: 0.6 }], ['crates', { h: 1.4, out: 0.45, x: 6.2, z: -25.8, ry: -0.3 }],
   ];
   for (const [n, o] of LAYOUT) {
     const p = await place(n, o);
@@ -433,6 +436,37 @@ const AREAS = [
       { file: 'sheriff', at: 3.4, enter: 'doors', from: [0, -14.7], to: [0.3, -11.0] },
       { file: 'pinkerton', at: 4.6, enter: 'step', from: [7.8, -9.3], to: [2.0, -11.4] },
     ] },
+  /* Main Street: out through the batwings, down the street to the bank (stage lengthened 20 Dec 2026) */
+  { name: 'Out The Batwings', pos: [0, 1.64, -19.0], look: [0, 1.45, -30],
+    rail: [[3.4, 1.64, -7.4], [1.2, 1.64, -10.5], [0, 1.64, -13.0], [0, 1.64, -14.8], [0, 1.64, -16.8], [0, 1.64, -19.0]], lookRail: [[0, 2.6, -13.2], [0, 1.6, -16], [0, 1.5, -25], [0, 1.45, -30]], railTime: 2.5,
+    wave: [
+      { file: 'outlaw', at: 0.6, enter: 'rise', from: [3.0, -22.9] },
+      { file: 'deputy', at: 1.8, enter: 'doors', from: [-9.5, -29.6], to: [-1.6, -27.6] },   /* stops in the open, not behind the wagon */
+      { file: 'pinkerton', at: 3.2, enter: 'rise', from: [-3.4, -28.1] },
+      { file: 'sharpshooter', at: 4.0, enter: 'run', from: [-16, -24.6], to: [16, -24.6] },
+      { file: 'outlaw', at: 5.2, enter: 'throw', from: [-2.8, -24.9] },   /* at the wagon's end, not behind it: he must be shootable */
+      { file: 'sheriff', at: 6.4, enter: 'doors', from: [9.6, -29.4], to: [7.4, -26.8] },
+    ] },
+  { name: 'Main Street', pos: [-0.8, 1.64, -22.8], look: [3, 1.6, -29],
+    rail: [[0, 1.64, -19.0], [-1.0, 1.64, -21.0], [-0.8, 1.64, -22.8]], lookRail: [[0, 1.45, -30], [2, 1.5, -29.5], [3, 1.6, -29]], railTime: 1.4,
+    wave: [
+      { file: 'deputy', at: 0.7, enter: 'rise', from: [6.2, -26.7] },
+      { file: 'outlaw', at: 1.6, enter: 'doors', from: [0.6, -30.5], to: [1.2, -28.2] },
+      { file: 'pinkerton', at: 3.0, enter: 'step', from: [14, -26], to: [8.5, -25], quick: true },
+      { file: 'deputy', at: 4.4, enter: 'throw', from: [8.0, -28.6] },
+      { file: 'outlaw', at: 5.6, enter: 'doors', from: [0.6, -30.5], to: [-0.6, -28.4] },
+    ] },
+  { name: 'The Bank', pos: [0.4, 1.64, -24.2], look: [0.6, 2.0, -31],
+    rail: [[-0.8, 1.64, -22.8], [0.4, 1.64, -24.2]], lookRail: [[3, 1.6, -29], [1.5, 1.8, -30], [0.6, 2.0, -31]], railTime: 1.3,
+    wave: [
+      { file: 'outlaw', at: 0.6, enter: 'doors', from: [0.6, -30.5], to: [0.6, -28.6] },
+      { file: 'pinkerton', at: 1.4, enter: 'rise', from: [-3.4, -28.1] },
+      { file: 'deputy', at: 2.4, enter: 'step', from: [7.5, -30], to: [4.2, -28.6] },
+      { file: 'sharpshooter', at: 3.2, enter: 'run', from: [-12, -26.2], to: [12, -26.2] },
+      { file: 'sheriff', at: 4.0, enter: 'doors', from: [0.6, -30.5], to: [2.2, -28.4] },
+      { file: 'outlaw', at: 5.0, enter: 'throw', from: [-2.2, -29.0] },
+      { file: 'pinkerton', at: 6.2, enter: 'doors', from: [0.6, -30.5], to: [-1.2, -28.4] },
+    ] },
 ];
 function spawn(e, w) {
   e.w = w; e.state = 'wait'; e.t = 0; e.ring = 0; e.alive = true; e.armed = w.enter !== 'run'; e.hostile = w.enter !== 'run'; e.hits = 0; e.g.visible = false;
@@ -482,7 +516,11 @@ function gripGun(e) {
   _m5.decompose(pv.position, pv.quaternion, pv.scale);
 }
 // fairness (Virtua Cop's rule): nobody starts a shot at you from outside the frame
-function inView(e) { const c = e.bones.Spine02.getWorldPosition(new THREE.Vector3()).project(camera); return c.z < 1 && Math.abs(c.x) < 0.88 && Math.abs(c.y) < 0.9; }
+const losRay = new THREE.Raycaster();
+/* on screen AND a clear shot at his chest: a man never raises his sight from where the player can't hit him (Virtua Cop rule: every shooter is shootable) */
+function clearTo(w) { const d = w.clone().sub(camera.position), L = d.length(); losRay.set(camera.position, d.divideScalar(L)); losRay.far = L - 0.3; return losRay.intersectObjects(solids, false).length === 0; }
+function inView(e) { const w = e.bones.Spine02.getWorldPosition(new THREE.Vector3()), c = w.clone().project(camera); if (!(c.z < 1 && Math.abs(c.x) < 0.88 && Math.abs(c.y) < 0.9)) return false;
+  return clearTo(w) || clearTo(e.bones.Head.getWorldPosition(new THREE.Vector3())); }
 function ringsActive() { return men.filter(e => e.alive && e.state === 'aim').length; }
 function startAim(e) { e.state = 'aim'; e.t = 0; e.ring = 0; e.ringTime = e.w.quick && !e.fired ? T.ring * 0.75 : T.ring; play(e, 'P Pistol Aim Neutral', { fade: 0.2 }); sfx('sa_cock', 0.55); }
 function vanish(e, k) { if (k > 0.8) { e.g.visible = false; e.state = 'off'; } else e.g.visible = Math.floor(k * 14) % 2 === 0; }
@@ -525,6 +563,8 @@ function updateEnemy(e, dt) {
     case 'settle':
       faceUs(e, Math.min(1, dt * 6));
       if (e.t > (w.quick ? 0.15 : 0.45) && ringsActive() < T.maxRings && !game.rail && inView(e)) startAim(e);
+      /* safety net: a man with no clear shot for 3 s ducks away and counts as gone, so an area can never stall */
+      else if (!game.rail && e.t > 3 && !inView(e)) { e.state = 'off'; e.g.visible = false; e.alive = false; checkClear(); }
       break;
     case 'aim':
       faceUs(e, Math.min(1, dt * 8));
@@ -1023,7 +1063,7 @@ function tick(dtReal) {
   player.invuln = Math.max(0, player.invuln - dt);
   for (const e of men) updateEnemy(e, dt);
   updateSticks(dt);
-  for (const d of doors) { let near = 0; for (const e of men) if (e.g.visible && Math.abs(e.g.position.z - ROOM.z0) < 1 && Math.abs(e.g.position.x - (d.piv.position.x + d.sd * 0.55)) < 1.6) near = 1; d.open = lerp(d.open, near, 1 - Math.exp(-dt * (near ? 9 : 2.5))); d.piv.rotation.y = d.sd * (-0.12 - d.open * 1.2 + Math.sin(game.t * 7) * 0.05 * d.open); }
+  for (const d of doors) { let near = 0; for (const e of men) if (e.g.visible && Math.abs(e.g.position.z - ROOM.z0) < 1 && Math.abs(e.g.position.x - (d.piv.position.x + d.sd * 0.55)) < 1.6) near = 1; if (Math.abs(camera.position.z - ROOM.z0) < 3.2 && Math.abs(camera.position.x - (d.piv.position.x + d.sd * 0.55)) < 2) near = -1;   /* the camera pushes them outward on its way into the street */ d.open = lerp(d.open, near, 1 - Math.exp(-dt * (near ? 9 : 2.5))); d.piv.rotation.y = d.sd * (-0.12 - d.open * 1.2 + Math.sin(game.t * 7) * 0.05 * d.open); }
   for (const L of flashPool) { L.userData.t = Math.max(0, L.userData.t - dt); L.intensity = L.userData.t > 0 ? 30 * Math.min(1, L.userData.t / 0.07) : 0; }
   for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dt; const k = Math.min(1, f.t / f.life); f.up(f, k, dt); if (k >= 1 && !f.keep) { scene.remove(f.o); fx.splice(i, 1); } }
   for (const l of lampLights) if (!l.dead) { const fl = 0.88 + Math.sin(game.t * 9 + l.ph) * 0.05 + Math.sin(game.t * 23 + l.ph * 2) * 0.04; l.L.intensity = l.base * fl; l.s.material.opacity = fl; for (const q of l.pools) q.material.opacity = q.userData.op * fl; }
@@ -1143,7 +1183,10 @@ async function boot() {
     const st = new THREE.Mesh(stickGeo, stickM); st.position.copy(p); addFx(st, 1, () => {}); }
   men.forEach((e, i) => { e.g.visible = true; e.g.position.set(-3 + i * 0.8, 0, -5); });
   camera.position.copy(view.pos); camera.lookAt(view.look); camera.updateMatrixWorld();
+  /* draw EVERYTHING once, street included: textures reach the GPU on first draw, and an unseen street prop would otherwise upload mid-stage (a 137 ms hitch) */
+  const culled = []; scene.traverse(o => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
   renderer.compile(scene, camera); if (POST) composer.render(); else renderer.render(scene, camera);
+  for (const o of culled) o.frustumCulled = true;
   for (const f of fx) scene.remove(f.o); fx.length = 0;
   men.forEach(e => { e.g.visible = false; });
   renderer.shadowMap.needsUpdate = true;   /* draw the room's shadows once, now that it is all placed */

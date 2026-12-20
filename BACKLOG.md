@@ -19,7 +19,8 @@ Polish means (Jacob, Dec 12 15:52): check textures for breaks and lighting; chec
 - [x] (proto 0.7.2) Blinking Justice Shot banner; balcony enemies come sooner
 - [x] (proto 0.8.0) Easy and Normal modes, picked by shooting a plaque on the title
 - [x] (proto 0.9.0) PC-first pass: desktop high tier (draw resolution up to 2x, 4096 shadow maps, 16x anisotropy), 60 fps cap on a fixed clock, touch-screen laptops count as PC, keys strip (R, E, N, H, Space with ?cover), 1440p HUD step. Measured 60 fps on the RTX at 1920x1080, 1920x1080 at 125% and 2560x1440. Arcade textures stay small on purpose (the approved look)
-- [ ] Longer stage: about 26 s now; a Virtua Cop stage runs 3-4 minutes
+- [x] (proto 0.10.0) Longer stage: 3 Main Street stops after the saloon (Out The Batwings, Main Street, The Bank), cover props (wagon, hay, barrels, crates), outlaws join the cast. 6 areas, about 63 s of play (was 26 s). Men only aim when the player has a clear shot; a blocked man ducks away after 3 s so no area can stall. Boot warm-up draws the whole street (fixed a 137 ms hitch)
+- [ ] More stage: a Virtua Cop stage runs 3-4 minutes; next sets could be inside the bank, the jail, or the rooftops
 - [ ] First-person hands and revolver viewmodel for mouse/touch play (none in the library; Meshy estimate 30 of 36 credits, and hands gripping guns are its weak spot; Blender build is the alternative). Light-gun mode stays hands-free, like Virtua Cop.
 - [ ] Hats as real props (they are part of the character meshes, so a hat shot is a felt puff for now)
 - [ ] Light gun check on Jacob's gun: button map, off-screen reload and hold-for-cover, calibration screen, Sinden border (?sinden)

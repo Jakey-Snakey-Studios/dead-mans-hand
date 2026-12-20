@@ -1,5 +1,8 @@
 # Dead Man's Hand Changelog
 
+## Overhaul Prototype (proto/) 0.10.0 — 2026-12-20 · Main Street
+The stage carries on out through the batwing doors and down Main Street to the bank: 3 new stops, about 63 s of play instead of 26. Outlaws join the cast. Every shooter is shootable (no aiming from behind cover). No mid-stage hitch on the first look at the street.
+
 ## Overhaul Prototype (proto/) 0.9.0 — 2026-12-20 · PC First
 Desktop high tier: full draw resolution up to 2x, 4096 shadow maps, 16x texture filtering. 60 fps cap on a fixed clock. Keys strip on mouse devices (R reload, E/N pick Easy or Normal on the title, H hides it). HUD steps up at 2560x1440. Touch play unchanged. 60 fps measured on the RTX at 1080p, 1080p at 125% and 1440p.
 
