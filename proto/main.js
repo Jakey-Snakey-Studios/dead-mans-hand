@@ -15,7 +15,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-const VERSION = '0.12.0';
+const VERSION = '0.13.0';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -156,6 +156,15 @@ async function place(name, o) {
   return piv;
 }
 
+/* a real door over a dark doorway, facing +z; it swings open (toward +z) just before a man whose 'doors' entry starts at it steps out */
+const holeM = new THREE.MeshBasicMaterial({ color: 0x0a0705 });
+function addDoor(cx, y0, y1, w, z, leafM) {
+  const h = y1 - y0, hole = new THREE.Mesh(new THREE.PlaneGeometry(w, h), holeM); hole.position.set(cx, y0 + h / 2, z + 0.012); scene.add(hole);
+  const piv = new THREE.Group(); piv.position.set(cx - w / 2, 0, z + 0.04);
+  const leaf = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.05), leafM); leaf.position.set(w / 2, y0 + h / 2, 0); leaf.castShadow = false; piv.add(leaf); scene.add(piv);
+  streetDoors.push({ piv, cx, z, y: y0, open: 0 });
+}
+
 // ---------- audio (recorded only) ----------
 const AC = new (window.AudioContext || window.webkitAudioContext)();
 const master = AC.createGain(); master.gain.value = MUTE ? 0 : 0.9; master.connect(AC.destination);
@@ -220,6 +229,9 @@ function buildRoom() {
   box(W, 0.14, 1.6, bal, 0, 2.95, z0 + 0.8);
   box(W, 0.1, 0.1, trimM, 0, 3.92, z0 + 1.55, false);
   for (let x = x0 + 0.3; x < x1; x += 0.42) box(0.05, 0.92, 0.05, trimM, x, 3.45, z0 + 1.55, false);
+  /* upstairs: three hotel-room doors along the balcony, so men come out of somewhere instead of popping up behind the rail */
+  const roomDoorM = new THREE.MeshStandardMaterial({ map: tex('sal_panel_col', true, [0.7, 1.4]), color: 0x6e4c34, roughness: 0.7 });
+  for (const cx of [-5.2, 0.9, 4.6]) { addDoor(cx, 3.02, 4.62, 0.95, z0, roomDoorM); box(1.15, 0.1, 0.08, trimM, cx, 4.67, z0 + 0.05, false); for (const sx of [-1, 1]) box(0.08, 1.62, 0.08, trimM, cx + sx * 0.53, 3.83, z0 + 0.05, false); }
   const batM = new THREE.MeshStandardMaterial({ map: tex('sal_panel_col', true, [0.8, 1]), color: 0x8a6446, roughness: 0.75 });
   const dx0 = x0 + door.a, dx1 = x0 + door.b;
   for (const [hx, sd] of [[dx0, 1], [dx1, -1]]) {
@@ -277,13 +289,7 @@ function buildStreet(plankM, trimM) {
   /* the street buildings' doors are painted on, so men had nothing to come out of: each gets a real door leaf over a dark doorway.
      A door swings open just before its man steps out (positions measured by raycasting the models' doorways). */
   const leafM = new THREE.MeshStandardMaterial({ map: tex('planks_col', true, [0.6, 1.2]), color: 0x6b4a32, roughness: 0.85 }); moonlit(leafM, 0.35);
-  const holeM = new THREE.MeshBasicMaterial({ color: 0x0a0705 });
-  for (const [cx, y0, y1, w, z] of [[-9.5, 0.48, 2.27, 0.98, -28.85], [0.56, 0.33, 2.1, 1.13, -29.55], [9.0, 0.25, 2.6, 1.2, -29.2]]) {
-    const h = y1 - y0, hole = new THREE.Mesh(new THREE.PlaneGeometry(w, h), holeM); hole.position.set(cx, y0 + h / 2, z + 0.012); scene.add(hole);
-    const piv = new THREE.Group(); piv.position.set(cx - w / 2, 0, z + 0.04);
-    const leaf = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.05), leafM); leaf.position.set(w / 2, y0 + h / 2, 0); leaf.castShadow = false; piv.add(leaf); scene.add(piv);
-    streetDoors.push({ piv, cx, z, open: 0 });
-  }
+  for (const [cx, y0, y1, w, z] of [[-9.5, 0.48, 2.27, 0.98, -28.85], [0.56, 0.33, 2.1, 1.13, -29.55], [9.0, 0.25, 2.6, 1.2, -29.2]]) addDoor(cx, y0, y1, w, z, leafM);
   /* alleys past the side windows: the neighbours' plank walls */
   const sideM = new THREE.MeshStandardMaterial({ map: tex('boards_col', true, [5, 3]), color: 0x6e5a4a, roughness: 0.9 }); moonlit(sideM, 0.3);
   for (const [x, ry] of [[x0 - 2.6, Math.PI / 2], [x1 + 2.6, -Math.PI / 2]]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(16, 6.5), sideM); w.rotation.y = ry; w.position.set(x, 3.2, z0 + 7); scene.add(w); solids.push(w); }
@@ -310,7 +316,10 @@ async function dressRoom() {
     ['saloon_table', { h: 0.8, x: -1.2, z: -9.8, ry: 2.0 }],
     ['saloon_chair', { h: 1.0, x: -3.3, z: -5.5, ry: 1.9 }], ['saloon_chair', { h: 1.0, x: 3.3, z: -4.2, ry: -2.2 }], ['saloon_chair', { h: 1.0, x: 1.3, z: -5.8, ry: 0.7 }],
     ['saloon_chair', { h: 1.0, x: 5.3, z: -9.6, ry: -1.0 }],
-    ['barrels', { h: 1.1, x: -4.75, z: -8.15, ry: 0.3 }], ['crates', { h: 1.4, x: 6.0, z: -12.2, ry: 0.15 }],
+    ['barrels', { h: 1.1, x: -4.75, z: -8.15, ry: 0.3 }],
+    /* balcony dressing: cover for the dynamite man, crates, and lamps between the room doors */
+    ['barrels', { h: 1.0, x: -3.0, z: -12.95, y: 3.02, ry: 0.4 }], ['crates', { h: 0.9, x: 6.1, z: -13.3, y: 3.02, ry: 0.2 }], ['crates', { h: 0.7, x: -6.3, z: -13.4, y: 3.02, ry: -0.3 }],
+    ['lantern', { h: 0.36, x: -1.9, z: -13.8, y: 4.05, lamp: 0xff9a40, floorY: 3.02 }], ['lantern', { h: 0.36, x: 2.8, z: -13.8, y: 4.05, lamp: 0xff9a40, floorY: 3.02 }], ['crates', { h: 1.4, x: 6.0, z: -12.2, ry: 0.15 }],
     ['grandfather_clock', { h: 2.3, x: -6.55, z: -3.0, ry: Math.PI / 2 }],
     ['bottles', { h: 0.3, x: 2.65, z: -4.7, y: 0.92, ry: 1.0, brk: 'glass' }],
     ['bottles', { h: 0.28, x: -2.75, z: -5.85, y: 0.8, ry: 0.2, brk: 'glass' }],
@@ -432,54 +441,63 @@ const AREAS = [
     { file: 'sheriff', at: 3.4, enter: 'rise', from: [-4.75, -8.95] },
       { file: 'young_outlaw', at: 4.8, enter: 'doors', from: [0, -14.7], to: [-1.2, -9.0] },
       { file: 'old_gunslinger', at: 5.6, enter: 'rise', from: [6.0, -13.0] },
+      { file: 'pinkerton_heavy', at: 6.6, enter: 'doors', from: [0, -14.7], to: [0.8, -10.2] },
+      { file: 'outlaw', at: 7.4, enter: 'step', from: [7.8, -9.3], to: [4.4, -8.6] },
   ] },
-  { name: 'The Floor', pos: [4.6, 1.64, -3.0], look: [-3.0, 1.25, -11],
+  { name: 'The Floor', pos: [4.6, 1.64, -3.0], look: [-3.0, 1.25, -11], drift: [3.7, 1.64, -4.3], driftT: 9,
     rail: [[0, 1.58, 0.6], [2.6, 1.62, 0.95], [4.75, 1.64, 0.05], [4.95, 1.64, -1.9], [4.6, 1.64, -3.0]], lookRail: [[0, 1.22, -12], [3, 1.4, -8], [1, 1.35, -12], [-3.0, 1.25, -11]], railTime: 1.5,
     wave: [
       { file: 'pinkerton', at: 0.9, enter: 'step', from: [7.8, -9.3], to: [2.4, -8.2], quick: true },   // an ambush on the move
       { file: 'deputy', at: 3.4, enter: 'window', from: [-4.5, -14.55] },
+      { file: 'sharpshooter', at: 4.0, enter: 'run', from: [-6.4, -11.6], to: [6.6, -11.0] },   /* townsfolk run by; they can't be hit */
       { file: 'sheriff', at: 4.6, enter: 'rise', from: [-1.2, -10.65] },
       { file: 'deputy', at: 6.0, enter: 'doors', from: [0, -14.7], to: [-0.6, -11.8] },
       { file: 'young_outlaw', at: 5.2, enter: 'step', from: [7.8, -9.3], to: [3.6, -10.4] },
       { file: 'pinkerton_heavy', at: 7.2, enter: 'doors', from: [0, -14.7], to: [1.0, -11.5] },
+      { file: 'outlaw', at: 8.0, enter: 'rise', from: [-4.75, -8.95] },
     ] },
   { name: 'The Balcony', pos: [3.4, 1.64, -7.4], look: [0, 2.6, -13.2],
     rail: [[4.6, 1.64, -3.0], [4.85, 1.66, -5.3], [3.4, 1.64, -7.4]], lookRail: [[-3.0, 1.25, -11], [2, 1.9, -12], [0, 2.6, -13.2]], railTime: 1.3,
     wave: [
-      { file: 'deputy', at: 1.2, enter: 'throw', from: [-3.2, -13.35], y: 3.02 },
-      { file: 'pinkerton', at: 1.8, enter: 'rise', from: [1.6, -13.35], y: 3.02 },
+      { file: 'deputy', at: 1.2, enter: 'throw', from: [-3.0, -13.55], y: 3.02 },   /* crouched behind the balcony barrels */
+      { file: 'pinkerton', at: 1.8, enter: 'doors', from: [0.9, -13.85], to: [1.5, -13.25], y: 3.02 },
+      { file: 'old_gunslinger', at: 3.9, enter: 'doors', from: [-5.2, -13.85], to: [-4.5, -13.25], y: 3.02 },
       { file: 'sheriff', at: 3.4, enter: 'doors', from: [0, -14.7], to: [0.3, -11.0] },
       { file: 'pinkerton', at: 4.6, enter: 'step', from: [7.8, -9.3], to: [2.0, -11.4] },
-      { file: 'young_outlaw', at: 5.4, enter: 'rise', from: [3.8, -13.35], y: 3.02 },
+      { file: 'young_outlaw', at: 5.4, enter: 'doors', from: [4.6, -13.85], to: [3.9, -13.25], y: 3.02 },
       { file: 'pinkerton_heavy', at: 6.4, enter: 'doors', from: [0, -14.7], to: [-1.4, -11.2] },
     ] },
   /* Main Street: out through the batwings, down the street to the bank (stage lengthened 20 Dec 2026) */
-  { name: 'Out The Batwings', pos: [0, 1.64, -19.0], look: [0, 1.45, -30],
+  { name: 'Out The Batwings', pos: [0, 1.64, -19.0], look: [0, 1.45, -30], drift: [0.5, 1.64, -20.4], driftT: 10,
     rail: [[3.4, 1.64, -7.4], [1.2, 1.64, -10.5], [0, 1.64, -13.0], [0, 1.64, -14.8], [0, 1.64, -16.8], [0, 1.64, -19.0]], lookRail: [[0, 2.6, -13.2], [0, 1.6, -16], [0, 1.5, -25], [0, 1.45, -30]], railTime: 2.5,
     wave: [
       { file: 'outlaw', at: 0.6, enter: 'rise', from: [3.0, -22.9] },
+      { file: 'sharpshooter', at: 2.6, enter: 'run', from: [-16, -24.6], to: [16, -24.6] },
       { file: 'deputy', at: 1.8, enter: 'doors', from: [-9.5, -28.7], to: [-1.6, -27.6] },   /* stops in the open, not behind the wagon */
       { file: 'pinkerton', at: 3.2, enter: 'rise', from: [-3.4, -28.1] },
       { file: 'outlaw', at: 5.2, enter: 'throw', from: [-2.8, -24.9] },   /* at the wagon's end, not behind it: he must be shootable */
       { file: 'sheriff', at: 6.4, enter: 'doors', from: [9.0, -29.05], to: [7.4, -26.8] },
       { file: 'young_outlaw', at: 4.0, enter: 'rise', from: [6.2, -26.7] },
       { file: 'old_gunslinger', at: 7.4, enter: 'doors', from: [0.56, -29.4], to: [0.2, -27.8] },
+      { file: 'pinkerton', at: 8.4, enter: 'doors', from: [-9.5, -28.7], to: [-5.0, -26.8] },
     ] },
-  { name: 'Main Street', pos: [-0.8, 1.64, -22.8], look: [3, 1.6, -29],
+  { name: 'Main Street', pos: [-0.8, 1.64, -22.8], look: [3, 1.6, -29], drift: [-0.2, 1.64, -23.7], driftT: 8,
     rail: [[0, 1.64, -19.0], [-1.0, 1.64, -21.0], [-0.8, 1.64, -22.8]], lookRail: [[0, 1.45, -30], [2, 1.5, -29.5], [3, 1.6, -29]], railTime: 1.4,
     wave: [
       { file: 'deputy', at: 0.7, enter: 'rise', from: [6.2, -26.7] },
       { file: 'outlaw', at: 1.6, enter: 'doors', from: [0.56, -29.4], to: [1.2, -28.2] },
-      { file: 'pinkerton', at: 3.0, enter: 'step', from: [14, -26], to: [8.5, -25], quick: true },
+      { file: 'pinkerton', at: 3.0, enter: 'step', from: [14, -26], to: [5.6, -27.0], quick: true },
       { file: 'deputy', at: 4.4, enter: 'throw', from: [8.0, -28.6] },
       { file: 'outlaw', at: 5.6, enter: 'doors', from: [0.56, -29.4], to: [-0.6, -28.4] },
       { file: 'pinkerton_heavy', at: 6.8, enter: 'doors', from: [9.0, -29.05], to: [7.6, -27.2] },
+      { file: 'outlaw', at: 8.0, enter: 'rise', from: [6.2, -26.7] },
     ] },
-  { name: 'The Bank', pos: [0.4, 1.64, -24.2], look: [0.6, 2.0, -31],
+  { name: 'The Bank', pos: [0.4, 1.64, -24.2], look: [0.6, 2.0, -31], drift: [0.5, 1.64, -25.1], driftT: 11,
     rail: [[-0.8, 1.64, -22.8], [0.4, 1.64, -24.2]], lookRail: [[3, 1.6, -29], [1.5, 1.8, -30], [0.6, 2.0, -31]], railTime: 1.3,
     wave: [
       { file: 'outlaw', at: 0.6, enter: 'doors', from: [0.56, -29.4], to: [0.6, -28.6] },
       { file: 'pinkerton', at: 1.4, enter: 'rise', from: [-3.4, -28.1] },
+      { file: 'sharpshooter', at: 3.2, enter: 'run', from: [-12, -26.2], to: [12, -26.2] },
       { file: 'deputy', at: 2.4, enter: 'step', from: [5.8, -31.0], to: [4.2, -28.6] },   /* out of the alley between the bank and the jail */
       { file: 'sheriff', at: 4.0, enter: 'doors', from: [0.56, -29.4], to: [2.2, -28.4] },
       { file: 'outlaw', at: 5.0, enter: 'throw', from: [-2.2, -29.0] },
@@ -514,23 +532,29 @@ function aimGun(e, w) {
   e.g.updateMatrixWorld(true);
   if (w > 0.001 && e.armed) {
     /* Virtua Cop 2 (measured): on foot they aim square to the camera, two hands together at face height, gun at the player */
-    const tgt = camera.position.clone().add(new THREE.Vector3(0, -0.3, 0));
-    const neck = (B.Neck || B.Head).getWorldPosition(new THREE.Vector3()), toCam = tgt.clone().sub(neck).normalize();
-    const meet = neck.clone().addScaledVector(toCam, 0.5).add(new THREE.Vector3(0, -0.08, 0));   /* where the hands meet, in front of the face */
+    /* readable shooter's stance (Jacob: guns still not held right): hands at chest height, arms out toward the player,
+       and the barrel turned ~12 deg off dead-on so the gun shows its length instead of only its grip */
+    const neck = (B.Neck || B.Head).getWorldPosition(new THREE.Vector3()), cam0 = camera.position.clone().add(new THREE.Vector3(0, -0.3, 0));
+    const toCam = cam0.clone().sub(neck).normalize(), side = new THREE.Vector3().crossVectors(toCam, new THREE.Vector3(0, 1, 0)).normalize();
+    const tgt = cam0.clone().addScaledVector(side, cam0.distanceTo(neck) * 0.21);
+    const meet = neck.clone().addScaledVector(toCam, 0.42).add(new THREE.Vector3(0, -0.24, 0));   /* where the hands meet: out in front of the chest */
     pointBone(B.RightArm, B.RightForeArm, meet, w); pointBone(B.RightForeArm, B.RightHand, tgt, w);
     if (B.LeftArm && B.LeftForeArm && B.LeftHand) {
-      pointBone(B.LeftArm, B.LeftForeArm, meet, w); pointBone(B.LeftForeArm, B.LeftHand, B.RightHand.getWorldPosition(new THREE.Vector3()).addScaledVector(toCam, 0.04), w);
+      /* support hand cups under the grip, not pressed flat against the gun hand */
+      pointBone(B.LeftArm, B.LeftForeArm, meet.clone().add(new THREE.Vector3(0, -0.05, 0)), w); pointBone(B.LeftForeArm, B.LeftHand, B.RightHand.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, -0.07, 0)).addScaledVector(toCam, -0.03), w);
     }
   }
   gripGun(e);
 }
 function gripGun(e) {
   const pv = e.gun; if (pv.parent !== e.holder || !e.g.visible) return;
+  /* these rigs have no finger bones, so the hands are always open: a smaller hand closed around the grip reads as a fist */
+  if (e.armed) { e.bones.RightHand.scale.setScalar(0.8); if (e.bones.LeftHand) e.bones.LeftHand.scale.setScalar(0.85); }
   const W = e.bones.RightHand.getWorldPosition(new THREE.Vector3()), F = e.bones.RightForeArm.getWorldPosition(new THREE.Vector3());
   const bar = W.clone().sub(F).normalize();
   let up = new THREE.Vector3(0, 1, 0); up.addScaledVector(bar, -up.dot(bar)); if (up.lengthSq() < 1e-4) up = e.g.getWorldDirection(new THREE.Vector3()); up.normalize();
   const x = bar.clone().negate(), z = new THREE.Vector3().crossVectors(x, up);
-  const palm = W.clone().addScaledVector(bar, 0.075).addScaledVector(up, 0.035);
+  const palm = W.clone().addScaledVector(bar, 0.06).addScaledVector(up, 0.02);   /* grip pushed into the (smaller) palm */
   _m4.makeBasis(x, up, z).setPosition(palm);
   e.holder.updateMatrixWorld(true); _m5.copy(e.holder.matrixWorld).invert().multiply(_m4);
   _m5.decompose(pv.position, pv.quaternion, pv.scale);
@@ -557,7 +581,7 @@ function inView(e) { const w = e.bones.Spine02.getWorldPosition(new THREE.Vector
   return (e.los = clearTo(w) || clearTo(e.bones.Head.getWorldPosition(new THREE.Vector3()))); }
 function ringsActive() { return men.filter(e => e.alive && e.state === 'aim').length; }
 function startAim(e) { e.state = 'aim'; e.t = 0; e.ring = 0; e.ringTime = e.w.quick && !e.fired ? T.ring * 0.75 : T.ring; play(e, 'P Pistol Aim Neutral', { fade: 0.2 }); sfx('sa_cock', 0.55); }
-function vanish(e, k) { if (k > 0.8) { e.g.visible = false; e.state = 'off'; } else e.g.visible = Math.floor(k * 14) % 2 === 0; }
+function vanish(e, k) { if (k > 1.1) { e.g.visible = false; e.state = 'off'; } else e.g.visible = Math.floor(k * (6 + k * 10)) % 2 === 0; }   /* slower blink-out that quickens at the end (Jacob: not so fast, for effect) */
 function updateEnemy(e, dt) {
   if (e.state === 'off') return;
   e.t += dt;
@@ -608,6 +632,7 @@ function updateEnemy(e, dt) {
     case 'recover':
       faceUs(e, Math.min(1, dt * 6));
       if (e.t > e.wait && ringsActive() < T.maxRings && inView(e)) startAim(e);
+      else if (!game.rail && e.t > e.wait + 3 && !inView(e)) { e.state = 'off'; e.g.visible = false; e.alive = false; checkClear(); }   /* same safety net as settle: never stall an area */
       break;
     case 'react':
       if (e.t > 0.9) { e.state = 'recover'; e.t = 0; e.wait = 0.4; play(e, 'P Pistol Idle', { fade: 0.3 }); }
@@ -617,11 +642,11 @@ function updateEnemy(e, dt) {
       break;
     case 'disarmed':
       if (e.t > 1.0 && !e.gaveUp) { e.gaveUp = true; play(e, 'P Crouch Idle', { fade: 0.5 }); }
-      if (e.t > 3.2) vanish(e, e.t - 3.2);
+      if (e.t > 4.2) vanish(e, e.t - 4.2);
       break;
     case 'dead':
       /* like the arcade: the body lies a moment, blinks, and is gone */
-      if (e.t > 1.8) vanish(e, e.t - 1.8);
+      if (e.t > 3.0) vanish(e, e.t - 3.0);
       break;
   }
   e.mixer.update(dt); applyFlinch(e, dt);
@@ -736,7 +761,7 @@ function resolveShot(r) {
   for (const s of sticks) { if (!s.alive) continue; _s.center.copy(s.m.position); _s.radius = (TOUCH ? 0.45 : 0.38) * MODES[MODE].hit; const p = r.intersectSphere(_s, new THREE.Vector3()); if (p) consider(p.distanceTo(r.origin) - 0.3, { stick: s, point: p }); }
   for (const e of men) {
     const falling = !e.alive && e.state === 'dead' && (e.t < 1.5 || (e.lift || 0) > 0.05) && (e.juggle || 0) < 8 && e.hostile;   /* arcade multi-hit: keep shooting a falling man */
-    if ((!e.alive && !falling) || !e.g.visible) continue; e.g.updateMatrixWorld(true);
+    if ((!e.alive && !falling) || !e.g.visible || !e.hostile) continue; e.g.updateMatrixWorld(true);   /* townsfolk can't be hit (Jacob): bullets pass through them */
     for (const [zone, bone, up, rad] of ZONES) {
       if ((zone === 'gun' || zone === 'hand') && (falling || !e.armed || !e.gun.visible)) continue;
       if (falling && zone === 'hat') continue;
@@ -894,7 +919,7 @@ function flyGun(e, dir) {
   fx[fx.length - 1].keep = true;
 }
 function dropGun(e) {
-  const g = e.gun, floorY = (e.w.y || 0) + 0.04; setTimeout(() => { if (g.parent === scene) return; scene.attach(g); const v = new THREE.Vector3(rnd(-0.5, 0.5), 0.5, rnd(-0.3, 0.3)); addFx(g, 3, (f, k, dt) => { if (g.position.y > floorY) { v.y -= 9.8 * dt; g.position.addScaledVector(v, dt); g.rotation.z += 6 * dt; } else g.position.y = floorY; }); fx[fx.length - 1].keep = true; }, 350);
+  const g = e.gun, floorY = (e.w.y || 0) + 0.04; setTimeout(() => { if (g.parent === scene || e.alive || !e.g.visible) return; scene.attach(g); const v = new THREE.Vector3(rnd(-0.5, 0.5), 0.5, rnd(-0.3, 0.3)); addFx(g, 3, (f, k, dt) => { if (g.position.y > floorY) { v.y -= 9.8 * dt; g.position.addScaledVector(v, dt); g.rotation.z += 6 * dt; } else g.position.y = floorY; }); fx[fx.length - 1].keep = true; }, 350);
 }
 function flyHat(e, dir) {
   // the hats are part of the character mesh, so a hat comes off as a puff of felt and dust; a real hat prop comes with the art pass
@@ -923,7 +948,7 @@ const hud = {
     const s = game.stats, acc = s.shots ? Math.round(s.hits / s.shots * 100) : 0, secs = Math.round(game.t - s.t0);
     const rank = s.civ === 0 && s.hurt === 0 && acc >= 85 ? 'S' : s.civ === 0 && s.hurt <= 1 && acc >= 70 ? 'A' : s.hurt <= 3 && acc >= 50 ? 'B' : 'C';
     const row = (k, v) => `<div class="row"><span>${k}</span><b>${v}</b></div>`;
-    r.innerHTML = `<h2>Stage Clear</h2><div class="sub">The Gilded Spur</div>${row('Shots Fired', s.shots)}${row('Hits', s.hits)}${row('Accuracy', acc + '%')}${row('Justice Shots', s.justice)}${row('Headshots', s.heads)}${row('Townsfolk Hit', s.civ)}${row('Hits Taken', s.hurt)}${row('Time', secs + 's')}${row('Score', game.score.toLocaleString())}<div class="rank">Rank <b>${rank}</b></div><div class="again">${DEMO ? '' : (TOUCH ? 'Tap' : 'Shoot') + ' To Play Again'}</div>`;
+    r.innerHTML = `<h2>Stage Clear</h2><div class="sub">The Gilded Spur</div>${row('Shots Fired', s.shots)}${row('Hits', s.hits)}${row('Accuracy', acc + '%')}${row('Justice Shots', s.justice)}${row('Headshots', s.heads)}${row('Hits Taken', s.hurt)}${row('Time', secs + 's')}${row('Score', game.score.toLocaleString())}<div class="rank">Rank <b>${rank}</b></div><div class="again">${DEMO ? '' : (TOUCH ? 'Tap' : 'Shoot') + ' To Play Again'}</div>`;
   },
 };
 function popup(x, y, text, cls = '') { const d = document.createElement('div'); d.className = 'pop ' + cls; d.textContent = text; d.style.left = x + 'px'; d.style.top = y + 'px'; $('hud').appendChild(d); pops.push({ d, t: 1 }); }
@@ -1036,10 +1061,13 @@ function makeMotes() {
 // ---------- stage flow ----------
 const V = a => new THREE.Vector3(...a);
 const view = { pos: V(AREAS[0].pos), look: V(AREAS[0].look) };
+const cam = { frame: new THREE.Vector3(), want: new THREE.Vector3(), v1: new THREE.Vector3(), v2: new THREE.Vector3(), yaw: null, roll: 0, rollT: 0 };
 function startArea(i) {
   game.area = i; game.areaT = 0; game.cleared = false; game.stamped = false; hud.stamp(false); game.slowTarget = 1; bot.plan.clear();
   const A0 = AREAS[i];
-  game.rail = A0.rail ? { pos: new THREE.CatmullRomCurve3(A0.rail.map(V)), look: new THREE.CatmullRomCurve3(A0.lookRail.map(V)), t: 0, T: A0.railTime } : null;
+  /* rails start from wherever the camera really is now (tracking stops and reframing move it), so a move never jumps */
+  const rp = A0.rail && A0.rail.map(V), rl = A0.lookRail && A0.lookRail.map(V); if (rp && i > 0) { rp[0].copy(view.pos); rl[0].copy(view.look); }
+  game.rail = A0.rail ? { pos: new THREE.CatmullRomCurve3(rp), look: new THREE.CatmullRomCurve3(rl), t: 0, T: A0.railTime } : null; game.stopT = 0; if (i === 0) cam.frame.set(0, 0, 0);
   const used = new Set();
   for (const w of A0.wave) {
     // a free man of the right kind: prefer one out of sight, then one who fell in an earlier area
@@ -1097,12 +1125,13 @@ function tick(dtReal) {
   player.invuln = Math.max(0, player.invuln - dt);
   for (const e of men) updateEnemy(e, dt);
   updateSticks(dt);
-  for (const d of streetDoors) { let want = 0; for (const e of men) { const w = e.w; if (!w || w.enter !== 'doors' || e.area !== game.area || Math.abs(w.from[0] - d.cx) > 0.8 || Math.abs(w.from[1] - d.z) > 0.8) continue;
+  for (const d of streetDoors) { let want = 0; for (const e of men) { const w = e.w; if (!w || w.enter !== 'doors' || e.area !== game.area || Math.abs(w.from[0] - d.cx) > 0.8 || Math.abs(w.from[1] - d.z) > 0.8 || Math.abs((w.y || 0) - d.y) > 1.2) continue;
       if ((e.state === 'wait' && game.areaT > w.at - 0.35) || (e.state === 'walk' && e.t < 1.2)) want = 1; }
     d.open = lerp(d.open, want, 1 - Math.exp(-dt * (want ? 10 : 2))); d.piv.rotation.y = -d.open * 1.55; }
   for (const d of doors) { let near = 0; for (const e of men) if (e.g.visible && Math.abs(e.g.position.z - ROOM.z0) < 1 && Math.abs(e.g.position.x - (d.piv.position.x + d.sd * 0.55)) < 1.6) near = 1; if (Math.abs(camera.position.z - ROOM.z0) < 3.2 && Math.abs(camera.position.x - (d.piv.position.x + d.sd * 0.55)) < 2) near = -1;   /* the camera pushes them outward on its way into the street */ d.open = lerp(d.open, near, 1 - Math.exp(-dt * (near ? 9 : 2.5))); d.piv.rotation.y = d.sd * (-0.12 - d.open * 1.2 + Math.sin(game.t * 7) * 0.05 * d.open); }
   for (const L of flashPool) { L.userData.t = Math.max(0, L.userData.t - dt); L.intensity = L.userData.t > 0 ? 30 * Math.min(1, L.userData.t / 0.07) : 0; }
-  for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dt; const k = Math.min(1, f.t / f.life); f.up(f, k, dt); if (k >= 1 && !f.keep) { scene.remove(f.o); fx.splice(i, 1); } }
+  for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; if (f.keep && f.o.parent !== scene) { fx.splice(i, 1); continue; }   /* a dropped gun back in a respawned man's hand: stop its physics (it flung pistols around in later areas) */
+    f.t += dt; const k = Math.min(1, f.t / f.life); f.up(f, k, dt); if (k >= 1 && !f.keep) { scene.remove(f.o); fx.splice(i, 1); } }
   for (const l of lampLights) if (!l.dead) { const fl = 0.88 + Math.sin(game.t * 9 + l.ph) * 0.05 + Math.sin(game.t * 23 + l.ph * 2) * 0.04; l.L.intensity = l.base * fl; l.s.material.opacity = fl; for (const q of l.pools) q.material.opacity = q.userData.op * fl; }
   for (const b of breakables) if (b.spark && b.alive) { b.spark.scale.setScalar(0.35 + 0.2 * Math.sin(game.t * 6)); b.spark.material.opacity = 0.5 + 0.5 * Math.sin(game.t * 6); }
   if (motes) { const a = motes.geometry.attributes.position; for (let i = 0; i < a.count; i++) { let y = a.getY(i) + Math.sin(game.t * 0.3 + i) * 0.0008 + 0.0004; if (y > 4.5) y = 0.2; a.setY(i, y); } a.needsUpdate = true; }
@@ -1124,7 +1153,21 @@ function tick(dtReal) {
     view.pos.copy(r.pos.getPoint(u)); view.look.copy(r.look.getPoint(u));
     const walk = Math.sin(u * Math.PI); view.pos.y += Math.abs(Math.sin(r.t * 7.5)) * 0.035 * walk; view.pos.x += Math.sin(r.t * 3.75) * 0.02 * walk;
     if (r.t >= r.T) game.rail = null;
+    /* bank into the turn: roll with how fast the view is swinging, like a camera operator leaning into a whip pan */
+    const yaw = Math.atan2(view.look.x - view.pos.x, view.look.z - view.pos.z); if (cam.yaw != null && dt > 0) { let dy = yaw - cam.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); cam.rollT = clamp(-dy / dt * 0.035, -0.07, 0.07); } cam.yaw = yaw;
+    cam.frame.copy(view.look);
+  } else {
+    cam.yaw = null; cam.rollT = 0; game.stopT = (game.stopT || 0) + dt; if (cam.frame.lengthSq() < 1e-6) cam.frame.copy(view.look);
+    const A = AREAS[game.area];
+    /* tracking stops: the camera keeps creeping while the fight plays, instead of freezing */
+    if (A.drift) view.pos.lerpVectors(cam.v1.fromArray(A.pos), cam.v2.fromArray(A.drift), sstep(clamp(game.stopT / (A.driftT || 9), 0, 1)));
+    /* reframe toward the action: the view leans a little toward the men who are up, the way Virtua Cop re-frames on attackers */
+    cam.want.fromArray(A.look); let n = 0; cam.v1.set(0, 0, 0);
+    for (const e of men) if (e.alive && e.hostile && e.g.visible && e.area === game.area && /aim|settle|walk|rise|throwing/.test(e.state)) { cam.v1.add(e.bones.Spine02.getWorldPosition(cam.v2)); n++; }
+    if (n) cam.want.lerp(cam.v1.divideScalar(n), 0.2);
+    cam.frame.lerp(cam.want, 1 - Math.exp(-dt * 1.8)); view.look.copy(cam.frame);
   }
+  cam.roll += (cam.rollT - cam.roll) * (1 - Math.exp(-dt * 6));
   const c = player.cover, ce = sstep(c);
   camera.position.copy(view.pos); camera.position.y -= ce * 0.74; camera.position.z += ce * 0.12;
   player.kick = Math.max(0, player.kick - dtReal * 7); player.shake = Math.max(0, player.shake - dtReal * 2.2);
@@ -1132,7 +1175,7 @@ function tick(dtReal) {
   camera.position.x += Math.sin(game.t * 1.1) * 0.005 + (Math.random() - 0.5) * sh * 0.06;
   camera.position.y += Math.sin(game.t * 1.7) * 0.003 + (Math.random() - 0.5) * sh * 0.05;
   const look = view.look.clone(); look.y += player.kick * 0.25 - ce * 0.9; look.x += ce * 0.6;
-  camera.lookAt(look); camera.rotateZ(ce * 0.05 + (Math.random() - 0.5) * sh * 0.02);
+  camera.lookAt(look); camera.rotateZ(ce * 0.05 + cam.roll + (Math.random() - 0.5) * sh * 0.02);
   camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
   game.hurt = Math.max(0, (game.hurt || 0) - dtReal * 1.6); grade.uniforms.hurt.value = 0;
   grade.uniforms.slow.value = 1 - game.slow;

@@ -1,5 +1,8 @@
 # Dead Man's Hand Changelog
 
+## Overhaul Prototype (proto/) 0.13.0 — 2026-12-20 · Camera And Balcony
+The camera moves like an arcade rail shooter: it creeps forward during fights, leans toward the action and banks into fast turns. Outlaws upstairs come out of hotel-room doors. Townsfolk run by and can't be hit. Bodies linger a little longer. More outlaws. Pistols no longer fly around; men hold their guns in a clearer shooter's stance.
+
 ## Overhaul Prototype (proto/) 0.12.0 — 2026-12-20 · More Outlaws
 No more running townsfolk. Eleven more outlaws across the stage, with three new faces: the young outlaw, the old gunslinger and the heavy Pinkerton.
 
