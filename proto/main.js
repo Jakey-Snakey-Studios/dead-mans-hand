@@ -15,7 +15,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-const VERSION = '0.7.2';
+const VERSION = '0.8.0';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -42,6 +42,15 @@ const T = {
   invuln: 1.2,
   rifle: 18, rifleRate: 0.14,
 };
+/* Easy (for Jakey) and Normal (Virtua Cop 2 as measured). Picked by shooting a plaque on the title; remembered. ?easy / ?normal force one. */
+const MODES = {
+  normal: { ring: 1.45, maxRings: 2, invuln: 1.2, hit: 1.0, dyn: 1.0, autoReload: false },
+  easy:   { ring: 2.6,  maxRings: 1, invuln: 2.0, hit: 1.3, dyn: 1.45, autoReload: true },
+};
+let MODE = Q.has('easy') ? 'easy' : Q.has('normal') ? 'normal' : (localStorage.getItem('dmh-mode') || 'normal');
+function setMode(m) { MODE = MODES[m] ? m : 'normal'; const k = MODES[MODE]; T.ring = k.ring; T.maxRings = k.maxRings; T.invuln = k.invuln; try { localStorage.setItem('dmh-mode', MODE); } catch (e) {}
+  for (const el of document.querySelectorAll('#modes [data-m]')) el.classList.toggle('sel', el.dataset.m === MODE); const b = document.getElementById('modeTag'); if (b) b.textContent = MODE === 'easy' ? 'Easy' : 'Normal'; }
+setMode(MODE);
 
 // ---------- renderer, scene, camera ----------
 const canvas = document.getElementById('c');
@@ -569,7 +578,7 @@ function throwDynamite(e) {
   const p0 = e.bones.RightHand.getWorldPosition(new THREE.Vector3());
   const target = camera.position.clone().add(new THREE.Vector3(rnd(-0.3, 0.3), -0.35, -0.9));
   /* a slow, high lob (3 s) so there is time to see it and shoot it */
-  const flight = 3.0, G = 0.5, v = target.clone().sub(p0).divideScalar(flight); v.y += 0.5 * G * flight;
+  const flight = 3.0 * MODES[MODE].dyn, G = 0.5 / (MODES[MODE].dyn * MODES[MODE].dyn),   /* Easy: slower, same arc height */ v = target.clone().sub(p0).divideScalar(flight); v.y += 0.5 * G * flight;
   const m = new THREE.Mesh(stickGeo, stickM); m.position.copy(p0); scene.add(m);
   const spark = new THREE.Sprite(glowMat(0xffc060)); spark.scale.setScalar(0.18); m.add(spark); spark.position.y = 0.12;
   sticks.push({ m, v, t: 0, flight, alive: true, spark, G }); sfx('paper', 0.5, 1.4);
@@ -632,7 +641,7 @@ function shoot(sx, sy) {
   else if (hit.brk) breakIt(hit.brk, hit.point, sx, sy);
   else { impact(hit.point, hit.normal); missed(); }
   if (rifle && game.rifle <= 0) { game.weapon = 'revolver'; hud.cyl(); popup(innerWidth / 2, innerHeight * 0.6, 'Out Of Rifle Rounds'); }
-  if (game.weapon === 'revolver' && player.rounds <= 0) hud.reload(true);
+  if (game.weapon === 'revolver' && player.rounds <= 0) { hud.reload(true); if (MODES[MODE].autoReload && !DEMO) setTimeout(reload, 450); }   /* Easy: the gun reloads itself */
 }
 /* measured: score shows as a small number in the corner (by the score), never at the enemy */
 function scorePts(base, sx, sy, label, cls = '') { const pts = base * game.combo; game.score += pts; hud.score(); const n = pops.filter(q => q.d.classList.contains('c')).length; popup(innerWidth - 24, 92 + n * 26, label ? `${label} ${pts}` : `${pts}`, 'c ' + cls); return pts; }
@@ -647,7 +656,7 @@ const _s = new THREE.Sphere();
 function resolveShot(r) {
   let best = null;
   const consider = (t, o) => { if (t != null && (!best || t < best.t)) best = { t, ...o }; };
-  for (const s of sticks) { if (!s.alive) continue; _s.center.copy(s.m.position); _s.radius = TOUCH ? 0.45 : 0.38; const p = r.intersectSphere(_s, new THREE.Vector3()); if (p) consider(p.distanceTo(r.origin) - 0.3, { stick: s, point: p }); }
+  for (const s of sticks) { if (!s.alive) continue; _s.center.copy(s.m.position); _s.radius = (TOUCH ? 0.45 : 0.38) * MODES[MODE].hit; const p = r.intersectSphere(_s, new THREE.Vector3()); if (p) consider(p.distanceTo(r.origin) - 0.3, { stick: s, point: p }); }
   for (const e of men) {
     const falling = !e.alive && e.state === 'dead' && (e.t < 1.5 || (e.lift || 0) > 0.05) && (e.juggle || 0) < 8 && e.hostile;   /* arcade multi-hit: keep shooting a falling man */
     if ((!e.alive && !falling) || !e.g.visible) continue; e.g.updateMatrixWorld(true);
@@ -657,7 +666,7 @@ function resolveShot(r) {
       if (zone === 'gun') { e.gun.getWorldPosition(_v); e.muzzle.getWorldPosition(_w); _s.center.copy(_v).lerp(_w, 0.45); }
       else { const b = e.bones[bone]; if (!b) continue; b.getWorldPosition(_s.center); _s.center.y += up; }
       /* generous hit areas (Jacob: easier to hit); the hat stays close so it doesn't steal headshots */
-      _s.radius = rad * (zone === 'hat' ? 1.1 : 1.3) * (TOUCH ? 1.3 : 1);
+      _s.radius = rad * (zone === 'hat' ? 1.1 : 1.3) * (TOUCH ? 1.3 : 1) * MODES[MODE].hit;
       const p = r.intersectSphere(_s, new THREE.Vector3()); if (p) consider(p.distanceTo(r.origin) - (zone === 'gun' || zone === 'hand' || zone === 'hat' ? 0.15 : 0), { enemy: e, zone: zone === 'hand' ? 'gun' : zone, point: p });
     }
   }
@@ -880,7 +889,7 @@ document.addEventListener('pointerenter', () => { aim.out = false; });
 addEventListener('pointerdown', e => {
   if (AC.state !== 'running') AC.resume(); startMusic();
   if (DEMO) return;
-  if (ATTRACT) { startGame(); return; }
+  if (ATTRACT) { setMode(e.clientX < innerWidth / 2 ? 'easy' : 'normal'); startGame(); return; }   /* shoot the Easy plaque (left) or Normal (right) */
   if (game.results) { if (game.resultsT > 1.5) goAttract(); return; }
   if (e.target === $('cover')) return;
   if (e.pointerType !== 'touch') setAim(e.clientX, e.clientY);
