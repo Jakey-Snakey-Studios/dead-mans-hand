@@ -104,14 +104,16 @@ const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder);
 const gcache = {}, tcache = {}, acache = {};
 /* arcade budget: props come from models/lo/, cut to a few thousand triangles each (the chairs alone were 80k) */
 const LO = new Set(['saloon_chair', 'poker_table', 'saloon_table', 'grandfather_clock', 'bottles', 'lantern', 'barrels', 'crates', 'wanted_board', 'lever_rifle', 'bar_counter']);
-const loadGLB = n => (gcache[n] ||= gl.loadAsync(`${A}models/${LO.has(n) ? 'lo/' : ''}${n}.glb`));
+/* GitHub Pages sometimes answers 503 for a moment: try each file up to 4 times before giving up */
+const retry = (fn, tries = 4) => fn().catch(e => tries > 1 ? new Promise(r => setTimeout(r, 600 * (5 - tries))).then(() => retry(fn, tries - 1)) : Promise.reject(e));
+const loadGLB = n => (gcache[n] ||= retry(() => gl.loadAsync(`${A}models/${LO.has(n) ? 'lo/' : ''}${n}.glb`)));
 const texL = new THREE.TextureLoader();
 function tex(n, srgb = true, rep = [1, 1]) {
   const t = texL.load(`${A}tex/${n}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 const fxTex = n => (tcache[n] ||= (() => { const t = texL.load(`${A}fx/${n}.webp`); t.colorSpace = THREE.SRGBColorSpace; return t; })());
-const animJSON = (file, kind) => (acache[file + kind] ||= fetch(`${A}anim/${file}_${kind}.json`).then(r => r.ok ? r.json() : null).then(j => j ? j.clips.map(c => THREE.AnimationClip.parse(c)) : []).catch(() => []));
+const animJSON = (file, kind) => (acache[file + kind] ||= retry(() => fetch(`${A}anim/${file}_${kind}.json`).then(r => r.status >= 500 ? Promise.reject(new Error(r.status)) : r)).then(r => r.ok ? r.json() : null).then(j => j ? j.clips.map(c => THREE.AnimationClip.parse(c)) : []).catch(() => []));
 
 function prep(root, char) {
   root.traverse(o => {
@@ -140,7 +142,7 @@ const master = AC.createGain(); master.gain.value = MUTE ? 0 : 0.9; master.conne
 const duckF = AC.createBiquadFilter(); duckF.type = 'lowpass'; duckF.frequency.value = 20000; duckF.connect(master);
 const bufs = {};
 const sfxFiles = ['bp1', 'bp2', 'bp3', 'bp4', 'rev_close1', 'rev_close2', 'rev_far1', 'rev_far2', 'rev_far3', 'cyl', 'sa_cock', 'click1', 'click2', 'ricochet1', 'ricochet2', 'ricochet3', 'whiz1', 'whiz2', 'wood', 'metal1', 'metal2', 'glass1', 'creak1', 'creak2', 'shells1', 'marlin1', 'marlin2', 'marlin3', 'lever1', 'lever_cyc', 'dynamite', 'paper'];
-function loadSfx() { return Promise.all(sfxFiles.map(n => fetch(`${A}sfx/${n}.mp3`).then(r => r.arrayBuffer()).then(b => AC.decodeAudioData(b)).then(d => { bufs[n] = d; }).catch(() => {}))); }
+function loadSfx() { return Promise.all(sfxFiles.map(n => retry(() => fetch(`${A}sfx/${n}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status)))).then(b => AC.decodeAudioData(b)).then(d => { bufs[n] = d; }).catch(() => {}))); }
 function sfx(n, vol = 1, rate = 1, dry = false) {
   const b = bufs[n]; if (!b || MUTE) return;
   const s = AC.createBufferSource(); s.buffer = b; s.playbackRate.value = rate * clamp(0.55 + 0.45 * game.slowTarget, 0.55, 1);
