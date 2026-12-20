@@ -3,6 +3,9 @@
 
 
 
+## 0.9.1 — 2026-12-20 · Hidden Pointer
+Mouse pointer hides once a controller or light gun is used; moving the mouse brings it back.
+
 ## 0.9.0 — 2026-12-20 · Full Controller Play
 Jacob: "Confirm that all games have controller support and are fully mapped." Before this, a pad could look around, target and fire, but could not move an outlaw, use most actions, end the turn or get past the title. Now a whole job plays on an Xbox or PlayStation controller, console-tactics style:
 - **Ground cursor.** The left stick pans the camera and the tile in the middle of the screen gets white corners, with the move path drawn to it as the mouse hover shows it. **A** acts on it like a tap: an outlaw selects him, a lawman becomes the target (A again on him fires), an empty tile in reach previews the move and **A** moves there (the game's own move and dash rules), and in dynamite aim it picks the spot.

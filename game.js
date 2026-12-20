@@ -10,8 +10,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.9.0';
+export const VERSION = '0.9.1';
 export const CHANGES = [
+  ['0.9.1', 'Mouse pointer hides once a controller or light gun is used; moving the mouse brings it back.'],
   ['0.9.0', 'Full controller play, start to finish. The left stick moves a ground cursor (the white corners in the middle of the screen) with the move path drawn to it: A there selects an outlaw, targets a lawman (A again fires), or picks a tile (A again moves)',
     'D-pad left and right pick any action on the bar and X uses it: Fan Hammer, Quick Draw, Reload, Hunker, Dynamite (aim it with the cursor, A or X throws), Plant Charge, Grab The Money, Ride Out. LB cycles the lawmen, RB the outlaws, B backs out, Back twice ends the turn, Start opens the log, D-pad up Ricochet, D-pad down sound',
     'Hold A to fast-forward the lawmen turn, tap it to skip the camera. The title, the job pick, Changes and Ride Again all work on the pad (Start rides in). PlayStation pads show their own buttons'],
