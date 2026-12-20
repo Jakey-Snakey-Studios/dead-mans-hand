@@ -10,8 +10,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.9.1';
+export const VERSION = '0.10.0';
 export const CHANGES = [
+  ['0.10.0', 'PC first: on a desktop with a strong graphics card the town draws at full screen resolution, with sharper shadows (4096) and sharper textures at an angle, capped at 60 fps. iPads and phones keep their settings.', 'Keyboard play: 1-8 use the action bar (each button shows its number), Tab picks the next lawman, Shift+Tab the next outlaw, Enter ends the turn (in Dead Eye it fires), Esc backs out, M sound. A key list sits at the bottom right on a PC; H hides it.', 'The HUD grows on a 2560x1440 screen. A touch-screen laptop now counts as a PC, not a tablet.'],
   ['0.9.1', 'Mouse pointer hides once a controller or light gun is used; moving the mouse brings it back.'],
   ['0.9.0', 'Full controller play, start to finish. The left stick moves a ground cursor (the white corners in the middle of the screen) with the move path drawn to it: A there selects an outlaw, targets a lawman (A again fires), or picks a tile (A again moves)',
     'D-pad left and right pick any action on the bar and X uses it: Fan Hammer, Quick Draw, Reload, Hunker, Dynamite (aim it with the cursor, A or X throws), Plant Charge, Grab The Money, Ride Out. LB cycles the lawmen, RB the outlaws, B backs out, Back twice ends the turn, Start opens the log, D-pad up Ricochet, D-pad down sound',
@@ -145,7 +146,8 @@ export const CHANGES = [
   ['0.0.1', 'Project started: pitch and reference study.'],
 ];
 
-const TOUCH = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+// Touch: a phone or tablet. A PC with a touch screen still has a mouse (any-pointer:fine), so it counts as a PC (0.10.0)
+const TOUCH = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window && !matchMedia('(any-pointer:fine)').matches);
 const SHOWCASE = /showcase/.test(location.hash);
 // Showcase gallery: mark the page as a demo, and hold 'sc-wait' until the scene is really running
 if (SHOWCASE) document.documentElement.classList.add('showcase', 'sc-wait');
@@ -165,6 +167,11 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 const GPU = (() => { try { const gl = renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; } catch (_) { return ''; } })();
 const WEAKGPU = /Intel|UHD|Iris|Mali|Adreno \(TM\) [1-6]|PowerVR|SwiftShader|llvmpipe|Microsoft Basic/i.test(GPU);
 const HIGH = (navigator.hardwareConcurrency || 4) >= 6 && !WEAKGPU;
+// PC first (Jacob, Dec 20 2026): a desktop browser with a strong graphics card gets the PC setting: full draw resolution
+// (up to 2x), a 4096 sun shadow map, the sharpest texture filtering and a 60 fps cap. iPads and phones keep the high and
+// light settings as before. ?pc forces it on, ?nopc off.
+const PC = /nopc/.test(location.search + location.hash) ? false : (HIGH && !TOUCH) || /[?&#]pc\b/.test(location.search + location.hash);
+const ANISO = PC ? Math.min(16, renderer.capabilities.getMaxAnisotropy()) : 4;
 // Bloom: on by default on the high setting, off on the light one (?bloom forces it on, ?nobloom off)
 const QS = location.search + location.hash;
 // Deaths play the recorded Mixamo falls start to finish (Jacob: "the ragdoll are not working ... use animations?");
@@ -179,7 +186,7 @@ const NOAMBUSH = /noambush/.test(QS);
 const SAL = /job=saloon/.test(QS);
 const BLOOM = /nobloom/.test(QS) ? false : HIGH || /bloom/.test(QS);
 const HDR = BLOOM ? 2.2 : 1;   // bright sources (muzzle flashes, sparks, lantern glow) are pushed past the bloom threshold
-renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? (HIGH ? 1.6 : 1.2) : 1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio, PC ? 2 : TOUCH ? (HIGH ? 1.6 : 1.2) : 1.5));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;   // more contrast and warmth than AgX (props read grey under AgX)
 renderer.toneMappingExposure = 0.92;
 renderer.shadowMap.enabled = true;
@@ -203,7 +210,7 @@ su.sunPosition.value.copy(sunDir);
 const sun = new THREE.DirectionalLight(0xffbb78, 5.4);   // late-afternoon warm key
 sun.position.copy(sunDir).multiplyScalar(60);
 sun.castShadow = true;
-sun.shadow.mapSize.setScalar(HIGH ? 2048 : 1024);
+sun.shadow.mapSize.setScalar(PC ? 4096 : HIGH ? 2048 : 1024);
 Object.assign(sun.shadow.camera, { left: -34, right: 34, top: 26, bottom: -26, near: 1, far: 160 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
@@ -212,7 +219,7 @@ scene.add(new THREE.HemisphereLight(0x6f90c8, 0x5a3e2a, 0.36));   // cool sky fi
 const tl = new THREE.TextureLoader();
 function tex(name, srgb, rep) {
   const t = tl.load(`assets/tex/${name}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep);
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO; return t;
 }
 const DETAIL = {};
 Object.assign(DETAIL, { plank: tex('planks_col', 0, 1), tin: tex('tin_col', 0, 1), mottle: tex('paint4_col', 0, 1) });
@@ -280,7 +287,7 @@ function groundMaterial() {
   g.fillStyle = fx; g.fillRect(0, 0, c.width, c.height);
   const fz = g.createLinearGradient(0, 0, 0, c.height); fz.addColorStop(0, 'rgba(0,0,0,0)'); fz.addColorStop(0.1, '#000'); fz.addColorStop(0.9, '#000'); fz.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = fz; g.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'source-over';
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO;
   const wear = new THREE.Mesh(new THREE.PlaneGeometry(X1 - X0, Z1 - Z0), new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: 1 }));
   wear.rotation.x = -Math.PI / 2; wear.position.set((X0 + X1) / 2, 0.012, (Z0 + Z1) / 2); wear.receiveShadow = true; scene.add(wear);
 }
@@ -566,6 +573,7 @@ function prep(root, kind) { root.traverse(o => { if (o.isMesh) { o.castShadow = 
   // across the card-table shot, and transmission costs a whole extra render of the scene. Plain tinted glass instead.
   if (o.material.transmission > 0) { const g = o.material; o.material = new THREE.MeshStandardMaterial({ color: g.color, map: g.map, transparent: true, opacity: 0.6, roughness: Math.max(0.45, g.roughness), metalness: 0, depthWrite: false }); o.castShadow = false; }
   o.material.envMapIntensity = 0.8; if (kind) look(o.material, kind);
+  if (PC) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap']) if (o.material[k]) o.material[k].anisotropy = ANISO;
   // characters: Meshy's metal maps read cloth and skin as part-metal, which mirrors the bright sky as a pale sheen
   if (kind === 'o' || kind === 'l') { o.material.metalness = Math.min(o.material.metalness, 0.12); o.material.envMapIntensity = 0.45; o.material.emissiveIntensity = 0; }
 } } }); }
@@ -2379,6 +2387,7 @@ const hud = {
     { const k = game.posseAt - game.round; $('#turn span').textContent = `Round ${game.round} · ${alive('l').length} Lawmen Left${k === 1 ? ' · ' + RIDERS : k > 1 && k <= 2 ? ` · ${SAL ? 'More Men' : 'Riders'} In ${k}` : ''}`; }
     $('#hud').classList.toggle('enemy', game.side !== 'o');
     drawTiles(); updateAim(); updateArc();
+    if (!TOUCH) kbBadges();
   },
   place() {
     camera.updateMatrixWorld();   // this frame's camera, or the labels trail a frame and jiggle when it moves
@@ -2590,7 +2599,7 @@ function toggleDeadEye() {
   if (deadEye.on) { deadEye.on = false; deadEye.marks = []; document.body.classList.remove('deadeye'); $('#dePanel').classList.remove('on'); hud.refresh(); return; }
   if (deadEye.meter < 100 || !game.sel || game.sel.ap <= 0) return;
   deadEye.on = true; deadEye.marks = []; deadEye.by.clear(); document.body.classList.add('deadeye'); $('#dePanel').classList.add('on');
-  $('#deHint').textContent = pad.active ? `Stick To Look · ${padG('LB')} Next Lawman · ${padG('A')} Mark Up To 3` : TOUCH ? 'Drag, Pinch, Twist To Look · Tap Up To 3 Lawmen' :'Drag To Look · Right-Drag To Turn · Click Up To 3 Lawmen'; $('#deFire').disabled = true; hud.refresh();
+  $('#deHint').textContent = pad.active ? `Stick To Look · ${padG('LB')} Next Lawman · ${padG('A')} Mark Up To 3` : TOUCH ? 'Drag, Pinch, Twist To Look · Tap Up To 3 Lawmen' :'Drag To Look · Click Or Tab Up To 3 Lawmen · Enter Fires'; $('#deFire').disabled = true; hud.refresh();
 }
 async function deadEyeFire() {
   if (!deadEye.on || !deadEye.marks.length || game.busy) return;
@@ -3123,6 +3132,38 @@ function padTile() {   // the grid tile under the middle of the screen
 // screen, which would swallow every move); off the grid, the man nearest the middle as a tap would find him
 function padUnit(tile) { return tile ? units.find(u => standing(u) && u.i === tile[0] && u.j === tile[1]) || null : pickUnit(innerWidth / 2, innerHeight / 2); }
 $('#recenter').onclick = () => recenter();
+// PC keyboard (0.10.0): every action without the mouse. 1-8 use the action bar left to right (the number shows on each
+// button on a PC), Tab next lawman, Shift+Tab next outlaw, Enter End Turn (in Dead Eye: Fire), Esc backs out, M sound,
+// H shows or hides the key list. WASD/arrows, Q/E, R/F, Z/X, C, L and Space are handled with the camera above.
+if (!TOUCH) document.body.classList.add('kb');
+// a clicked HUD button lets go of focus, so Enter or Space afterwards can't press it a second time
+addEventListener('click', e => { const b = e.target.closest && e.target.closest('#hud button'); if (b) b.blur(); });
+if (localStorage.getItem('dmh_keys') === '0') document.body.classList.add('nokeys');
+function kbBadges() { [...document.querySelectorAll('#actions button')].filter(b => b.style.display !== 'none').forEach((b, i) => { let k = b.querySelector('.kb'); if (!k) { k = document.createElement('i'); k.className = 'kb'; b.appendChild(k); } k.textContent = i < 8 ? i + 1 : ''; }); }
+addEventListener('keydown', e => {
+  if (SHOWCASE || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key;
+  if (game.state === 'title') { if (k === 'Enter' && document.body.classList.contains('ready') && !$('#changes.on')) { e.preventDefault(); start(); } return; }
+  if ($('#end').classList.contains('on')) { if (k === 'Enter') { e.preventDefault(); $('#again').click(); } return; }
+  if (k.toLowerCase() === 'h' && !e.repeat) { const off = document.body.classList.toggle('nokeys'); try { localStorage.setItem('dmh_keys', off ? '0' : '1'); } catch (_) {} return; }
+  if (k.toLowerCase() === 'm' && !e.repeat) { $('#mute').click(); return; }
+  const mine = game.state === 'play' && game.side === 'o' && !game.busy && !game.over && !!game.sel && game.sel.alive;
+  if (!mine || e.repeat) { if (k === 'Tab') e.preventDefault(); return; }
+  if (k >= '1' && k <= '8') { const b = padActs()[+k - 1]; if (b && !b.disabled) b.click(); return; }
+  if (k === 'Tab') {
+    e.preventDefault();
+    if (e.shiftKey) { const o = alive('o').filter(u => u.ap > 0); if (o.length) select(o[(o.indexOf(game.sel) + 1) % o.length]); return; }
+    const all = enemiesOf(game.sel), seen = all.filter(t => hitChance(game.sel, t) > 0), l = seen.length ? seen : all;
+    if (l.length) { const t = l[(l.indexOf(game.tgt) + 1) % l.length]; if (deadEye.on) tapEnemy(t); else { game.tgt = t; game.useRico = false; focusOn(game.sel, t); hud.refresh(); } }
+    return;
+  }
+  if (k === 'Enter') { e.preventDefault(); if (deadEye.on) { if (!$('#deFire').disabled) deadEyeFire(); } else $('#endTurn').click(); return; }
+  if (k === 'Escape') {
+    if (deadEye.on) $('#deCancel').click();
+    else if (game.mode === 'dynamite') { game.mode = 'move'; preview = null; hud.refresh(); }
+    else if ($('#log').classList.contains('open')) $('#log').click();
+  }
+});
 function pollPad(dt) {
   const k = cam.keys, P = 520 * dt;
   if (k && k.size) {
@@ -3284,7 +3325,7 @@ function draw() {
 }
 function resize() { renderer.setSize(innerWidth, innerHeight, false); if (composer) composer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
-let manual = false, last = performance.now(), introGoal = 1;
+let manual = false, last = performance.now(), introGoal = 1, capAt = 0;
 function step(dt) {
   if (hitStopT > 0) { hitStopT -= dt; dt *= 0.05; }
   realDt = dt;
@@ -3323,6 +3364,9 @@ function step(dt) {
 function frame(now) {
   requestAnimationFrame(frame);
   if (manual) return;
+  // 60 fps cap on PC (a 144 Hz screen would otherwise run the GPU flat out): a frame is due every 1/60 s on a fixed
+  // clock, so a 120 or 144 Hz screen still averages 60, not 48
+  if (PC) { if (now < capAt - 1) return; capAt = now - capAt > 100 ? now + 1000 / 60 : capAt + 1000 / 60; }
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   step(dt); hud.place(); draw();
   autoRes(dt);
@@ -3408,7 +3452,7 @@ async function dressTown({ gap = null } = {}) {
     g.strokeStyle = '#2a170b'; g.lineWidth = 8; g.strokeRect(4, 4, 504, 104);
     g.font = `${text.length > 12 ? 50 : 62}px Rye, Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillStyle = 'rgba(0,0,0,.45)'; g.fillText(text, 259, 61); g.fillStyle = p.name === 'bank' ? '#f2d58a' : '#efe3c8'; g.fillText(text, 256, 58);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = ANISO;
     const b = p.box, w = clamp((b.max.x - b.min.x) * 0.66, 3, 8.5);
     const board = new THREE.Mesh(new THREE.BoxGeometry(w, w * 112 / 512, 0.16), [0, 0, 0, 0, 1, 1].map(k => k ? new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 }) : new THREE.MeshStandardMaterial({ color: 0x3a2412, roughness: 0.9 })));
     board.castShadow = true;
@@ -3666,7 +3710,7 @@ requestAnimationFrame(frame);
 // Test hooks
 window.__dmh = {
   ready: false, THREE, scene, camera, renderer, units, game, deadEye, GUN, react: hitReact, down: downUnit,
-  manual(on) { manual = on; }, tick(dt) { step(dt); hud.place(); }, render() { hud.place(); draw(); },
+  manual(on) { manual = on; }, pc: PC, tick(dt) { step(dt); hud.place(); }, render() { hud.place(); draw(); },
   kill(id, byId, zone = 'chest') { const t = units.find(u => u.id === id), a = units.find(u => u.id === byId); t.hp = 0; return downUnit(t, a.g.position, zone, a.gun); },
   start, select: id => select(units.find(u => u.id === id)), target: id => { game.tgt = units.find(u => u.id === id); hud.refresh(); },
   act, endTurn: () => endPlayerTurn(), skipIntro() { cam.intro = 0; introGoal = 0; }, look(y, p) { cam.yaw = y; cam.pitch = p; },

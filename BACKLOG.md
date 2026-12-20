@@ -2,7 +2,7 @@
 
 Target device (Jacob, Dec 20, 2026): **PC first.** Build, tune and sign off on the RTX laptop in a desktop browser (1920x1080, mouse and keyboard, controller where the game has one, 60 fps cap). The iPad mini is no longer the target or the release gate: keep touch play working where it exists, but never trade PC quality for it. Only Scrap Dome stays iPad mini first.
 
-Stage: Vertical Slice → Alpha   Current version: 0.9.0
+Stage: Vertical Slice → Alpha   Current version: 0.10.0
 
 Jacob's verdict after a full round (Dec 12, 2026): "I liked it. We can really do something here."
 
@@ -10,6 +10,13 @@ Jacob's verdict after a full round (Dec 12, 2026): "I liked it. We can really do
 
 Polish means (Jacob, Dec 12 15:52): check textures for breaks and lighting; check models for disconnected parts and accessories; smooth motion and gameplay; camera work and shaders consistent throughout. Ask "does it look like it's supposed to, and what is it supposed to look like?", compare with RDR2, Hard West, Desperados III and XCOM. Polished = finished and release-ready; say so when it isn't.
 
+
+## PC First Pass (Dec 20, 2026)
+- [x] (0.10.0) PC setting for a desktop with a strong graphics card: full draw resolution (up to 2x, was capped at 1.5x), 4096 sun shadows (were 2048), up to 16x texture filtering on every model and ground texture (was 4x), 1024 px prop and building textures (already desktop-only), 60 fps cap on a fixed clock. `?pc` forces it, `?nopc` turns it off. iPad and phone settings unchanged.
+- [x] (0.10.0) Keyboard covers every action: 1-8 action bar (numbers on the buttons), Tab next lawman (also marks in Dead Eye), Shift+Tab next outlaw, Enter End Turn / Dead Eye Fire, Esc back out, M sound, H hides the key list; Enter rides in from the title and rides again from the end card. Key list at the top right on a PC, hidden on touch and while a pad is in use. Gamepad map unchanged (0.9.0).
+- [x] (0.10.0) HUD scales up on 2560x1440 (was stuck at 17 px). A touch-screen laptop counts as a PC, not a tablet.
+- [ ] 2048 px textures on PC: the Meshy masters are 1024 px, so nothing sharper exists to load. Needs the 2048 re-bakes in Graphics Polish 2 (Blender pass).
+- [ ] Jacob: PC sign-off of 0.10.0 on the RTX laptop (mouse, keyboard, controller).
 
 ## Overhaul: First-Person Light-Gun Shooter (plan: docs/overhaul-plan.md, rev 3)
 - [x] M1 Style Frame: proto/ (one saloon area, lock-on rings, Justice Shot, hat and head shots, cover and reload, breakable bottles and lamps, kill cam, Area Clear, demo bot). Still and clip in docs/style-frame/.

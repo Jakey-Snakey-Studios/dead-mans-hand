@@ -1,5 +1,14 @@
 # Dead Man's Hand Changelog
 
+## 0.10.0 — 2026-12-20 · PC First
+The target is now the PC (Jacob, Dec 20): the RTX laptop in a desktop browser, mouse and keyboard, a controller where wanted, 60 fps. iPads and phones keep their settings and touch play.
+- **PC graphics setting.** A desktop with a strong graphics card draws at full screen resolution (up to 2x; it was held to 1.5x), with a 4096 sun shadow map (was 2048) and up to 16x texture filtering (was 4x), so the street and wood grain stay sharp at a low angle. The 1024 px prop and building textures stay on. Frame rate is capped at 60 on a fixed clock, so a 120 or 144 Hz screen still gets an even 60. `?pc` forces it, `?nopc` turns it off.
+- **Keyboard play.** 1-8 use the action bar left to right (each button shows its number), Tab picks the next lawman (and marks him in Dead Eye), Shift+Tab the next outlaw, Enter ends the turn (fires in Dead Eye), Esc backs out of Dead Eye, dynamite aim or the open log, M sound. Enter also rides in from the title and rides again from the end card. The camera keys stay as they were (WASD, Q/E, R/F, Z/X, C, L, Space).
+- **Key list.** A small panel at the top right lists the keys on a PC; H hides or shows it (remembered). It never shows on touch or while a controller is in use.
+- **Bigger screens.** The HUD grows on a 2560x1440 screen instead of stopping at its 1080p size.
+- A touch-screen laptop now counts as a PC, not a tablet. A clicked HUD button lets go of focus, so Enter afterwards can't press it twice.
+- Measured headless on the RTX 4060: 60 fps (capped) at 1920x1080 and 2560x1440; a frame takes about 2 ms to draw at 1080p and 5 ms at 1440p. An iPad profile (1366x1024, touch) still loads the iPad setting (1.6x, 2048 shadows), with no key list or badges.
+
 
 
 
