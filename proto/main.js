@@ -15,6 +15,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
+const VERSION = '0.5.1';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 const FAMILY = Q.has('family'), TOUCH = matchMedia('(pointer:coarse)').matches, COVER = Q.has('cover');
@@ -22,6 +23,7 @@ if (TOUCH) document.body.classList.add('touch');
 if (COVER) document.body.classList.add('cover');
 if (Q.has('sinden')) document.body.classList.add('sinden');
 if (Q.has('post')) document.body.classList.add('post');
+{ const v = document.createElement('div'); v.id = 'ver'; v.textContent = 'v' + VERSION; document.body.appendChild(v); }
 const A = '../assets/';
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 const pick = a => a[(Math.random() * a.length) | 0];
@@ -368,7 +370,7 @@ async function makeMan(file) {
   const mixer = new THREE.AnimationMixer(g); const act = {};
   for (const c of clips) act[c.name] = mixer.clipAction(c);
   const gun = (await loadGLB('revolver')).scene.clone(true); prep(gun);
-  const gb = new THREE.Box3().setFromObject(gun), gs = gb.getSize(new THREE.Vector3()); const LEN = 0.3, GRIP = 0.12;
+  const gb = new THREE.Box3().setFromObject(gun), gs = gb.getSize(new THREE.Vector3()); const LEN = 0.42, GRIP = 0.12;   /* arcade-sized: reads at 6-8 m and covers the fingerless hand */
   gun.scale.multiplyScalar(LEN / Math.max(gs.x, gs.y, gs.z)); gun.updateMatrixWorld(true);
   const bb = new THREE.Box3().setFromObject(gun), c = bb.getCenter(new THREE.Vector3());
   gun.position.sub(new THREE.Vector3(bb.max.x - GRIP * LEN, c.y, c.z));
@@ -419,7 +421,7 @@ const AREAS = [
 ];
 function spawn(e, w) {
   e.w = w; e.state = 'wait'; e.t = 0; e.ring = 0; e.alive = true; e.armed = w.enter !== 'run'; e.hostile = w.enter !== 'run'; e.hits = 0; e.g.visible = false;
-  e.juggle = 0; e.fl = null; e.hatGone = false; e.gaveUp = false; e.threw = false; e.fired = false; e.area = game.area;
+  e.juggle = 0; e.fl = null; e.vy = 0; e.lift = 0; e.hatGone = false; e.gaveUp = false; e.threw = false; e.fired = false; e.area = game.area;
   if (e.gun.parent !== e.holder) e.holder.add(e.gun);
   e.gun.position.set(0, 0.07, 0.02); e.gun.rotation.set(0, Math.PI, 0); e.gun.visible = e.armed;
   e.g.position.set(w.from[0], w.y || 0, w.from[1]); faceUs(e, 1);
@@ -442,7 +444,9 @@ function aimGun(e, w) {
   const B = e.bones; if (!B.RightArm || !B.RightForeArm || !B.RightHand) return;
   e.g.updateMatrixWorld(true);
   if (w > 0.001 && e.armed) {
-    const tgt = camera.position.clone().add(new THREE.Vector3(0, -0.2, 0));
+    /* arcade read: aim a little to his right of the camera line, so the gun shows in profile instead of end-on */
+    const fwd = e.g.getWorldDirection(new THREE.Vector3()), right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
+    const tgt = camera.position.clone().add(new THREE.Vector3(0, -0.35, 0)).addScaledVector(right, 1.1);
     pointBone(B.RightArm, B.RightForeArm, tgt, w); pointBone(B.RightForeArm, B.RightHand, tgt, w);
     if (B.LeftArm && B.LeftForeArm && B.LeftHand) {
       const fwd = e.g.getWorldDirection(new THREE.Vector3()), sh = B.LeftArm.getWorldPosition(new THREE.Vector3());
@@ -533,6 +537,7 @@ function updateEnemy(e, dt) {
       break;
   }
   e.mixer.update(dt); applyFlinch(e, dt);
+  if (e.vy || e.lift) { e.lift = (e.lift || 0) + (e.vy || 0) * dt; e.vy = (e.vy || 0) - 9.8 * dt; if (e.lift <= 0) { e.lift = 0; e.vy = 0; } e.g.position.y = (e.w.y || 0) + e.lift; if (e.state === 'dead' && e.lift > 0.05) e.t = Math.min(e.t, 1.0); }
   e.key.position.set(e.g.position.x, (e.w.y || 0) + 0.015, e.g.position.z); e.key.visible = e.g.visible;
   const aimW = e.state === 'aim' ? 1 : e.state === 'recover' || e.state === 'settle' ? 0.6 : 0;
   e.aimW = lerp(e.aimW || 0, aimW, Math.min(1, dt * 10)); aimGun(e, e.aimW);
@@ -632,7 +637,7 @@ function resolveShot(r) {
   const consider = (t, o) => { if (t != null && (!best || t < best.t)) best = { t, ...o }; };
   for (const s of sticks) { if (!s.alive) continue; _s.center.copy(s.m.position); _s.radius = TOUCH ? 0.45 : 0.38; const p = r.intersectSphere(_s, new THREE.Vector3()); if (p) consider(p.distanceTo(r.origin) - 0.3, { stick: s, point: p }); }
   for (const e of men) {
-    const falling = !e.alive && e.state === 'dead' && e.t < 1.5 && (e.juggle || 0) < 6 && e.hostile;   /* arcade multi-hit: keep shooting a falling man */
+    const falling = !e.alive && e.state === 'dead' && (e.t < 1.5 || (e.lift || 0) > 0.05) && (e.juggle || 0) < 8 && e.hostile;   /* arcade multi-hit: keep shooting a falling man */
     if ((!e.alive && !falling) || !e.g.visible) continue; e.g.updateMatrixWorld(true);
     for (const [zone, bone, up, rad] of ZONES) {
       if ((zone === 'gun' || zone === 'hand') && (falling || !e.armed || !e.gun.visible)) continue;
@@ -665,7 +670,9 @@ function juggleHit(e, zone, p, sx, sy) {
   const dir = p.clone().sub(camera.position).normalize();
   e.juggle = (e.juggle || 0) + 1; e.t = Math.min(e.t, 0.9);   /* each hit keeps him in the air a moment longer */
   game.stats.hits++; game.hitsRow++; if (game.hitsRow % 2 === 0) game.combo = Math.min(8, game.combo + 1); hud.combo();
-  flinch(e, dir, 0.55); const push = dir.clone().setY(0).normalize(); e.g.position.addScaledVector(push, 0.14);
+  flinch(e, dir, 0.7); const push = dir.clone().setY(0).normalize(); e.g.position.addScaledVector(push, 0.3);
+  e.vy = Math.max(e.vy || 0, 0) + 2.6;   /* each hit pops him back up into the air */
+  sparks(p, 10); muzzleFlash(p, 0.32);
   blood(p, dir, 0.7); sfx('wood', 0.2, 0.9); hitStop(0.03);
   scorePts(100 * e.juggle, sx, sy, e.juggle > 1 ? `x${e.juggle}` : 'Bonus', e.juggle >= 3 ? 'j' : '');
 }
@@ -693,7 +700,7 @@ function hitEnemy(e, zone, p, sx, sy) {
     scorePts(250, sx, sy, 'Hat!'); sfx('whiz1', 0.6); return;
   }
   if (zone === 'leg' && game.weapon !== 'rifle') { e.hits++; e.state = 'react'; e.t = 0; e.ring = 0; play(e, 'R Standing React Large From Front', { fade: 0.06, once: true }); blood(p, dir, 0.6); scorePts(150, sx, sy); if (e.hits < 2) return; }
-  e.alive = false; e.state = 'dead'; e.ring = 0;
+  e.alive = false; e.state = 'dead'; e.ring = 0; e.vy = 1.8;   /* the killing shot knocks him off his feet */
   const head = zone === 'head' || zone === 'hat'; if (head) game.stats.heads++;
   play(e, head ? pick(['R Death From Front Headshot', 'R Standing React Death Backward']) : pick(['R Death From The Front', 'R Standing React Death Backward', 'R Standing React Death Left', 'R Standing React Death Right']), { fade: 0.06, once: true });
   blood(p, dir, head ? 1.2 : 1); sfx('wood', 0.25, 0.7);
