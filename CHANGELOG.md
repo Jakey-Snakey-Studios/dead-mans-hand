@@ -1,5 +1,8 @@
 # Dead Man's Hand Changelog
 
+## Overhaul Prototype (proto/) 0.12.0 — 2026-12-20 · More Outlaws
+No more running townsfolk. Eleven more outlaws across the stage, with three new faces: the young outlaw, the old gunslinger and the heavy Pinkerton.
+
 ## Overhaul Prototype (proto/) 0.11.0 — 2026-12-20 · Smooth And Clean
 The saloon now plays as smoothly as the street: shots no longer cost a 10 ms hitch indoors, and the fight starts without a stutter. Textures stay simple but sharp, so the BANK, STORE and SHERIFF signs read. Men come out of the street buildings through real doors that swing open.
 

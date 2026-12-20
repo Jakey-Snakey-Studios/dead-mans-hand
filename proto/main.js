@@ -15,7 +15,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-const VERSION = '0.11.0';
+const VERSION = '0.12.0';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -389,11 +389,13 @@ function lamp(p, c, floorY = 0) {
 
 // ---------- people: lawmen and townsfolk ----------
 const men = [];   // the pool; a man is reused from area to area
-const CAST = { deputy: 'Deputy', pinkerton: 'Pinkerton', sheriff: 'Sheriff', sharpshooter: 'Townswoman' };
+const CAST = { deputy: 'Deputy', pinkerton: 'Pinkerton', sheriff: 'Sheriff', sharpshooter: 'Townswoman', outlaw: 'Outlaw', young_outlaw: 'Young Outlaw', old_gunslinger: 'Old Gunslinger', pinkerton_heavy: 'Heavy' };
+/* two men have no pistol set of their own: they borrow one from a man on the same 26-bone rig, hips scaled to their own height so they neither sink nor float */
+const ANIM_FROM = { old_gunslinger: 'young_outlaw', pinkerton_heavy: 'pinkerton' };
 async function makeMan(file) {
   const gltf = await loadGLB(file); const g = skClone(gltf.scene); prep(g, true);
   const bones = {}; g.traverse(o => { if (o.isBone) bones[o.name] = o; });
-  const clips = [...(await Promise.all((file === 'sharpshooter' ? ['react'] : ['pistol', 'mpistol', 'hit', 'react', 'death']).map(k => animJSON(file, k)))).flat(), ...gltf.animations.filter(c => /^(Run|Crouch Pull and Throw|Walk)$/.test(c.name)).map(c => c.clone())];
+  const clips = [...(await Promise.all((file === 'sharpshooter' ? ['react'] : ['pistol', 'mpistol', 'hit', 'react', 'death']).map(k => k === 'pistol' && ANIM_FROM[file] ? animJSON(ANIM_FROM[file], k).then(cs => cs.map(c => { const n = c.clone(), hy = bones.Hips.position.y; for (const t of n.tracks) if (t.name === 'Hips.position') { const sc = hy / t.values[1]; for (let i = 1; i < t.values.length; i += 3) t.values[i] *= sc; } return n; })) : animJSON(file, k)))).flat(), ...gltf.animations.filter(c => /^(Run|Crouch Pull and Throw|Walk)$/.test(c.name)).map(c => c.clone())];
   for (const c of clips) if (/Walk|Run|Idle|Aim|Kneeling/.test(c.name)) for (const t of c.tracks) if (t.name === 'Hips.position') { const v = t.values; for (let k = 0; k < v.length; k += 3) { v[k] = v[0]; v[k + 2] = v[2]; } }
   const mixer = new THREE.AnimationMixer(g); const act = {};
   for (const c of clips) act[c.name] = mixer.clipAction(c);
@@ -428,15 +430,18 @@ const AREAS = [
     { file: 'deputy', at: 0.6, enter: 'doors', from: [0, -14.7], to: [0.5, -7.6] },
     { file: 'pinkerton', at: 2.0, enter: 'rise', from: [-2.45, -6.95] },
     { file: 'sheriff', at: 3.4, enter: 'rise', from: [-4.75, -8.95] },
+      { file: 'young_outlaw', at: 4.8, enter: 'doors', from: [0, -14.7], to: [-1.2, -9.0] },
+      { file: 'old_gunslinger', at: 5.6, enter: 'rise', from: [6.0, -13.0] },
   ] },
   { name: 'The Floor', pos: [4.6, 1.64, -3.0], look: [-3.0, 1.25, -11],
     rail: [[0, 1.58, 0.6], [2.6, 1.62, 0.95], [4.75, 1.64, 0.05], [4.95, 1.64, -1.9], [4.6, 1.64, -3.0]], lookRail: [[0, 1.22, -12], [3, 1.4, -8], [1, 1.35, -12], [-3.0, 1.25, -11]], railTime: 1.5,
     wave: [
       { file: 'pinkerton', at: 0.9, enter: 'step', from: [7.8, -9.3], to: [2.4, -8.2], quick: true },   // an ambush on the move
       { file: 'deputy', at: 3.4, enter: 'window', from: [-4.5, -14.55] },
-      { file: 'sharpshooter', at: 4.0, enter: 'run', from: [-6.4, -11.6], to: [6.6, -11.0] },
       { file: 'sheriff', at: 4.6, enter: 'rise', from: [-1.2, -10.65] },
       { file: 'deputy', at: 6.0, enter: 'doors', from: [0, -14.7], to: [-0.6, -11.8] },
+      { file: 'young_outlaw', at: 5.2, enter: 'step', from: [7.8, -9.3], to: [3.6, -10.4] },
+      { file: 'pinkerton_heavy', at: 7.2, enter: 'doors', from: [0, -14.7], to: [1.0, -11.5] },
     ] },
   { name: 'The Balcony', pos: [3.4, 1.64, -7.4], look: [0, 2.6, -13.2],
     rail: [[4.6, 1.64, -3.0], [4.85, 1.66, -5.3], [3.4, 1.64, -7.4]], lookRail: [[-3.0, 1.25, -11], [2, 1.9, -12], [0, 2.6, -13.2]], railTime: 1.3,
@@ -445,6 +450,8 @@ const AREAS = [
       { file: 'pinkerton', at: 1.8, enter: 'rise', from: [1.6, -13.35], y: 3.02 },
       { file: 'sheriff', at: 3.4, enter: 'doors', from: [0, -14.7], to: [0.3, -11.0] },
       { file: 'pinkerton', at: 4.6, enter: 'step', from: [7.8, -9.3], to: [2.0, -11.4] },
+      { file: 'young_outlaw', at: 5.4, enter: 'rise', from: [3.8, -13.35], y: 3.02 },
+      { file: 'pinkerton_heavy', at: 6.4, enter: 'doors', from: [0, -14.7], to: [-1.4, -11.2] },
     ] },
   /* Main Street: out through the batwings, down the street to the bank (stage lengthened 20 Dec 2026) */
   { name: 'Out The Batwings', pos: [0, 1.64, -19.0], look: [0, 1.45, -30],
@@ -453,9 +460,10 @@ const AREAS = [
       { file: 'outlaw', at: 0.6, enter: 'rise', from: [3.0, -22.9] },
       { file: 'deputy', at: 1.8, enter: 'doors', from: [-9.5, -28.7], to: [-1.6, -27.6] },   /* stops in the open, not behind the wagon */
       { file: 'pinkerton', at: 3.2, enter: 'rise', from: [-3.4, -28.1] },
-      { file: 'sharpshooter', at: 4.0, enter: 'run', from: [-16, -24.6], to: [16, -24.6] },
       { file: 'outlaw', at: 5.2, enter: 'throw', from: [-2.8, -24.9] },   /* at the wagon's end, not behind it: he must be shootable */
       { file: 'sheriff', at: 6.4, enter: 'doors', from: [9.0, -29.05], to: [7.4, -26.8] },
+      { file: 'young_outlaw', at: 4.0, enter: 'rise', from: [6.2, -26.7] },
+      { file: 'old_gunslinger', at: 7.4, enter: 'doors', from: [0.56, -29.4], to: [0.2, -27.8] },
     ] },
   { name: 'Main Street', pos: [-0.8, 1.64, -22.8], look: [3, 1.6, -29],
     rail: [[0, 1.64, -19.0], [-1.0, 1.64, -21.0], [-0.8, 1.64, -22.8]], lookRail: [[0, 1.45, -30], [2, 1.5, -29.5], [3, 1.6, -29]], railTime: 1.4,
@@ -465,6 +473,7 @@ const AREAS = [
       { file: 'pinkerton', at: 3.0, enter: 'step', from: [14, -26], to: [8.5, -25], quick: true },
       { file: 'deputy', at: 4.4, enter: 'throw', from: [8.0, -28.6] },
       { file: 'outlaw', at: 5.6, enter: 'doors', from: [0.56, -29.4], to: [-0.6, -28.4] },
+      { file: 'pinkerton_heavy', at: 6.8, enter: 'doors', from: [9.0, -29.05], to: [7.6, -27.2] },
     ] },
   { name: 'The Bank', pos: [0.4, 1.64, -24.2], look: [0.6, 2.0, -31],
     rail: [[-0.8, 1.64, -22.8], [0.4, 1.64, -24.2]], lookRail: [[3, 1.6, -29], [1.5, 1.8, -30], [0.6, 2.0, -31]], railTime: 1.3,
@@ -472,10 +481,11 @@ const AREAS = [
       { file: 'outlaw', at: 0.6, enter: 'doors', from: [0.56, -29.4], to: [0.6, -28.6] },
       { file: 'pinkerton', at: 1.4, enter: 'rise', from: [-3.4, -28.1] },
       { file: 'deputy', at: 2.4, enter: 'step', from: [5.8, -31.0], to: [4.2, -28.6] },   /* out of the alley between the bank and the jail */
-      { file: 'sharpshooter', at: 3.2, enter: 'run', from: [-12, -26.2], to: [12, -26.2] },
       { file: 'sheriff', at: 4.0, enter: 'doors', from: [0.56, -29.4], to: [2.2, -28.4] },
       { file: 'outlaw', at: 5.0, enter: 'throw', from: [-2.2, -29.0] },
       { file: 'pinkerton', at: 6.2, enter: 'doors', from: [0.56, -29.4], to: [-1.2, -28.4] },
+      { file: 'young_outlaw', at: 5.6, enter: 'step', from: [-4.6, -31.5], to: [-2.8, -28.9] },
+      { file: 'pinkerton_heavy', at: 7.4, enter: 'doors', from: [0.56, -29.4], to: [1.6, -28.2] },
     ] },
 ];
 function spawn(e, w) {
