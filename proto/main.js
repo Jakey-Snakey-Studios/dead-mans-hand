@@ -15,7 +15,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-const VERSION = '0.13.0';
+const VERSION = '0.14.0';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -400,14 +400,35 @@ function lamp(p, c, floorY = 0) {
 const men = [];   // the pool; a man is reused from area to area
 const CAST = { deputy: 'Deputy', pinkerton: 'Pinkerton', sheriff: 'Sheriff', sharpshooter: 'Townswoman', outlaw: 'Outlaw', young_outlaw: 'Young Outlaw', old_gunslinger: 'Old Gunslinger', pinkerton_heavy: 'Heavy' };
 /* two men have no pistol set of their own: they borrow one from a man on the same 26-bone rig, hips scaled to their own height so they neither sink nor float */
-const ANIM_FROM = { old_gunslinger: 'young_outlaw', pinkerton_heavy: 'pinkerton' };
+/* 0.14: every man now has his own Mixamo rig and clips; nobody borrows another's set */
+const ANIM_FROM = {};
 async function makeMan(file) {
   const gltf = await loadGLB(file); const g = skClone(gltf.scene); prep(g, true);
   const bones = {}; g.traverse(o => { if (o.isBone) bones[o.name] = o; });
-  const clips = [...(await Promise.all((file === 'sharpshooter' ? ['react'] : ['pistol', 'mpistol', 'hit', 'react', 'death']).map(k => k === 'pistol' && ANIM_FROM[file] ? animJSON(ANIM_FROM[file], k).then(cs => cs.map(c => { const n = c.clone(), hy = bones.Hips.position.y; for (const t of n.tracks) if (t.name === 'Hips.position') { const sc = hy / t.values[1]; for (let i = 1; i < t.values.length; i += 3) t.values[i] *= sc; } return n; })) : animJSON(file, k)))).flat(), ...gltf.animations.filter(c => /^(Run|Crouch Pull and Throw|Walk)$/.test(c.name)).map(c => c.clone())];
+  const clips = [...(await Promise.all((file === 'sharpshooter' ? ['react'] : bones.RightHandIndex1 ? ['pistol', 'mpistol', 'hit', 'react', 'death', 'throw'] : ['pistol', 'mpistol', 'hit', 'react', 'death']).map(k => k === 'pistol' && ANIM_FROM[file] ? animJSON(ANIM_FROM[file], k).then(cs => cs.map(c => { const n = c.clone(), hy = bones.Hips.position.y; for (const t of n.tracks) if (t.name === 'Hips.position') { const sc = hy / t.values[1]; for (let i = 1; i < t.values.length; i += 3) t.values[i] *= sc; } return n; })) : animJSON(file, k)))).flat(), ...gltf.animations.filter(c => /^(Run|Crouch Pull and Throw|Walk)$/.test(c.name)).map(c => c.clone())];
   for (const c of clips) if (/Walk|Run|Idle|Aim|Kneeling/.test(c.name)) for (const t of c.tracks) if (t.name === 'Hips.position') { const v = t.values; for (let k = 0; k < v.length; k += 3) { v[k] = v[0]; v[k + 2] = v[2]; } }
   const mixer = new THREE.AnimationMixer(g); const act = {};
   for (const c of clips) act[c.name] = mixer.clipAction(c);
+  /* 0.14: Mixamo auto-rigged men have finger bones. Their dynamite throw is Mixamo's overhand throw, and their gun hand
+     closes into the grip from Mixamo's Pistol Idle (first frame), set every frame over whatever clip plays */
+  if (!act['Crouch Pull and Throw'] && act['R Goalkeeper Overhand Throw']) act['Crouch Pull and Throw'] = act['R Goalkeeper Overhand Throw'];
+  let grip = null; const pid = clips.find(c => c.name === 'R Pistol Idle');
+  if (pid && bones.RightHandIndex2) {
+    /* the clip only carries thumb and index: take each hand's finger-bend axis from its Index2 and curl every finger
+       (gun hand: three fingers wrapped round the grip, index on the trigger; support hand: a looser cup) */
+    grip = []; const D2R = Math.PI / 180;
+    const CURL = { Right: { Index: [20, 40, 25], Middle: [75, 90, 55], Ring: [80, 90, 55], Pinky: [85, 85, 50] },
+                   Left: { Index: [45, 55, 35], Middle: [55, 65, 40], Ring: [60, 65, 40], Pinky: [65, 65, 40] } };
+    for (const side of ['Right', 'Left']) {
+      const tr = pid.tracks.find(t => t.name === side + 'HandIndex2.quaternion'); if (!tr) continue;
+      const q = new THREE.Quaternion().fromArray(tr.values, 0); if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w);
+      const ax = new THREE.Vector3(q.x, q.y, q.z).normalize();
+      /* a mitten hand (Mixamo found only thumb and index, the other fingers skinned to the index) wraps the whole hand round the grip */
+      if (!bones[side + 'HandMiddle1']) CURL[side].Index = CURL[side].Middle;
+      for (const f in CURL[side]) CURL[side][f].forEach((deg, i) => { const bn = side + 'Hand' + f + (i + 1); if (bones[bn]) grip.push([bones[bn], new THREE.Quaternion().setFromAxisAngle(ax, deg * D2R)]); });
+      for (const t of pid.tracks) { const bn = t.name.split('.')[0]; if (bn.startsWith(side + 'HandThumb') && bones[bn]) grip.push([bones[bn], new THREE.Quaternion().fromArray(t.values, 0)]); }
+    }
+  }
   const gun = (await loadGLB('revolver')).scene.clone(true); prep(gun);
   const gb = new THREE.Box3().setFromObject(gun), gs = gb.getSize(new THREE.Vector3()); const LEN = 0.34, GRIP = 0.12;
   gun.scale.multiplyScalar(LEN / Math.max(gs.x, gs.y, gs.z)); gun.updateMatrixWorld(true);
@@ -420,7 +441,7 @@ async function makeMan(file) {
   // his hidden key light lives in the scene, not inside him: hiding a light changes the light count and recompiles every material
   const key = new THREE.Mesh(blobGeo, blobMat); key.renderOrder = 1; key.visible = false; scene.add(key);
   g.visible = false; scene.add(g);
-  const m = { key, g, bones, mixer, act, gun: pivot, holder, muzzle, cur: null, name: CAST[file] || 'Lawman', file, state: 'off', alive: false, area: -1 };
+  const m = { key, g, bones, grip, mixer, act, gun: pivot, holder, muzzle, cur: null, name: CAST[file] || 'Lawman', file, state: 'off', alive: false, area: -1 };
   men.push(m); return m;
 }
 function play(e, name, { fade = 0.25, once = false, speed = 1 } = {}) {
@@ -546,15 +567,25 @@ function aimGun(e, w) {
   }
   gripGun(e);
 }
+/* where the grip sits from the wrist, along the forearm line and up, on hands with real fingers (tuned by eye) */
+const GRIP_AT = [0, 0.035];
 function gripGun(e) {
   const pv = e.gun; if (pv.parent !== e.holder || !e.g.visible) return;
   /* these rigs have no finger bones, so the hands are always open: a smaller hand closed around the grip reads as a fist */
-  if (e.armed) { e.bones.RightHand.scale.setScalar(0.8); if (e.bones.LeftHand) e.bones.LeftHand.scale.setScalar(0.85); }
+  if (e.armed && e.grip) { for (const [b, q] of e.grip) b.quaternion.copy(q); e.bones.RightHand.updateMatrixWorld(true); }
+  else if (e.armed) { e.bones.RightHand.scale.setScalar(0.8); if (e.bones.LeftHand) e.bones.LeftHand.scale.setScalar(0.85); }
   const W = e.bones.RightHand.getWorldPosition(new THREE.Vector3()), F = e.bones.RightForeArm.getWorldPosition(new THREE.Vector3());
   const bar = W.clone().sub(F).normalize();
   let up = new THREE.Vector3(0, 1, 0); up.addScaledVector(bar, -up.dot(bar)); if (up.lengthSq() < 1e-4) up = e.g.getWorldDirection(new THREE.Vector3()); up.normalize();
   const x = bar.clone().negate(), z = new THREE.Vector3().crossVectors(x, up);
-  const palm = W.clone().addScaledVector(bar, 0.06).addScaledVector(up, 0.02);   /* grip pushed into the (smaller) palm */
+  let palm;
+  if (e.grip) {
+    /* the handle goes through the middle of the closed fist: the centre of the curled fingers' knuckles and tips, nudged up
+       so the cylinder sits on top of the fist and the handle runs down through it */
+    const B = e.bones, C = new THREE.Vector3(); let n = 0;
+    for (const k of ['RightHandIndex1', 'RightHandIndex3', 'RightHandMiddle1', 'RightHandMiddle3', 'RightHandRing1', 'RightHandRing3']) if (B[k]) { C.add(B[k].getWorldPosition(_c)); n++; }
+    palm = n ? C.multiplyScalar(1 / n).addScaledVector(up, GRIP_AT[1]).addScaledVector(bar, GRIP_AT[0]) : W.clone().addScaledVector(bar, 0.08);
+  } else palm = W.clone().addScaledVector(bar, 0.06).addScaledVector(up, 0.02);   /* grip pushed into the (smaller) palm */
   _m4.makeBasis(x, up, z).setPosition(palm);
   e.holder.updateMatrixWorld(true); _m5.copy(e.holder.matrixWorld).invert().multiply(_m4);
   _m5.decompose(pv.position, pv.quaternion, pv.scale);

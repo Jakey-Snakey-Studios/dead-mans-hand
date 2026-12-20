@@ -1,5 +1,8 @@
 # Dead Man's Hand Changelog
 
+## Overhaul Prototype (proto/) 0.14.0 — 2026-12-20 · Real Hands
+Every outlaw is re-rigged through Mixamo's auto-rigger, so their hands have real fingers. Gun hands close round the revolver's handle, the support hand cups under it, and fingers move in the hit, death and react animations. All seven outlaws went through one Blender clean-up so they match on screen: the rougher four were smoothed up to the same detail as the rest, with smooth shading and the same texture size. The dynamite throw is now Mixamo's overhand throw.
+
 ## Overhaul Prototype (proto/) 0.13.0 — 2026-12-20 · Camera And Balcony
 The camera moves like an arcade rail shooter: it creeps forward during fights, leans toward the action and banks into fast turns. Outlaws upstairs come out of hotel-room doors. Townsfolk run by and can't be hit. Bodies linger a little longer. More outlaws. Pistols no longer fly around; men hold their guns in a clearer shooter's stance.
 
