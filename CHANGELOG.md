@@ -3,6 +3,20 @@
 
 
 
+## 0.9.0 — 2026-12-20 · Full Controller Play
+Jacob: "Confirm that all games have controller support and are fully mapped." Before this, a pad could look around, target and fire, but could not move an outlaw, use most actions, end the turn or get past the title. Now a whole job plays on an Xbox or PlayStation controller, console-tactics style:
+- **Ground cursor.** The left stick pans the camera and the tile in the middle of the screen gets white corners, with the move path drawn to it as the mouse hover shows it. **A** acts on it like a tap: an outlaw selects him, a lawman becomes the target (A again on him fires), an empty tile in reach previews the move and **A** moves there (the game's own move and dash rules), and in dynamite aim it picks the spot.
+- **Action bar.** **D-pad left/right** moves a white frame along the bar and **X** uses it: Shoot (the default, so X still fires), Fan Hammer / Both Barrels, Quick Draw, Reload, Hunker, Dynamite (then aim with the cursor; A again or X throws), Dead Eye, and the job button when it shows (Plant Charge, Grab The Money / The Pot, Ride Out, Walk Out, Flip Table). The frame goes back to Shoot after each action.
+- **LB** cycles the lawmen (the ones he has a shot at first), **RB** the outlaws (as before), **Y** Dead Eye (as before); in Dead Eye **A** marks the lawman under the cursor or the current target, **X** fires.
+- **B** backs out: Dead Eye, then dynamite aim, then the open log, then the action pick.
+- **Back** ends the turn: the button reads "End Turn? Press Again" for 2 seconds so one bump can't throw a turn away.
+- **Start** opens or folds the job log; **D-pad up** switches Ricochet on/off when it is offered; **D-pad down** sound on/off; **R3** recenter; **LT/RT** zoom and the right stick turns and tilts (as before).
+- **Tap A** skips a camera beat; **hold A** fast-forwards the lawmen turn or a cinematic, the same as holding a finger or Space.
+- **Menus** use the Studio Pad Kit (jss-pad.js): pick the job, Ride In / Walk In, Changes and Close on the title, Ride Again on the end card; **Start** also rides in from the title and rides again from the end card.
+- The on-screen controller help (shown only while the pad is in use) lists the whole map; hints in the name panel and Dead Eye panel say "Press A To Go", "A Again Or X To Throw" and so on. PlayStation pads show ✕ ○ □ △ / L1 R1 / Share Options.
+- A touch, click or key hands control straight back (the cursor and frame hide).
+- Fixed: the Showcase demo (`#showcase`) sat on the first Outlaw Turn, because the setting that hands the outlaws to the bot had slipped into a code comment. The bot plays it again, and the demo ignores any pad.
+
 ## 0.8.15 — 2026-12-18 · iPad Screen Fit
 - On the iPad played from the Home Screen, the game no longer runs past the bottom of the screen. The Home Screen fix from Dec 16 (stretch to the full screen height, made for the iPhone's black strip) now runs on phones only; on the iPad it pushed the bottom controls off the screen and made the HUD jump. Same fix as Crumple Zone 0.9.19, which Jacob confirmed on the iPad.
 

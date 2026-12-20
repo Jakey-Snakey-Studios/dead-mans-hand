@@ -175,10 +175,13 @@ body.play #hud{opacity:1}
 #mute.off{opacity:.4}
 #recenter{position:absolute;right:max(10px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 6.4em);min-height:2.4em;padding:0 .8em;font:700 .8em Zilla,serif;letter-spacing:.06em;color:var(--bone);pointer-events:auto}
 @media (pointer:coarse){#recenter,#mute{min-width:44px;min-height:44px}}
-/* Gamepad prompts: shown only while a pad is connected */
+/* Gamepad prompts: shown only while a pad is in use (body.pad, set by pollPad in game.js) */
 #padHelp{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 17.6em);display:none;flex-direction:column;gap:.3em;padding:.45em .7em;font-size:.78em;font-weight:700;letter-spacing:.04em;color:var(--bone)}
-body.pad #padHelp{display:flex}
+body.pad #padHelp{display:grid;grid-template-columns:auto auto;column-gap:1em}
 #padHelp p{margin:0;display:flex;align-items:center;gap:.5em;white-space:nowrap}
+#padHelp p.w{grid-column:1/-1;font-size:.9em;opacity:.85}
+body.pad #actions button.padsel{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 14px rgba(255,255,255,.7)}
+@media (max-height:500px){#padHelp{font-size:.66em}#padHelp p.w{display:none}}
 #padHelp kbd{min-width:1.9em;height:1.9em;padding:0 .3em;display:inline-grid;place-items:center;border-radius:1em;font:700 .85em system-ui,sans-serif;color:#fff;background:#333;border:1px solid rgba(255,255,255,.35)}
 #padHelp .a{background:#2f8a3a}#padHelp .b{background:#a3302a}#padHelp .x{background:#2b5fa8}#padHelp .y{background:#b8902a}#padHelp .rb,#padHelp .rs{border-radius:4px;background:#3a3a3a}
 @media (max-height:430px){#padHelp{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 15.2em)}}
@@ -247,7 +250,7 @@ body.cine .dtag{opacity:0}
  <button id="endTurn" class="plate">End Turn</button>
  <button id="mute" class="plate" aria-label="Sound"></button>
  <button id="recenter" class="plate" title="Recenter (C)">Recenter</button>
- <div id="padHelp" class="plate" aria-hidden="true"><p><kbd class="a">A</kbd>Target</p><p><kbd class="x">X</kbd>Fire</p><p><kbd class="y">Y</kbd>Dead Eye</p><p><kbd class="b">B</kbd>Cancel Dead Eye</p><p><kbd class="rb">RB</kbd>Next Outlaw</p><p><kbd class="rs">R3</kbd>Recenter</p></div>
+ <div id="padHelp" class="plate" aria-hidden="true"><p><kbd class="a" data-k="A">A</kbd>Cursor: Move · Target</p><p><kbd class="x" data-k="X">X</kbd>Use Action · Fire</p><p><kbd class="rs">&#9664;&#9654;</kbd>Pick Action</p><p><kbd class="y" data-k="Y">Y</kbd>Dead Eye</p><p><kbd class="b" data-k="B">B</kbd>Back · Cancel</p><p><kbd class="rb" data-k="LB">LB</kbd>Next Lawman</p><p><kbd class="rb" data-k="RB">RB</kbd>Next Outlaw</p><p><kbd class="rs" data-k="Back">Back</kbd>End Turn (x2)</p><p><kbd class="rs" data-k="Start">Start</kbd>Log</p><p><kbd class="rs">&#9650;</kbd>Ricochet</p><p><kbd class="rs">&#9660;</kbd>Sound</p><p><kbd class="rs">R3</kbd>Recenter</p><p class="w">Left Stick Cursor · Right Stick Turn · <span data-k="LT">LT</span>/<span data-k="RT">RT</span> Zoom · Hold <span data-k="A">A</span> Fast</p></div>
  <div id="de" class="plate"><label>Dead Eye</label><div class="fill"></div></div>
  <div id="dePanel" class="plate"><b>Dead Eye</b><span id="deHint">Tap Up To 3 Lawmen</span><button id="deFire" class="btn">Fire</button><button id="deCancel" class="btn2">Cancel</button></div>
 </div>
@@ -261,7 +264,8 @@ body.cine .dtag{opacity:0}
 <div id="loading"><div id="loadFill"></div><div id="loadTxt">Loading The Town</div></div>
 <div id="changes"></div>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
-<script type="module" src="game.js?v=0.8.14"></script>
+<script src="jss-pad.js?v=0.9.0"></script>
+<script type="module" src="game.js?v=0.9.0"></script>
 <script>window.JSS_CFG={slug:'dead-mans-hand',title:'#title:not(.gone)',orient:'landscape',uiSfx:true};</script>
 <!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
      1) Showcase chip: always top-right, title screen only, studio site only.

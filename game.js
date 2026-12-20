@@ -10,8 +10,11 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-export const VERSION = '0.8.15';
+export const VERSION = '0.9.0';
 export const CHANGES = [
+  ['0.9.0', 'Full controller play, start to finish. The left stick moves a ground cursor (the white corners in the middle of the screen) with the move path drawn to it: A there selects an outlaw, targets a lawman (A again fires), or picks a tile (A again moves)',
+    'D-pad left and right pick any action on the bar and X uses it: Fan Hammer, Quick Draw, Reload, Hunker, Dynamite (aim it with the cursor, A or X throws), Plant Charge, Grab The Money, Ride Out. LB cycles the lawmen, RB the outlaws, B backs out, Back twice ends the turn, Start opens the log, D-pad up Ricochet, D-pad down sound',
+    'Hold A to fast-forward the lawmen turn, tap it to skip the camera. The title, the job pick, Changes and Ride Again all work on the pad (Start rides in). PlayStation pads show their own buttons'],
   ['0.8.13', 'Quicker turns: shorter pauses before and after each shot, a quicker Lawmen Turn banner and round shot, and lawmen who do nothing no longer hold the camera. A shot takes about 2 seconds (was 2.5) and the lawmen turn about half as long'],
   ['0.8.12', 'Revolver men keep the gun out once they have fired: they stand, walk and run with it raised in both hands (recorded Mixamo pistol moves), instead of holstering between shots'],
   ['0.8.12', 'A long-gun man hit square from the front doubles over with the gun across him (the big reaction ducked his head into his arms, so an arm went over his hat and the gun swung down)'],
@@ -1429,7 +1432,7 @@ function damageRoll(a, t, crit = flanked(a, t) && Math.random() < 0.5) {
 const game = {
   state: 'title', round: 1, side: 'o', sel: null, tgt: null, mode: 'move', busy: false,
   vault: 0,     // 0 untouched, 1 charge planted, 2 blown, 3 looted
-  dyn: 2, loot: 0, reinf: false, over: false, alarm: NOAMBUSH || SAL, log: [], posseAt: SAL ? 3 : 4, posseWave: 0, posseN: 0,   // posseAt: the round the next riders come in auto: SHOWCASE,
+  dyn: 2, loot: 0, reinf: false, over: false, alarm: NOAMBUSH || SAL, log: [], posseAt: SAL ? 3 : 4, posseWave: 0, posseN: 0, auto: SHOWCASE,   // posseAt: the round the next riders come in; auto: the bot plays the outlaws (the #showcase demo)
 };
 const deadEye = { meter: 40, on: false, marks: [], by: new Map(), firing: false };
 const enemiesOf = u => units.filter(o => o.alive && o.side !== u.side);
@@ -2236,6 +2239,14 @@ const reticle = (() => {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.9), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
   m.rotation.x = -Math.PI / 2; m.position.y = 0.04; m.renderOrder = 4; scene.add(m); return m;
 })();
+// Controller ground cursor: white corner brackets on the tile under the middle of the screen (shown while a pad is in use)
+const padCursor = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  g.strokeStyle = '#fff'; g.lineWidth = 6; g.lineCap = 'square';
+  for (const [x, y, dx, dy] of [[4, 4, 1, 1], [60, 4, -1, 1], [4, 60, 1, -1], [60, 60, -1, -1]]) { g.beginPath(); g.moveTo(x, y + dy * 16); g.lineTo(x, y); g.lineTo(x + dx * 16, y); g.stroke(); }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(TS, TS), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, depthTest: false }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.05; m.renderOrder = 7; m.visible = false; scene.add(m); return m;
+})();
 let aimKey = '';
 // The iron point a ricochet bounces off, marked with a small ring when Ricochet is switched on
 const ricoMark = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.035, 8, 24), new THREE.MeshBasicMaterial({ color: 0xffd36a, depthTest: false, transparent: true }));
@@ -2455,7 +2466,7 @@ function tapEnemy(e) {
     if (deadEye.marks.includes(e)) { deadEye.marks = deadEye.marks.filter(x => x !== e); deadEye.by.delete(e); }
     else if (deadEye.marks.length < 3 && game.sel.ap > 0 && hitChance(game.sel, e) > 0) { deadEye.marks.push(e); deadEye.by.set(e, game.sel); }
     const shooters = new Set(deadEye.by.values()).size;
-    $('#deHint').textContent = deadEye.marks.length ? `${deadEye.marks.length} Marked${shooters > 1 ? ` By ${shooters} Outlaws` : ''} · Tap Fire` : 'Tap Up To 3 Lawmen';
+    $('#deHint').textContent = deadEye.marks.length ? `${deadEye.marks.length} Marked${shooters > 1 ? ` By ${shooters} Outlaws` : ''} · ${pad.active ? padG('X') + ' Fire' : 'Tap Fire'}` : pad.active ? `${padG('A')} Mark Up To 3 Lawmen` : 'Tap Up To 3 Lawmen';
     if (deadEye.marks.length === 1) tip('showdown', 'Showdown: Tap Another Wanted Poster To Mark Targets For That Outlaw Too; They All Fire Together');
     $('#deFire').disabled = !deadEye.marks.length;
     hud.refresh(); return;
@@ -2523,7 +2534,7 @@ async function act(what) {
   if (what === 'dynamite') {
     if (game.mode === 'dynamite' && preview && preview.blast) { throwNow(); return; }
     game.mode = game.mode === 'dynamite' ? 'move' : 'dynamite'; preview = null; hud.refresh();
-    if (game.mode === 'dynamite') $('#selRole').textContent = `Tap A Spot Or A Lawman · ${DYN_RANGE} Tiles`;
+    if (game.mode === 'dynamite') $('#selRole').textContent = pad.active ? `Aim The Cursor, Press ${padG('A')} · ${DYN_RANGE} Tiles` : `Tap A Spot Or A Lawman · ${DYN_RANGE} Tiles`;
     return;
   }
   game.busy = true; preview = null; game.mode = 'move'; hud.refresh();
@@ -2578,7 +2589,7 @@ function toggleDeadEye() {
   if (deadEye.on) { deadEye.on = false; deadEye.marks = []; document.body.classList.remove('deadeye'); $('#dePanel').classList.remove('on'); hud.refresh(); return; }
   if (deadEye.meter < 100 || !game.sel || game.sel.ap <= 0) return;
   deadEye.on = true; deadEye.marks = []; deadEye.by.clear(); document.body.classList.add('deadeye'); $('#dePanel').classList.add('on');
-  $('#deHint').textContent = TOUCH ? 'Drag, Pinch, Twist To Look · Tap Up To 3 Lawmen' : 'Drag To Look · Right-Drag To Turn · Click Up To 3 Lawmen'; $('#deFire').disabled = true; hud.refresh();
+  $('#deHint').textContent = pad.active ? `Stick To Look · ${padG('LB')} Next Lawman · ${padG('A')} Mark Up To 3` : TOUCH ? 'Drag, Pinch, Twist To Look · Tap Up To 3 Lawmen' :'Drag To Look · Right-Drag To Turn · Click Up To 3 Lawmen'; $('#deFire').disabled = true; hud.refresh();
 }
 async function deadEyeFire() {
   if (!deadEye.on || !deadEye.marks.length || game.busy) return;
@@ -2599,7 +2610,7 @@ function aimDynamite(u, i, j) {
   preview = { blast: [i, j] }; drawTiles(); hud.refresh();
   const caught = units.filter(o => o.alive && Math.hypot(o.g.position.x - tx(i), o.g.position.z - tz(j)) < 2.4 * TS);
   const law = caught.filter(o => o.side === 'l').length, own = caught.filter(o => o.side === 'o').length;
-  $('#selRole').textContent = `${law ? `Hits ${law} Lawm${law > 1 ? 'en' : 'an'}` : 'No Lawmen In Range'}${own ? ` · ${own} Of Yours Too!` : ''} · Tap Again Or Press Throw`;
+  $('#selRole').textContent = `${law ? `Hits ${law} Lawm${law > 1 ? 'en' : 'an'}` : 'No Lawmen In Range'}${own ? ` · ${own} Of Yours Too!` : ''} · ${pad.active ? `${padG('A')} Again Or ${padG('X')} To Throw` : 'Tap Again Or Press Throw'}`;
   $('#selRole').classList.toggle('bad', !law || own > 0);
   tip('arc', 'The Arc Shows Where The Dynamite Lands; Everyone In The Ring Is Hit');
 }
@@ -2634,7 +2645,7 @@ function showMovePreview(u, i, j) {
   const c = hasCover(i, j), dash = curReach.dist[K(i, j)] > (u.move || 6);
   // what the lawmen will have on him from there
   let flank = 0; for (const e of enemiesOf(u)) if (los(tx(i), tz(j), e.g.position.x, e.g.position.z) && coverAt(i, j, e.g.position.x, e.g.position.z) === 0) flank++;
-  $('#selRole').textContent = `${dash ? 'Dash · Both Actions' : 'Move · 1 Action'} · ${c === 2 ? 'Full Cover' : c ? 'Half Cover' : 'No Cover'}${flank ? ` · Open To ${flank}` : ''} · ${TOUCH ? 'Tap Again To Go' : 'Click To Go'}`;
+  $('#selRole').textContent = `${dash ? 'Dash · Both Actions' : 'Move · 1 Action'} · ${c === 2 ? 'Full Cover' : c ? 'Half Cover' : 'No Cover'}${flank ? ` · Open To ${flank}` : ''} · ${pad.active ? 'Press ' + padG('A') + ' To Go' : TOUCH ? 'Tap Again To Go' : 'Click To Go'}`;
   $('#selRole').classList.toggle('bad', !c || flank > 0);
 }
 
@@ -3068,8 +3079,48 @@ function recenter() {
   addEventListener('blur', () => keys.clear());
   cam.keys = keys;
 }
-// Gamepad (standard mapping) plus held keys, polled each frame
-const pad = { prev: [], on: false };
+// Gamepad (standard mapping) plus held keys, polled each frame.
+// Controller scheme (0.9.0, console tactics style after XCOM 2 and Hard West on pad): the left stick pans the camera and the
+// tile under the middle of the screen is the ground cursor (white corners, with the live move path as mouse hover shows it).
+// A acts on the cursor like a tap: select an outlaw, target a lawman (A again on him fires), pick a move tile (A again goes),
+// or aim dynamite. D-pad left/right picks an action on the bar (white frame) and X uses it (X fires the marks in Dead Eye).
+// LB next lawman, RB next outlaw, Y Dead Eye, B backs out, Back ends the turn (press twice), Start opens the log,
+// D-pad up Ricochet, D-pad down sound, R3 recenter, LT/RT zoom, right stick turns and tilts.
+// Tap A to skip a camera beat, hold it to fast-forward (as a finger or Space does). Menus run on the Studio Pad Kit.
+const pad = { prev: [], active: false, fast: false, act: 'aShoot', endArm: 0, endTxt: false, ps: false };
+const PS_GLYPH = { A: '\u2715', B: '\u25cb', X: '\u25a1', Y: '\u25b3', LB: 'L1', RB: 'R1', LT: 'L2', RT: 'R2', Back: 'Share', Start: 'Options' };
+function padG(k) { return pad.ps && PS_GLYPH[k] || k; }
+function padGlyphs() { for (const e of document.querySelectorAll('#padHelp [data-k]')) e.textContent = padG(e.dataset.k); }
+const padInPlay = () => game.state === 'play' && !$('#end').classList.contains('on');
+// the Studio Pad Kit drives the title, the Changes list and the end card; it leaves the pad to pollPad during a job
+window.JSS_PAD = {
+  playing: () => SHOWCASE || padInPlay(),
+  root: () => $('#end.on') || $('#changes.on') || document,
+  start: () => { if ($('#end').classList.contains('on')) $('#again').click(); else if (game.state === 'title' && document.body.classList.contains('ready')) start(); },
+};
+function padOff() {
+  pad.active = false; pad.fast = false; pad.endArm = 0; padCursor.visible = false;
+  document.body.classList.remove('pad'); padMark(); padEndTxt();
+}
+// a real touch, click or key hands control back (the kit's own synthetic events are not trusted, so they don't)
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, e => { if (e.isTrusted && pad.active) padOff(); }, true);
+const padActs = () => [...document.querySelectorAll('#actions button')].filter(b => b.style.display !== 'none');
+function padMark() { for (const b of document.querySelectorAll('#actions button')) b.classList.toggle('padsel', pad.active && b.id === pad.act); }
+function padStep(d) {   // D-pad left/right: the next usable action on the bar, wrapping round
+  const all = padActs(); if (!all.some(b => !b.disabled)) return;
+  let i = Math.max(0, all.findIndex(b => b.id === pad.act));
+  for (let n = 0; n < all.length; n++) { i = (i + d + all.length) % all.length; if (!all[i].disabled) break; }
+  pad.act = all[i].id; padMark();
+}
+function padEndTxt() { const on = pad.active && pad.endArm > performance.now(); if (on !== pad.endTxt) { pad.endTxt = on; $('#endTurn').textContent = on ? 'End Turn? Press Again' : 'End Turn'; } }
+const _padRay = new THREE.Raycaster(), _padC = new THREE.Vector2(0, 0);
+function padTile() {   // the grid tile under the middle of the screen
+  _padRay.setFromCamera(_padC, camera); const h = _padRay.intersectObject(ground)[0]; if (!h) return null;
+  const i = ti(h.point.x), j = tj(h.point.z); return inGrid(i, j) ? [i, j] : null;
+}
+// the man on the cursor tile (the tile wins: the selected outlaw's chest is often within the tap radius of the middle of the
+// screen, which would swallow every move); off the grid, the man nearest the middle as a tap would find him
+function padUnit(tile) { return tile ? units.find(u => standing(u) && u.i === tile[0] && u.j === tile[1]) || null : pickUnit(innerWidth / 2, innerHeight / 2); }
 $('#recenter').onclick = () => recenter();
 function pollPad(dt) {
   const k = cam.keys, P = 520 * dt;
@@ -3080,26 +3131,73 @@ function pollPad(dt) {
     if (k.has('r')) turnBy(0, -dt); if (k.has('f')) turnBy(0, dt);
     if (k.has('z')) zoomBy(1.5 * dt); if (k.has('x')) zoomBy(-1.5 * dt);
   }
+  if (SHOWCASE) return;   // the gallery's attract demo is bot-played and never reacts to a pad
   const gp = navigator.getGamepads && [...navigator.getGamepads()].find(g => g && g.connected);
-  if (!!gp !== pad.on) { pad.on = !!gp; document.body.classList.toggle('pad', pad.on); }   // show the button prompts while a pad is connected
-  if (!gp) return;
-  const ax = n => Math.abs(gp.axes[n] || 0) > 0.15 ? gp.axes[n] : 0, btn = n => !!(gp.buttons[n] && gp.buttons[n].pressed);
+  if (!gp) { if (pad.active) padOff(); pad.prev = []; return; }
+  const btn = n => !!(gp.buttons[n] && gp.buttons[n].pressed), pressed = n => btn(n) && !pad.prev[n];
+  const ax = n => Math.abs(gp.axes[n] || 0) > 0.15 ? gp.axes[n] : 0;
+  if (!pad.active && (gp.buttons.some(b => b.pressed) || gp.axes.some(v => Math.abs(v) > 0.5))) { pad.active = true; document.body.classList.add('pad'); padMark(); }
+  const ps = !!(window.JSSPAD && window.JSSPAD.ps); if (ps !== pad.ps) { pad.ps = ps; padGlyphs(); }
+  padEndTxt();
+  if (!pad.active || !padInPlay()) { pad.fast = false; padCursor.visible = false; pad.prev = gp.buttons.map(b => b.pressed); return; }
+  // camera: left stick pans (the cursor rides the middle of the screen), right stick turns and tilts, triggers zoom (analog)
   if (ax(0) || ax(1)) panBy(-ax(0) * 700 * dt, -ax(1) * 700 * dt);
   if (ax(2) || ax(3)) turnBy(-ax(2) * 1.8 * dt, ax(3) * 1.2 * dt);
   const lt = gp.buttons[6] ? gp.buttons[6].value : 0, rt = gp.buttons[7] ? gp.buttons[7].value : 0; if (lt || rt) zoomBy((rt - lt) * 1.6 * dt);
-  const pressed = n => btn(n) && !pad.prev[n];
-  if (pressed(0)) { if (game.busy) skipCine(); else { const e = centreEnemy(); if (e) tapEnemy(e); } }   // A: target / mark the lawman nearest the middle of the screen
-  if (pressed(2)) { if (deadEye.on) deadEyeFire(); else if (!$('#aShoot').disabled) act('shoot'); }     // X: fire (the marked shots in Dead Eye)
-  if (pressed(1) && deadEye.on) toggleDeadEye();                                                         // B: cancel
-  if (pressed(3)) act('deadeye');                                                                        // Y: Dead Eye
-  if (pressed(5)) { const o = alive('o').filter(u => u.ap > 0); if (o.length && !game.busy) select(o[(o.indexOf(game.sel) + 1) % o.length]); }   // RB: next outlaw
-  if (pressed(11) && game.state === 'play') recenter();                                                  // right stick click: recenter
+  const mine = game.side === 'o' && !game.busy && !game.over && !!game.sel && game.sel.alive;
+  const cine = game.busy || game.side === 'l';
+  pad.fast = cine && btn(0);   // hold A: fast-forward the lawmen turn or a cinematic
+  // the ground cursor, with the move path to it drawn live
+  const tile = mine && camBlend < 0.4 ? padTile() : null;
+  padCursor.visible = !!tile;
+  if (tile) { padCursor.position.x = tx(tile[0]); padCursor.position.z = tz(tile[1]); }
+  if (tile && game.mode === 'move' && !deadEye.on && game.sel.ap > 0) {
+    const u = game.sel, [i, j] = tile;
+    const ok = curReach && isFinite(curReach.dist[K(i, j)]) && !(i === u.i && j === u.j) && !units.some(o => standing(o) && o.i === i && o.j === j);
+    if (ok) hoverPreview(innerWidth / 2, innerHeight / 2);
+    else if (preview && preview.dest) { preview = null; hud.refresh(); }
+  }
+  // A: skip a camera beat; in Dead Eye mark the lawman under the cursor (else the current target); otherwise a tap on the cursor
+  if (pressed(0)) {
+    if (cine) { if (game.state === 'play') skipCine(); }
+    else if (mine && deadEye.on) { const e = padUnit(tile), t = e && e.side === 'l' ? e : game.tgt; if (t) tapEnemy(t); }
+    else if (mine) pick(innerWidth / 2, innerHeight / 2, padUnit(tile));
+  }
+  // X: use the action picked on the bar (Shoot unless D-pad moved it); in Dead Eye fire the marked shots
+  if (pressed(2) && mine) {
+    if (deadEye.on) deadEyeFire();
+    else {
+      const b = $('#' + pad.act);
+      if (b && !b.disabled && b.style.display !== 'none') {
+        const keep = pad.act === 'aDyn' && game.mode !== 'dynamite';   // entering dynamite aim: X again (Throw) throws
+        b.click(); if (!keep && pad.act !== 'aShoot') { pad.act = 'aShoot'; padMark(); }
+      }
+    }
+  }
+  // B: back out of Dead Eye, then dynamite aim, then the open log, then the action pick
+  if (pressed(1)) {
+    if (mine && deadEye.on) $('#deCancel').click();
+    else if (mine && game.mode === 'dynamite') { game.mode = 'move'; preview = null; hud.refresh(); }
+    else if ($('#log').classList.contains('open')) $('#log').click();
+    else if (pad.act !== 'aShoot') { pad.act = 'aShoot'; padMark(); }
+  }
+  if (pressed(3)) act('deadeye');                                                                          // Y: Dead Eye
+  if (pressed(4) && mine) {                                                                                // LB: next lawman
+    const all = enemiesOf(game.sel), seen = all.filter(e => hitChance(game.sel, e) > 0), l = seen.length ? seen : all;   // the ones he has a shot at first
+    if (l.length) { const e = l[(l.indexOf(game.tgt) + 1) % l.length]; game.tgt = e; game.useRico = false; focusOn(game.sel, e); hud.refresh(); }
+  }
+  if (pressed(5) && mine) { const o = alive('o').filter(u => u.ap > 0); if (o.length) select(o[(o.indexOf(game.sel) + 1) % o.length]); }   // RB: next outlaw
+  if (pressed(14) && mine) padStep(-1);                                                                    // D-pad left/right: pick an action
+  if (pressed(15) && mine) padStep(1);
+  if (pressed(12) && mine && $('#ricoBtn').style.display !== 'none') $('#ricoBtn').click();               // D-pad up: Ricochet on/off
+  if (pressed(13)) $('#mute').click();                                                                     // D-pad down: sound on/off
+  if (pressed(8) && mine) {                                                                                // Back: End Turn (press twice)
+    if (pad.endArm > performance.now()) { pad.endArm = 0; $('#endTurn').click(); } else pad.endArm = performance.now() + 2000;
+    padEndTxt();
+  }
+  if (pressed(9)) $('#log').click();                                                                       // Start: the job's log
+  if (pressed(11)) recenter();                                                                             // right stick click: recenter
   pad.prev = gp.buttons.map(b => b.pressed);
-}
-function centreEnemy() {
-  let best = null, bd = 1e9; const v = new THREE.Vector3();
-  for (const e of enemiesOf(game.sel || units[0])) { v.set(e.g.position.x, 1, e.g.position.z).project(camera); const d = v.x * v.x + v.y * v.y; if (v.z < 1 && d < bd) { bd = d; best = e; } }
-  return best;
 }
 // Tap during any cinematic (shot cam, kill cut, Lawmen Turn) to hurry it along
 function skipCine() { game.fast = 2.6; camOverride = null; document.body.classList.remove('cine'); }
@@ -3124,8 +3222,7 @@ function hoverPreview(x, y) {
   if (preview && preview.dest && preview.dest[0] === i && preview.dest[1] === j) return;
   showMovePreview(u, i, j);
 }
-function pick(x, y) {
-  if (game.state !== 'play') return;
+function pickUnit(x, y) {   // the standing man nearest a screen point, within 44 px of his middle
   let best = null, bd = 44; const v = new THREE.Vector3();
   for (const u of units) {
     if (!standing(u)) continue;
@@ -3133,6 +3230,10 @@ function pick(x, y) {
     const d = Math.hypot((v.x * 0.5 + 0.5) * innerWidth - x, (-v.y * 0.5 + 0.5) * innerHeight - y);
     if (d < bd) { bd = d; best = u; }
   }
+  return best;
+}
+function pick(x, y, best = pickUnit(x, y)) {
+  if (game.state !== 'play') return;
   if (best && best.side === 'o' && game.mode !== 'dynamite') { if (game.side === 'o' && !game.busy) select(best); return; }
   if (best && best.side === 'l' && game.mode !== 'dynamite') { tapEnemy(best); return; }
   if (best && best.side === 'l' && game.mode === 'dynamite' && game.side === 'o' && !game.busy && game.sel) { aimDynamite(game.sel, best.i, best.j); return; }
@@ -3158,7 +3259,7 @@ if (BLOOM) {
   composer.addPass(new OutputPass());
   copy = composer.copyPass; copy.material.depthTest = false; copy.material.depthWrite = false;
   const seen = new Set();
-  for (const o of [tilePlane, ring, aimLine, reticle, ricoMark, arcLine]) o.traverse(m => {
+  for (const o of [tilePlane, ring, aimLine, reticle, ricoMark, arcLine, padCursor]) o.traverse(m => {
     m.layers.set(OVERLAY);
     const mt = m.material; if (!mt || seen.has(mt)) return; seen.add(mt);
     // drawn after tone mapping into a display-space picture: hand it display colours (0.88 ~ what ACES did to them)
@@ -3191,7 +3292,7 @@ function step(dt) {
     const f = Math.min(sm(slowAge / 0.12), sm(slowT / 0.45)); dt *= 1 - (1 - slowK) * f; }
   if (!game.busy && game.side === 'o') game.fast = 1;
   // the lawmen turn runs a little quicker (XCOM 2 "zip" pacing); a tap during any cinematic hurries it more
-  const gdt = dt * (deadEye.firing ? 0.55 : deadEye.on ? 0.35 : 1) * Math.max(game.fast || 1, holdFast ? 2.5 : 1);   // (0.2.1: no fast-forward on the lawmen turn)
+  const gdt = dt * (deadEye.firing ? 0.55 : deadEye.on ? 0.35 : 1) * Math.max(game.fast || 1, holdFast || pad.fast ? 2.5 : 1);   // (0.2.1: no fast-forward on the lawmen turn)
   clock += gdt;
   for (const u of units) {
     if (u.rag) { ragStep(u, gdt); applyAim(u, gdt); continue; }

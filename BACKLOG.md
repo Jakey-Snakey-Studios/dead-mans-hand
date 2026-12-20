@@ -1,6 +1,6 @@
 # Dead Man's Hand Backlog
 
-Stage: Vertical Slice → Alpha   Current version: 0.8.12
+Stage: Vertical Slice → Alpha   Current version: 0.9.0
 
 Jacob's verdict after a full round (Dec 12, 2026): "I liked it. We can really do something here."
 
@@ -92,6 +92,9 @@ Jacob asked "let's add more". Pick any; each is a MINOR version.
   - Dusk and night jobs (lantern light, muzzle flashes light the street), rain and mud (slower moves, quieter footsteps), dust storms (shorter sight lines).
 
 ## Done
+- [x] Full controller play (Dec 20 controller pass, Jacob: "Confirm that all games have controller support and are fully mapped"): ground cursor with A to move/select/target, D-pad + X action bar (every action incl. dynamite aim, Plant Charge, Ride Out), LB lawmen, Back x2 End Turn, Start log, hold A fast-forward, title and end card on the Studio Pad Kit, PlayStation glyphs — 0.9.0
+- [x] Showcase demo bot-played again (`auto: SHOWCASE` had slipped into a comment) and deaf to the pad — 0.9.0
+- [ ] Controller sign-off on a real Xbox and PlayStation pad (feel of the stick cursor speed, whether D-pad down = sound is wanted) — Dec 20, QA
 - [x] Bloom on for high-end devices; the move grid and other overlays are drawn after tone mapping so they stay crisp (`?nobloom` turns it off) — 0.6.3
 - [x] Recenter button for the free camera (also the C key and right stick click) — 0.6.3
 - [x] Gamepad on-screen prompts (A Target, X Fire, Y Dead Eye, B Cancel, RB Next Outlaw, R3 Recenter) — 0.6.3
