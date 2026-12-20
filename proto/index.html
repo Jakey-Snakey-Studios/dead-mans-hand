@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#2E3A4A">
+<title>Dead Man's Hand: Style Frame</title>
+<style>
+@font-face{font-family:Rye;src:url(../fonts/rye.woff2) format('woff2');font-display:block}
+@font-face{font-family:Zilla;src:url(../fonts/zilla-600.woff2) format('woff2');font-weight:600;font-display:block}
+@font-face{font-family:Zilla;src:url(../fonts/zilla-700.woff2) format('woff2');font-weight:700;font-display:block}
+:root{--gold:#D4A940;--red:#A32D25;--bone:#EDE3CF;--danger:#E8662E;--ink:#1d1712;--u:clamp(10px,1.45vmin + 4px,18px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;touch-action:none;cursor:none}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
+#hud{position:fixed;inset:0;pointer-events:none;font-family:Zilla,Georgia,serif;color:var(--bone)}
+#rings{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+.tl,.tr{position:absolute;top:calc(env(safe-area-inset-top) + var(--u));text-shadow:0 2px 6px #000}
+.tl{left:calc(env(safe-area-inset-left) + var(--u) * 1.4)} .tr{right:calc(env(safe-area-inset-right) + var(--u) * 1.4);text-align:right}
+.lbl{font:700 calc(var(--u) * .8)/1 Zilla;letter-spacing:.18em;color:var(--gold);opacity:.9}
+#score{font:calc(var(--u) * 2.2)/1.1 Rye;color:var(--bone)}
+#combo{font:700 calc(var(--u) * 1.1)/1 Zilla;color:var(--danger);height:1.2em}
+#lives{display:flex;gap:calc(var(--u) * .3);margin-top:calc(var(--u) * .35)}
+#lives svg{width:calc(var(--u) * 1.7);height:calc(var(--u) * 1.7);filter:drop-shadow(0 2px 3px #000)}
+#lives svg.gone{opacity:.18}
+#cyl{position:absolute;right:calc(env(safe-area-inset-right) + var(--u) * 1.4);bottom:calc(env(safe-area-inset-bottom) + var(--u) * 1.2);width:calc(var(--u) * 6);height:calc(var(--u) * 6);transition:transform .12s ease-out;filter:drop-shadow(0 3px 5px #000)}
+#reload{position:absolute;left:50%;top:62%;transform:translate(-50%,-50%);font:calc(var(--u) * 2.4)/1 Rye;color:var(--danger);text-shadow:0 0 12px #000,0 2px 4px #000;opacity:0}
+#reload.on{animation:blink .5s steps(2) infinite}
+@keyframes blink{0%{opacity:1}100%{opacity:0}}
+#stamp{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%) rotate(-4deg) scale(2.2);font:calc(var(--u) * 3.6)/1 Rye;color:var(--gold);border:.12em solid var(--gold);padding:.15em .5em .05em;opacity:0;text-shadow:0 3px 8px #000;box-shadow:0 0 0 .05em #0008 inset;transition:none}
+#stamp.on{opacity:1;transform:translate(-50%,-50%) rotate(-4deg) scale(1);transition:transform .22s cubic-bezier(.2,1.6,.4,1),opacity .1s}
+.pop{position:absolute;font:calc(var(--u) * 1.25)/1 Rye;color:var(--bone);text-shadow:0 2px 4px #000;transform:translate(-50%,-50%);animation:pop 1s ease-out forwards;white-space:nowrap}
+.pop.j{color:var(--gold);font-size:calc(var(--u) * 1.7)} .pop.bad{color:#ff6a50}
+@keyframes pop{0%{transform:translate(-50%,-30%) scale(.6);opacity:0}15%{transform:translate(-50%,-50%) scale(1.15);opacity:1}100%{transform:translate(-50%,-140%) scale(1);opacity:0}}
+#hurt{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 35%,rgba(150,10,5,.75) 100%);opacity:0}
+#cross{position:fixed;left:0;top:0;width:calc(var(--u) * 3.4);height:calc(var(--u) * 3.4);margin:calc(var(--u) * -1.7) 0 0 calc(var(--u) * -1.7);pointer-events:none;filter:drop-shadow(0 0 2px #000)}
+#cover{position:absolute;left:calc(env(safe-area-inset-left) + var(--u) * 1.2);bottom:calc(env(safe-area-inset-bottom) + var(--u) * 1.2);width:calc(var(--u) * 6.5);height:calc(var(--u) * 6.5);border-radius:50%;border:2px solid #d4a94099;background:#1d1712aa;display:none;align-items:center;justify-content:center;font:700 calc(var(--u) * 1)/1 Zilla;letter-spacing:.1em;color:var(--gold);pointer-events:auto}
+body.touch #cover{display:flex} body.touch #cross{display:none}
+#cover.on{background:#d4a940cc;color:var(--ink)}
+#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#120d09;color:var(--gold);font:calc(var(--u) * 2.6)/1.2 Rye;z-index:5;transition:opacity .6s}
+#load small{font:600 calc(var(--u) * 1)/1 Zilla;letter-spacing:.2em;color:var(--bone);opacity:.7;margin-top:1em}
+#border{position:fixed;inset:0;border:14px solid #fff;pointer-events:none;display:none} body.sinden #border{display:block}
+#turn{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:#120d09;color:var(--gold);font:calc(var(--u) * 2.2)/1.2 Rye;z-index:6;text-align:center;padding:2em}
+#turn small{font:600 calc(var(--u) * 1)/1.4 Zilla;color:var(--bone);opacity:.8;margin-top:1em;letter-spacing:.05em}
+@media (orientation:portrait) and (max-width:820px){#turn{display:flex}}
+</style>
+<script type="importmap">{"imports":{"three":"../lib/three.module.min.js","three/addons/":"../lib/addons/"}}</script>
+</head><body>
+<div id="load">Dead Man's Hand<small>STYLE FRAME · LOADING</small></div>
+<div id="turn">Turn Your Phone<small>Gunfights Play Sideways</small></div>
+<canvas id="c"></canvas>
+<canvas id="rings"></canvas>
+<div id="hurt"></div>
+<div id="hud">
+  <div class="tl"><div class="lbl">LIVES</div><div id="lives"></div></div>
+  <div class="tr"><div class="lbl">SCORE</div><div id="score">0</div><div id="combo"></div></div>
+  <svg id="cyl" viewBox="-50 -50 100 100"></svg>
+  <div id="reload">Reload!</div>
+  <div id="stamp">Area Clear</div>
+  <div id="cover">COVER</div>
+</div>
+<svg id="cross" viewBox="-50 -50 100 100"><g fill="none" stroke="#EDE3CF" stroke-width="5"><circle r="30"/><path d="M0-46V-20M0 46V20M-46 0H-20M46 0H20"/></g><circle r="4" fill="#E8662E"/></svg>
+<div id="border"></div>
+<script type="module" src="main.js?v=0.1.0"></script>
+</body></html>

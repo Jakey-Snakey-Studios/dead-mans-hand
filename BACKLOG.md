@@ -8,6 +8,15 @@ Target devices (Jacob, Dec 12 15:14): higher-end iOS (iPad Pro / iPad Air M-seri
 
 Polish means (Jacob, Dec 12 15:52): check textures for breaks and lighting; check models for disconnected parts and accessories; smooth motion and gameplay; camera work and shaders consistent throughout. Ask "does it look like it's supposed to, and what is it supposed to look like?", compare with RDR2, Hard West, Desperados III and XCOM. Polished = finished and release-ready; say so when it isn't.
 
+
+## Overhaul: First-Person Light-Gun Shooter (plan: docs/overhaul-plan.md, rev 3)
+- [x] M1 Style Frame: proto/ (one saloon area, lock-on rings, Justice Shot, hat and head shots, cover and reload, breakable bottles and lamps, kill cam, Area Clear, demo bot). Still and clip in docs/style-frame/.
+- [ ] Jacob: approve the look (hero.jpg, the clip, or play proto/ on PC and iPad)
+- [ ] First-person hands and revolver viewmodel for mouse/touch play (none in the library; Meshy estimate 30 of 36 credits, and hands gripping guns are its weak spot; Blender build is the alternative). Light-gun mode stays hands-free, like Virtua Cop.
+- [ ] Hats as real props (they are part of the character meshes, so a hat shot is a felt puff for now)
+- [ ] Light gun check on Jacob's gun: button map, off-screen reload and hold-for-cover, calibration screen, Sinden border (?sinden)
+- [ ] M2 Vertical Slice: Saloon Standoff, 3 chapters, branch, boss, duel, title and rank screens, Easy/Normal/Hard, replaces the live game as 1.0.0
+
 ## P1 (Fix Now)
 - [x] Round pressure: reinforcements every 3 rounds from round 4, a countdown on the turn bar, and Ride Out at the horses (0.6.16) — Dec 13, Jacob ("Reinforcements")
 - [x] Combat log of who did what (0.6.16) — Dec 13, Jacob ("a combat log would be helpful to know who is doing what")

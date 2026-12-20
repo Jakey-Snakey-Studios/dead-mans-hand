@@ -1,0 +1,38 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Asset Sheet</title>
+<style>body{margin:0;background:#222;color:#ddd;font:12px sans-serif}#out{display:grid;grid-template-columns:repeat(var(--c,4),1fr)}figure{margin:0;position:relative}figure span{position:absolute;left:4px;top:2px}img{width:100%;display:block}</style>
+<script type="importmap">{"imports":{"three":"../lib/three.module.min.js","three/addons/":"../lib/addons/"}}</script></head>
+<body><div id="out"></div><script type="module">
+// Dev tool: contact sheet of GLB assets.  view.html?m=revolver,bar_counter&c=3&v=front,side,top&w=480&h=360
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+const q = new URLSearchParams(location.search), W = +q.get('w') || 480, H = +q.get('h') || 360;
+const models = (q.get('m') || 'revolver').split(','), views = (q.get('v') || 'front,side').split(',');
+document.getElementById('out').style.setProperty('--c', q.get('c') || views.length);
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H);
+r.toneMapping = THREE.ACESFilmicToneMapping; r.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x3a3a40);
+scene.add(new THREE.HemisphereLight(0xffffff,0x444444,1.2)); const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(2, 3, 2); scene.add(sun);
+const cam = new THREE.PerspectiveCamera(35, W / H, 0.01, 500);
+const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder);
+const info = [];
+for (const m of models) {
+  const url = m.includes('/') ? m : `../assets/models/${m}.glb`;
+  let g; try { g = (await L.loadAsync(url)).scene; } catch (e) { info.push({ m, err: String(e) }); continue; }
+  scene.add(g); g.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(g), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
+  let tris = 0, maxTex = 0; g.traverse(o => { if (o.isMesh) { tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+    for (const k of ['map', 'normalMap', 'roughnessMap']) { const t = o.material[k]; if (t && t.image) maxTex = Math.max(maxTex, t.image.width); } } });
+  info.push({ m, size: s.toArray().map(v => +v.toFixed(3)), tris: Math.round(tris), maxTex });
+  const R = s.length() * 0.62 / Math.tan(THREE.MathUtils.degToRad(17.5)) * 0.9;
+  const dirs = { front: [0, 0.15, 1], back: [0, 0.15, -1], side: [1, 0.15, 0], left: [-1, 0.15, 0], top: [0, 1, 0.001], q: [0.8, 0.45, 0.8], close: [0.3, 0.1, 1] };
+  for (const v of views) {
+    const d = new THREE.Vector3(...dirs[v]).normalize(); const k = v === 'close' ? 0.35 : 1;
+    cam.position.copy(c).addScaledVector(d, R * k); cam.lookAt(c); r.render(scene, cam);
+    const f = document.createElement('figure'); f.innerHTML = `<img src="${r.domElement.toDataURL('image/jpeg', 0.85)}"><span>${m} ${v}</span>`;
+    document.getElementById('out').appendChild(f);
+  }
+  scene.remove(g);
+}
+window.__info = info; document.title = 'done';
+</script></body></html>
