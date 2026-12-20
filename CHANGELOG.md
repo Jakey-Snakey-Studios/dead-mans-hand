@@ -1,5 +1,8 @@
 # Dead Man's Hand Changelog
 
+## Overhaul Prototype (proto/) 0.15.1 — 2026-12-20 · Review 3 Fixes
+Men no longer run or walk in place: each run and walk animation now plays at the speed the man really covers ground, so feet stop sliding. The saloon ambush starts once the camera has stopped, so he no longer runs behind the post mid-swing. On Main Street the men who rise by the crates stand beside the stack instead of inside it, and the runner no longer passes behind the crates and through them. Open street doors show a dim lamp-lit room instead of a black hole, and the bank door sits in front of the building's own frame, so the light band at the top is gone. Townsfolk lanes and one rising man moved so nobody walks through anybody.
+
 ## Overhaul Prototype (proto/) 0.15.0 — 2026-12-20 · Review 2 Fixes
 Dead men stay down: the death animations' last frame snapped back to standing, so men got up and blinked out on their feet (the flicker). The Balcony stop is gone, so nobody appears upstairs out of nowhere; the stage runs Behind The Bar, The Floor, Out The Batwings, Main Street, The Bank. The badly rigged Pinkerton is replaced by the Heavy. The street doors are real panelled doors with frames and handles. Main Street is fuller: a stagecoach, crates, hay, a second horse and a back row of buildings, all from models already loaded. Men coming out of the bank stop in the clear lane between the porch benches and rails. A man hit while throwing dynamite gets his pistol back.
 

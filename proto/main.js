@@ -15,7 +15,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-const VERSION = '0.15.0';
+const VERSION = '0.15.1';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -158,12 +158,20 @@ async function place(name, o) {
 
 /* a real door over a dark doorway, facing +z; it swings open (toward +z) just before a man whose 'doors' entry starts at it steps out */
 const holeM = new THREE.MeshBasicMaterial({ color: 0x0a0705 });
+/* Review 3 (Jacob: door almost fixed): an open street door shows a dim lamp-lit room, not a flat black hole */
+const doorwayM = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d');
+  x.fillStyle = '#0b0806'; x.fillRect(0, 0, 64, 128);
+  const gl = x.createRadialGradient(40, 38, 2, 40, 38, 58); gl.addColorStop(0, 'rgba(150,92,40,0.75)'); gl.addColorStop(0.45, 'rgba(70,40,18,0.45)'); gl.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gl; x.fillRect(0, 0, 64, 128);
+  const fl = x.createLinearGradient(0, 92, 0, 128); fl.addColorStop(0, 'rgba(40,26,14,0)'); fl.addColorStop(1, 'rgba(78,50,28,0.9)'); x.fillStyle = fl; x.fillRect(0, 92, 64, 36);
+  x.fillStyle = 'rgba(20,12,7,0.85)'; x.fillRect(6, 70, 30, 30);   /* a counter in the shadows */
+  x.fillStyle = 'rgba(255,190,110,0.9)'; x.fillRect(39, 30, 3, 5);   /* the lamp */
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshBasicMaterial({ map: t }); })();
 const doorCasingM = new THREE.MeshStandardMaterial({ color: 0xc9b48e, roughness: 0.8 }), doorPanelM = new THREE.MeshStandardMaterial({ color: 0x4a2f1d, roughness: 0.75 }),
   doorKnobM = new THREE.MeshStandardMaterial({ color: 0xb08a3a, roughness: 0.35, metalness: 0.8 });
 function addDoor(cx, y0, y1, w, z, leafM, M = { cas: doorCasingM, pnl: doorPanelM, knob: doorKnobM }) {
   /* Review 2 (Jacob: broken door texture, door looks bad): a dark recess, a painted casing over the seam with the building, and a
      panelled leaf with rails, stiles and a handle instead of a flat plank slab */
-  const h = y1 - y0, hole = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.06, h + 0.04), holeM); hole.position.set(cx, y0 + h / 2, z + 0.012); scene.add(hole);
+  const h = y1 - y0, hole = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.06, h + 0.04), M.hole || holeM); hole.position.set(cx, y0 + h / 2, z + 0.012); scene.add(hole);
   const cas = M.cas, t = 0.1;
   for (const [bw, bh, x, y] of [[t, h + t, cx - w / 2 - t / 2 + 0.02, y0 + (h + t) / 2], [t, h + t, cx + w / 2 + t / 2 - 0.02, y0 + (h + t) / 2], [w + 2 * t, t, cx, y1 + t / 2 - 0.01]]) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.07), cas); m.position.set(x, y, z + 0.05); scene.add(m); }
@@ -302,8 +310,8 @@ function buildStreet(plankM, trimM) {
   add(18, 0.2, 0.12, trimM, 0, 3.0, z0 - 2.3);
   /* the street buildings' doors are painted on, so men had nothing to come out of: each gets a real door leaf over a dark doorway.
      A door swings open just before its man steps out (positions measured by raycasting the models' doorways). */
-  const leafM = new THREE.MeshStandardMaterial({ map: tex('planks_col', true, [0.35, 0.8]), color: 0x8a5d3b, roughness: 0.8 }); moonlit(leafM, 0.35); const outM = { cas: moonlit(doorCasingM.clone(), 0.06), pnl: doorPanelM.clone(), knob: doorKnobM.clone() }; outM.pnl.map = leafM.map; outM.pnl.color = new THREE.Color(0x5a3a24);   /* plain colours take the moonlight tint as purple: keep it faint */
-  for (const [cx, y0, y1, w, z] of [[-9.5, 0.48, 2.27, 0.98, -28.85], [0.56, 0.33, 2.1, 1.13, -29.55], [9.0, 0.25, 2.6, 1.2, -29.2]]) addDoor(cx, y0, y1, w, z, leafM, outM);
+  const leafM = new THREE.MeshStandardMaterial({ map: tex('planks_col', true, [0.35, 0.8]), color: 0x8a5d3b, roughness: 0.8 }); moonlit(leafM, 0.35); const outM = { cas: moonlit(doorCasingM.clone(), 0.06), pnl: doorPanelM.clone(), knob: doorKnobM.clone(), hole: doorwayM }; outM.pnl.map = leafM.map; outM.pnl.color = new THREE.Color(0x5a3a24);   /* plain colours take the moonlight tint as purple: keep it faint */
+  for (const [cx, y0, y1, w, z] of [[-9.5, 0.48, 2.27, 0.98, -28.85], [0.56, 0.33, 2.1, 1.13, -29.47], [9.0, 0.25, 2.6, 1.2, -29.2]]) addDoor(cx, y0, y1, w, z, leafM, outM);
   /* alleys past the side windows: the neighbours' plank walls */
   const sideM = new THREE.MeshStandardMaterial({ map: tex('boards_col', true, [5, 3]), color: 0x6e5a4a, roughness: 0.9 }); moonlit(sideM, 0.3);
   for (const [x, ry] of [[x0 - 2.6, Math.PI / 2], [x1 + 2.6, -Math.PI / 2]]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(16, 6.5), sideM); w.rotation.y = ry; w.position.set(x, 3.2, z0 + 7); scene.add(w); solids.push(w); }
@@ -436,6 +444,16 @@ async function makeMan(file) {
   for (const c of clips) if (/Walk|Run|Idle|Aim|Kneeling/.test(c.name)) for (const t of c.tracks) if (t.name === 'Hips.position') { const v = t.values; for (let k = 0; k < v.length; k += 3) { v[k] = v[0]; v[k + 2] = v[2]; } }
   const mixer = new THREE.AnimationMixer(g); const act = {};
   for (const c of clips) act[c.name] = mixer.clipAction(c);
+  /* Review 3 (Jacob: still running fast in place): how fast each walk or run clip's planted foot slides back, in m/s,
+     so the walk state can play the clip at the speed the man really covers ground (no skating) */
+  const foot = {};
+  if (bones.LeftFoot) { const tm = new THREE.AnimationMixer(g), V = new THREE.Vector3(), H = new THREE.Vector3();
+    for (const c of clips) if (/Walk|Run/.test(c.name)) { const a = tm.clipAction(c); a.play(); const N = 40, s = [];
+      for (let i = 0; i <= N; i++) { tm.setTime(c.duration * i / N); g.updateMatrixWorld(true); bones.LeftFoot.getWorldPosition(V); bones.Hips.getWorldPosition(H); s.push([V.z - H.z, V.y]); }
+      a.stop(); const ys = s.map(q => q[1]).sort((x, y) => x - y), thr = ys[Math.floor(N * 0.4)], v = [];
+      for (let i = 1; i <= N; i++) if (s[i][1] <= thr && s[i - 1][1] <= thr) v.push(Math.abs(s[i - 1][0] - s[i][0]) / (c.duration / N));
+      v.sort((x, y) => x - y); if (v.length && v[v.length >> 1] > 0.3) foot[c.name] = v[v.length >> 1]; }
+    tm.uncacheRoot(g); }
   /* 0.14: Mixamo auto-rigged men have finger bones. Their dynamite throw is Mixamo's overhand throw, and their gun hand
      closes into the grip from Mixamo's Pistol Idle (first frame), set every frame over whatever clip plays */
   if (!act['Crouch Pull and Throw'] && act['R Goalkeeper Overhand Throw']) act['Crouch Pull and Throw'] = act['R Goalkeeper Overhand Throw'];
@@ -468,7 +486,7 @@ async function makeMan(file) {
   // his hidden key light lives in the scene, not inside him: hiding a light changes the light count and recompiles every material
   const key = new THREE.Mesh(blobGeo, blobMat); key.renderOrder = 1; key.visible = false; scene.add(key);
   g.visible = false; scene.add(g);
-  const m = { key, g, bones, grip, mixer, act, gun: pivot, holder, muzzle, cur: null, name: CAST[file] || 'Lawman', file, state: 'off', alive: false, area: -1 };
+  const m = { key, g, bones, grip, foot, mixer, act, gun: pivot, holder, muzzle, cur: null, name: CAST[file] || 'Lawman', file, state: 'off', alive: false, area: -1 };
   men.push(m); return m;
 }
 function play(e, name, { fade = 0.25, once = false, speed = 1 } = {}) {
@@ -495,7 +513,7 @@ const AREAS = [
   { name: 'The Floor', pos: [4.6, 1.64, -3.0], look: [-3.0, 1.25, -11], drift: [3.7, 1.64, -4.3], driftT: 9,
     rail: [[0, 1.58, 0.6], [2.6, 1.62, 0.95], [4.75, 1.64, 0.05], [4.95, 1.64, -1.9], [4.6, 1.64, -3.0]], lookRail: [[0, 1.22, -12], [3, 1.4, -8], [1, 1.35, -12], [-3.0, 1.25, -11]], railTime: 1.5,
     wave: [
-      { file: 'pinkerton', at: 0.9, enter: 'step', from: [7.8, -9.3], to: [2.4, -8.2], quick: true },   // an ambush on the move
+      { file: 'pinkerton', at: 1.6, enter: 'step', from: [7.8, -9.3], to: [2.4, -8.2], quick: true },   /* an ambush once the camera has stopped (Review 3: he ran behind the post as the camera swung) */
       { file: 'deputy', at: 3.4, enter: 'window', from: [-4.5, -14.55] },
       { file: 'sharpshooter', at: 4.0, enter: 'run', from: [-6.4, -11.6], to: [6.6, -11.0] },   /* townsfolk run by; they can't be hit */
       { file: 'sheriff', at: 4.6, enter: 'rise', from: [-1.2, -10.65] },
@@ -510,32 +528,32 @@ const AREAS = [
     rail: [[3.4, 1.64, -7.4], [1.2, 1.64, -10.5], [0, 1.64, -13.0], [0, 1.64, -14.8], [0, 1.64, -16.8], [0, 1.64, -19.0]], lookRail: [[0, 2.6, -13.2], [0, 1.6, -16], [0, 1.5, -25], [0, 1.45, -30]], railTime: 2.5,
     wave: [
       { file: 'outlaw', at: 0.6, enter: 'rise', from: [3.0, -22.9] },
-      { file: 'sharpshooter', at: 2.6, enter: 'run', from: [-16, -24.6], to: [16, -24.6] },
+      { file: 'sharpshooter', at: 2.6, enter: 'run', from: [-16, -23.9], to: [16, -23.9] },   /* clear of the dynamite man at the wagon */
       { file: 'deputy', at: 1.8, enter: 'doors', from: [-9.5, -28.7], to: [-1.6, -27.6] },   /* stops in the open, not behind the wagon */
-      { file: 'pinkerton', at: 3.2, enter: 'rise', from: [-3.4, -28.1] },
+      { file: 'pinkerton', at: 3.2, enter: 'rise', from: [-3.9, -28.6] },   /* off the deputy's path */
       { file: 'outlaw', at: 5.2, enter: 'throw', from: [-2.8, -24.9] },   /* at the wagon's end, not behind it: he must be shootable */
       { file: 'sheriff', at: 6.4, enter: 'doors', from: [9.0, -29.05], to: [7.4, -26.8] },
-      { file: 'young_outlaw', at: 4.0, enter: 'rise', from: [6.2, -26.7] },
+      { file: 'young_outlaw', at: 4.0, enter: 'rise', from: [7.3, -26.5] },   /* beside the crate stack, not inside it */
       { file: 'old_gunslinger', at: 7.4, enter: 'doors', from: [0.56, -29.4], to: [0.2, -27.8] },
       { file: 'pinkerton', at: 8.4, enter: 'doors', from: [-9.5, -28.7], to: [-5.0, -26.8] },
     ] },
   { name: 'Main Street', pos: [-0.8, 1.64, -22.8], look: [3, 1.6, -29], drift: [-0.2, 1.64, -23.7], driftT: 8,
     rail: [[0, 1.64, -19.0], [-1.0, 1.64, -21.0], [-0.8, 1.64, -22.8]], lookRail: [[0, 1.45, -30], [2, 1.5, -29.5], [3, 1.6, -29]], railTime: 1.4,
     wave: [
-      { file: 'deputy', at: 0.7, enter: 'rise', from: [6.2, -26.7] },
+      { file: 'deputy', at: 0.7, enter: 'rise', from: [7.3, -26.5] },   /* beside the crate stack (Review 3: his gun went into the crates) */
       { file: 'outlaw', at: 1.6, enter: 'doors', from: [0.56, -29.4], to: [1.0, -27.6] },
-      { file: 'pinkerton', at: 3.0, enter: 'step', from: [14, -26], to: [5.6, -27.0], quick: true },
+      { file: 'pinkerton', at: 3.0, enter: 'step', from: [14, -27.2], to: [9.6, -27.2], quick: true },   /* Review 3: he used to run behind the crates and through the man there */
       { file: 'deputy', at: 4.4, enter: 'throw', from: [8.0, -28.6] },
       { file: 'outlaw', at: 5.6, enter: 'doors', from: [0.56, -29.4], to: [-0.2, -27.4] },
       { file: 'pinkerton_heavy', at: 6.8, enter: 'doors', from: [9.0, -29.05], to: [7.6, -27.2] },
-      { file: 'outlaw', at: 8.0, enter: 'rise', from: [6.2, -26.7] },
+      { file: 'outlaw', at: 8.0, enter: 'rise', from: [7.3, -26.5] },
     ] },
   { name: 'The Bank', pos: [0.4, 1.64, -24.2], look: [0.6, 2.0, -31], drift: [0.5, 1.64, -25.1], driftT: 11,
     rail: [[-0.8, 1.64, -22.8], [0.4, 1.64, -24.2]], lookRail: [[3, 1.6, -29], [1.5, 1.8, -30], [0.6, 2.0, -31]], railTime: 1.3,
     wave: [
       { file: 'outlaw', at: 0.6, enter: 'doors', from: [0.56, -29.4], to: [0.6, -28.6] },
       { file: 'pinkerton', at: 1.4, enter: 'rise', from: [-3.4, -28.1] },
-      { file: 'sharpshooter', at: 3.2, enter: 'run', from: [-12, -26.2], to: [12, -26.2] },
+      { file: 'sharpshooter', at: 3.2, enter: 'run', from: [-12, -26.9], to: [12, -26.9] },   /* behind the crate stack, not through it */
       { file: 'deputy', at: 2.4, enter: 'step', from: [5.8, -31.0], to: [4.2, -28.6] },   /* out of the alley between the bank and the jail */
       { file: 'sheriff', at: 4.0, enter: 'doors', from: [0.56, -29.4], to: [1.0, -27.5] },
       { file: 'outlaw', at: 5.0, enter: 'throw', from: [-2.2, -29.0] },
@@ -638,7 +656,7 @@ function updateEnemy(e, dt) {
     case 'wait':
       if (game.areaT >= w.at) {
         e.g.visible = true; e.t = 0;
-        if (w.enter === 'doors') { e.state = 'walk'; play(e, 'R Pistol Walk', { fade: 0, speed: 1.35 }); sfx(pick(['creak1', 'creak2']), 0.7); }
+        if (w.enter === 'doors') { e.state = 'walk'; play(e, 'R Pistol Walk', { fade: 0 }); sfx(pick(['creak1', 'creak2']), 0.7); }
         else if (w.enter === 'step') { e.state = 'walk'; play(e, 'R Pistol Run', { fade: 0 }); sfx(pick(['creak1', 'creak2']), 0.6); }
         else if (w.enter === 'run') { e.state = 'walk'; play(e, 'Run', { fade: 0 }); }
         else if (w.enter === 'window') { e.state = 'settle'; play(e, 'P Pistol Idle', { fade: 0 }); const p = panes[0]; if (p.alive) breakIt(p, null, 0, 0, true); }
@@ -646,10 +664,11 @@ function updateEnemy(e, dt) {
       }
       break;
     case 'walk': {
-      const sp = w.enter === 'doors' ? 2.1 : w.enter === 'run' ? 3.2 : 2.8; const to = new THREE.Vector3(w.to[0], w.y || 0, w.to[1]);
+      const sp = w.enter === 'doors' ? 2.1 : w.enter === 'run' ? 3.2 : 3.4; const to = new THREE.Vector3(w.to[0], w.y || 0, w.to[1]);
       const d = to.clone().sub(e.g.position); d.y = 0; const L = d.length();
       if (L < 0.05) { if (w.enter === 'run') { e.state = 'off'; e.g.visible = false; e.alive = false; break; } e.state = 'settle'; e.t = 0; play(e, 'P Pistol Idle', { fade: 0.3 }); break; }
       e.g.position.addScaledVector(d.normalize(), Math.min(L, sp * dt));
+      { const fs = e.cur && e.foot[e.cur.getClip().name]; if (fs) e.cur.timeScale = clamp(sp / fs, 0.5, 1.6); }   /* feet match the ground he covers */
       const want = Math.atan2(d.x, d.z); let dd = want - e.g.rotation.y; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); e.g.rotation.y += dd * Math.min(1, dt * 8);
       break; }
     case 'rise':
