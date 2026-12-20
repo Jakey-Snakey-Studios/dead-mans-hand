@@ -1,10 +1,12 @@
 # Dead Man's Hand Backlog
 
+Target device (Jacob, Dec 20, 2026): **PC first.** Build, tune and sign off on the RTX laptop in a desktop browser (1920x1080, mouse and keyboard, controller where the game has one, 60 fps cap). The iPad mini is no longer the target or the release gate: keep touch play working where it exists, but never trade PC quality for it. Only Scrap Dome stays iPad mini first.
+
 Stage: Vertical Slice → Alpha   Current version: 0.9.0
 
 Jacob's verdict after a full round (Dec 12, 2026): "I liked it. We can really do something here."
 
-Target devices (Jacob, Dec 12 15:14): higher-end iOS (iPad Pro / iPad Air M-series, recent iPhone Pro). Test on a high-end iPad profile (1366x1024 at 2x, touch, Safari identity), aim for 60 fps there; 2048 px textures where they show; keep a cheap lighter fallback for older devices. Not the iPad mini.
+~~Superseded Dec 20 by PC first (see top).~~ Target devices (Jacob, Dec 12 15:14): higher-end iOS (iPad Pro / iPad Air M-series, recent iPhone Pro). Test on a high-end iPad profile (1366x1024 at 2x, touch, Safari identity), aim for 60 fps there; 2048 px textures where they show; keep a cheap lighter fallback for older devices. Not the iPad mini.
 
 Polish means (Jacob, Dec 12 15:52): check textures for breaks and lighting; check models for disconnected parts and accessories; smooth motion and gameplay; camera work and shaders consistent throughout. Ask "does it look like it's supposed to, and what is it supposed to look like?", compare with RDR2, Hard West, Desperados III and XCOM. Polished = finished and release-ready; say so when it isn't.
 
