@@ -47,6 +47,8 @@ body.touch.cover #cover{display:flex} body.touch #cross{display:none}
 #title b{font:calc(var(--u) * 5.2)/1 Rye;color:var(--gold);text-shadow:0 4px 0 #3a1a08,0 8px 24px #000}
 #title i{font:600 calc(var(--u) * 1.6)/1 Zilla;font-style:normal;color:#f3e6c8;letter-spacing:.2em;margin-top:1.2em;animation:blink 1s steps(2,start) infinite}
 #modes{display:flex;gap:6vw;margin-top:1.4em}#modes span{font:calc(var(--u) * 2.2)/1 Rye;color:#f3e6c8;border:.1em solid #d4a94066;padding:.45em 1.1em .35em;background:#1b120b99;display:flex;flex-direction:column;align-items:center;gap:.45em;min-width:7em}#modes span.sel{color:var(--gold);border-color:var(--gold);box-shadow:0 0 18px #d4a94055}#modes em{font:600 calc(var(--u) * .7)/1 Zilla;font-style:normal;letter-spacing:.14em;color:#e9dcbfaa}
+#keys{position:fixed;right:calc(var(--u) * 7.5);bottom:calc(var(--u) * 1.4);display:none;gap:.4em 1.1em;align-items:center;flex-wrap:wrap;justify-content:flex-end;max-width:60vw;font:600 calc(var(--u) * .72)/1.2 Zilla;color:#e9dcbfcc;letter-spacing:.06em;z-index:5;pointer-events:none;text-shadow:0 1px 3px #000}#keys b{font-weight:700;color:#1b120b;background:#e9dcbfdd;border-radius:3px;padding:.1em .45em;margin-right:.35em}#keys .cv,#keys .tt{display:none}body.cover #keys .cv{display:inline}body.kb.attract #keys .tt{display:inline}body.kb #keys{display:flex}body.kb.nokeys #keys{display:none}
+@media (pointer:fine) and (min-height:1300px){:root{--u:24px}}
 #modeTag{position:fixed;left:52px;bottom:6px;font:600 11px/1 Zilla;color:#e9dcbf88;letter-spacing:.12em;z-index:5;pointer-events:none}
 #title small{font:600 calc(var(--u) * .9)/1 Zilla;color:#e9dcbf99;letter-spacing:.3em;margin-top:1em}
 @keyframes blink{to{visibility:hidden}}
@@ -84,12 +86,12 @@ body.touch.cover #cover{display:flex} body.touch #cross{display:none}
   <div class="tr"><div class="lbl">SCORE</div><div id="score">0</div><div id="combo"></div></div>
   <svg id="cyl" viewBox="-50 -50 100 100"></svg>
   <div id="reload">Reload!</div>
-  <div id="modeTag"></div><div id="justice">Justice Shot</div><div id="stamp">Area Clear</div>
+  <div id="modeTag"></div><div id="keys"><b>Mouse</b> Aim And Shoot<b>R</b> Or Shoot Off-Screen: Reload<span class="cv"><b>Space</b> Cover</span><span class="tt"><b>E</b> Easy <b>N</b> Normal</span><b>H</b> Hide Keys</div><div id="justice">Justice Shot</div><div id="stamp">Area Clear</div>
   <div id="results"></div>
   <div id="cover">COVER</div>
 </div>
 <svg id="cross" viewBox="-50 -50 100 100"><g fill="none" stroke="#EDE3CF" stroke-width="5"><circle r="30"/><path d="M0-46V-20M0 46V20M-46 0H-20M46 0H20"/></g><circle r="4" fill="#E8662E"/></svg>
 
 <div id="border"></div>
-<script type="module" src="main.js?v=0.8.0"></script>
+<script type="module" src="main.js?v=0.9.0"></script>
 </body></html>

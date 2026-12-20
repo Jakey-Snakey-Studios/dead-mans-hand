@@ -15,14 +15,17 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-const VERSION = '0.8.0';
+const VERSION = '0.9.0';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
 let ATTRACT = !DEMO && !MANUAL;
-if (ATTRACT) document.getElementById('title').classList.add('on');
-const FAMILY = Q.has('family'), TOUCH = matchMedia('(pointer:coarse)').matches, COVER = Q.has('cover');
+if (ATTRACT) { document.getElementById('title').classList.add('on'); document.body.classList.add('attract'); }
+const FAMILY = Q.has('family'), TOUCH = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window && !matchMedia('(any-pointer:fine)').matches),   /* a touch-screen Windows laptop has a fine pointer too: it is a PC */ COVER = Q.has('cover');
 if (TOUCH) document.body.classList.add('touch');
+/* PC first (studio rule): desktop high tier = full draw resolution up to 2x, 4096 shadow maps, 16x anisotropy, 60 fps cap. ?pc / ?nopc force it. */
+const PC = Q.has('pc') || (!TOUCH && !Q.has('nopc'));
+if (PC) document.body.classList.add('kb');
 if (COVER) document.body.classList.add('cover');
 if (Q.has('sinden')) document.body.classList.add('sinden');
 if (Q.has('post')) document.body.classList.add('post');
@@ -63,7 +66,7 @@ const ARCADE = !Q.has('classic'), ARCADE_FLAT = Q.get('arcade') === 'flat';   /*
 const hurtEl = document.getElementById('hurt'), justEl = document.getElementById('justice');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !POST, powerPreference: 'high-performance', preserveDrawingBuffer: MANUAL });
 /* resolution adapts to the device: start near 1 pixel per screen point, drop if frames run long, climb back if there is room */
-const DPR_MAX = Math.min(devicePixelRatio, TOUCH ? 1.25 : 1.5);
+const DPR_MAX = Math.min(devicePixelRatio, TOUCH ? 1.25 : PC ? 2 : 1.5);
 let DPR = DPR_MAX;
 renderer.setPixelRatio(DPR);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -127,7 +130,7 @@ const loadGLB = n => (gcache[n] ||= retry(() => gl.loadAsync(`${A}models/${LO.ha
 const texL = new THREE.TextureLoader();
 function tex(n, srgb = true, rep = [1, 1]) {
   const t = texL.load(`${A}tex/${n}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep);
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = PC ? 16 : 8; return t;
 }
 const fxTex = n => (tcache[n] ||= (() => { const t = texL.load(`${A}fx/${n}.webp`); t.colorSpace = THREE.SRGBColorSpace; return t; })());
 const animJSON = (file, kind) => (acache[file + kind] ||= retry(() => fetch(`${A}anim/${file}_${kind}.json`).then(r => r.status >= 500 ? Promise.reject(new Error(r.status)) : r)).then(r => r.ok ? r.json() : null).then(j => j ? j.clips.map(c => THREE.AnimationClip.parse(c)) : []).catch(() => []));
@@ -226,7 +229,7 @@ function buildRoom() {
   }
   buildStreet(plankM, trimM);
   const moon = new THREE.SpotLight(0x8fb0f0, 60, 26, 0.6, 0.6, 1.1); moon.position.set(-3.5, 5.5, z0 - 4); moon.target.position.set(-1, 0, -7);
-  moon.castShadow = true; moon.shadow.mapSize.set(1024, 1024); moon.shadow.bias = -0.0004; scene.add(moon, moon.target);
+  moon.castShadow = true; moon.shadow.mapSize.setScalar(PC ? 4096 : 1024); moon.shadow.bias = -0.0004; scene.add(moon, moon.target);
   for (const [x, z, ry] of [[x0 + 2.5, z0 + 0.2, 0], [x0 + 11.5, z0 + 0.2, 0], [x0 + 0.2, z0 + 7.0, Math.PI / 2]]) shaft(x, z, ry);
   lightPool(new THREE.Vector3(0.2, 0, -6.5), UP, 3.4, 0xffb060, 0.28);   /* under the big hanging lamp */
   lightPool(new THREE.Vector3(0.2, h - 0.01, -6.5), UP.clone().negate(), 1.6, 0xffc27a, 0.3);
@@ -332,7 +335,7 @@ async function dressRoom() {
       breakables.push(b);
     } else solidify(p);
   }
-  const key = new THREE.PointLight(0xffb36b, 30, 16, 1.6); key.position.set(0.2, 3.7, -6.5); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.002; key.shadow.radius = 4; scene.add(key);
+  const key = new THREE.PointLight(0xffb36b, 30, 16, 1.6); key.position.set(0.2, 3.7, -6.5); key.castShadow = true; key.shadow.mapSize.setScalar(PC ? 4096 : 1024); key.shadow.bias = -0.002; key.shadow.radius = 4; scene.add(key);
   const fill = new THREE.PointLight(0xff9a55, 2.5, 7, 2); fill.position.set(0, 3.4, 1.2); scene.add(fill);
   scene.add(new THREE.HemisphereLight(0x7a8cb0, 0x2a1810, 1.0));
   // the room is lit for the lawmen: a cool rim from the street side and a soft warm front light, so every man reads
@@ -899,7 +902,10 @@ addEventListener('pointerdown', e => {
   aim.held = true; shoot(e.clientX, e.clientY);
 });
 addEventListener('pointerup', e => { aim.down = false; aim.held = false; if (e.button === 1) player.coverWant = false; });
-addEventListener('keydown', e => { if (e.code === 'Space' && COVER) player.coverWant = true; if (e.code === 'KeyR') reload(); });
+addEventListener('keydown', e => { if (e.repeat) return; if (e.code === 'Space' && COVER) player.coverWant = true; if (e.code === 'KeyR') reload();
+  if (e.code === 'KeyH') document.body.classList.toggle('nokeys');
+  if (ATTRACT && (e.code === 'KeyE' || e.code === 'KeyN' || e.code === 'Enter')) { if (AC.state !== 'running') AC.resume(); startMusic(); setMode(e.code === 'KeyE' ? 'easy' : e.code === 'KeyN' ? 'normal' : MODE); startGame(); }
+  else if (game.results && game.resultsT > 1.5 && e.code === 'Enter') goAttract(); });
 addEventListener('keyup', e => { if (e.code === 'Space') player.coverWant = false; });
 const cv = $('cover');
 cv.addEventListener('pointerdown', e => { e.stopPropagation(); player.coverWant = true; cv.classList.add('on'); });
@@ -968,9 +974,9 @@ function startArea(i) {
     used.add(m); spawn(m, w);
   }
 }
-function goAttract() { ATTRACT = true; $('title').classList.add('on'); perf.t = 0; restart(); }
+function goAttract() { ATTRACT = true; $('title').classList.add('on'); document.body.classList.add('attract'); perf.t = 0; restart(); }
 function startGame() {
-  ATTRACT = false; $('title').classList.remove('on'); restart();
+  ATTRACT = false; $('title').classList.remove('on'); document.body.classList.remove('attract'); restart();
   /* intro: the camera drops in from the balcony end of the room onto the first stop while the stage card shows */
   const A0 = AREAS[0], p1 = V(A0.pos), l1 = V(A0.look);
   game.rail = { pos: new THREE.CatmullRomCurve3([new THREE.Vector3(p1.x + 1.4, 3.7, Math.min(p1.z + 0.6, ROOM.z1 - 0.4)), p1.clone().add(new THREE.Vector3(0.6, 0.9, 0.3)), p1]), look: new THREE.CatmullRomCurve3([l1.clone().add(new THREE.Vector3(0, -1.6, 4)), l1.clone().add(new THREE.Vector3(0, -0.6, 1)), l1]), t: 0, T: 2.6 };
@@ -1071,9 +1077,11 @@ function adapt(dt) {
   let n = DPR; if (perf.ema > 0.0225 && DPR > 0.6) n = Math.max(0.6, DPR - 0.15); else if (perf.ema < 0.0135 && DPR < DPR_MAX) n = Math.min(DPR_MAX, DPR + 0.1);
   if (n !== DPR) { DPR = n; resize(); perf.t = 0; } else perf.t = 1;
 }
+let capAt = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  /* no frame cap: a 60 cap judders on 144 and 165 Hz laptop screens; the game runs at the screen's own rate */
+  /* 60 fps cap on a fixed clock (studio rule): steps of 1000/60 from the last slot, so a 144/165 Hz screen still gets 60, not ~48 */
+  if (now < capAt - 1) return; capAt = now - capAt > 100 ? now + 1000 / 60 : capAt + 1000 / 60;
   const dt = (now - last) / 1000; last = now;
   if (!MANUAL) { tick(dt); render(); if (ATTRACT || DEMO) adapt(dt); }   /* resolution is settled during the title, never mid-fight */
 }
@@ -1097,7 +1105,7 @@ function lowTex(t, size) {
     a[i] = Math.min(255, Math.max(0, r)); a[i + 1] = Math.min(255, Math.max(0, g)); a[i + 2] = Math.min(255, Math.max(0, b));
   }
   x.putImageData(d, 0, 0);
-  const n = new THREE.CanvasTexture(c); n.flipY = t.flipY; n.wrapS = t.wrapS; n.wrapT = t.wrapT; n.repeat.copy(t.repeat); n.offset.copy(t.offset); n.colorSpace = t.colorSpace; n.channel = t.channel; n.anisotropy = 4;
+  const n = new THREE.CanvasTexture(c); n.flipY = t.flipY; n.wrapS = t.wrapS; n.wrapT = t.wrapT; n.repeat.copy(t.repeat); n.offset.copy(t.offset); n.colorSpace = t.colorSpace; n.channel = t.channel; n.anisotropy = PC ? 16 : 4;
   lowTexCache.set(t.uuid, n); return n;
 }
 function arcadeMat(m) {

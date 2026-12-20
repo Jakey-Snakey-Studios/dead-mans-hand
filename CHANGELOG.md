@@ -1,5 +1,11 @@
 # Dead Man's Hand Changelog
 
+## Overhaul Prototype (proto/) 0.9.0 — 2026-12-20 · PC First
+Desktop high tier: full draw resolution up to 2x, 4096 shadow maps, 16x texture filtering. 60 fps cap on a fixed clock. Keys strip on mouse devices (R reload, E/N pick Easy or Normal on the title, H hides it). HUD steps up at 2560x1440. Touch play unchanged. 60 fps measured on the RTX at 1080p, 1080p at 125% and 1440p.
+
+## Overhaul Prototype (proto/) 0.8.0 — 2026-12-20 · Easy And Normal
+Shoot a plaque on the title to pick. Easy: slower sight (2.6 s), one shooter at a time, bigger hit areas, slower dynamite, automatic reload.
+
 
 
 

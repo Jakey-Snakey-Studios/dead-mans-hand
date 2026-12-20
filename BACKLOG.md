@@ -14,6 +14,12 @@ Polish means (Jacob, Dec 12 15:52): check textures for breaks and lighting; chec
 ## Overhaul: First-Person Light-Gun Shooter (plan: docs/overhaul-plan.md, rev 3)
 - [x] M1 Style Frame: proto/ (one saloon area, lock-on rings, Justice Shot, hat and head shots, cover and reload, breakable bottles and lamps, kill cam, Area Clear, demo bot). Still and clip in docs/style-frame/.
 - [ ] Jacob: approve the look (hero.jpg, the clip, or play proto/ on PC and iPad)
+- [x] (proto 0.7.0) Rebuilt to Virtua Cop 2 timings measured frame by frame (docs/reference/virtua-cop-2-measured.md): two-handed aim, white hit flash and starburst, stagger-in-place multi-hit, colour-countdown sight, fast area turns
+- [x] (proto 0.7.1) No red damage screen (Jacob: "don't do that"); smaller glass crack only
+- [x] (proto 0.7.2) Blinking Justice Shot banner; balcony enemies come sooner
+- [x] (proto 0.8.0) Easy and Normal modes, picked by shooting a plaque on the title
+- [x] (proto 0.9.0) PC-first pass: desktop high tier (draw resolution up to 2x, 4096 shadow maps, 16x anisotropy), 60 fps cap on a fixed clock, touch-screen laptops count as PC, keys strip (R, E, N, H, Space with ?cover), 1440p HUD step. Measured 60 fps on the RTX at 1920x1080, 1920x1080 at 125% and 2560x1440. Arcade textures stay small on purpose (the approved look)
+- [ ] Longer stage: about 26 s now; a Virtua Cop stage runs 3-4 minutes
 - [ ] First-person hands and revolver viewmodel for mouse/touch play (none in the library; Meshy estimate 30 of 36 credits, and hands gripping guns are its weak spot; Blender build is the alternative). Light-gun mode stays hands-free, like Virtua Cop.
 - [ ] Hats as real props (they are part of the character meshes, so a hat shot is a felt puff for now)
 - [ ] Light gun check on Jacob's gun: button map, off-screen reload and hold-for-cover, calibration screen, Sinden border (?sinden)
