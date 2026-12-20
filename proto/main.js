@@ -15,7 +15,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-const VERSION = '0.7.0';
+const VERSION = '0.7.1';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -595,7 +595,7 @@ const game = { u: { value: 0 }, t: 0, area: 0, areaT: 0, score: 0, combo: 1, hit
 const aim = { x: innerWidth / 2, y: innerHeight * 0.45, out: false, outT: 0, down: false, held: false };
 function newStats() { return { shots: 0, hits: 0, justice: 0, heads: 0, civ: 0, hurt: 0, t0: game.t }; }
 function crack() {
-  const el = document.createElement('canvas'), S = 260; el.width = el.height = S; el.className = 'crack'; const x = el.getContext('2d'); x.strokeStyle = '#f4fbff'; x.lineCap = 'round';
+  const el = document.createElement('canvas'), S = 200; el.width = el.height = S; el.className = 'crack'; const x = el.getContext('2d'); x.strokeStyle = '#f4fbff'; x.lineCap = 'round';
   for (let i = 0; i < 11; i++) { let a = Math.random() * 6.28, px = S / 2, py = S / 2; x.lineWidth = 2.2; x.beginPath(); x.moveTo(px, py); for (let j = 0; j < 5; j++) { a += rnd(-0.5, 0.5); px += Math.cos(a) * rnd(14, 30); py += Math.sin(a) * rnd(14, 30); x.lineTo(px, py); } x.stroke(); }
   x.lineWidth = 1.4; for (let r = 18; r < 70; r += 22) { x.beginPath(); x.arc(S / 2, S / 2, r + rnd(-4, 4), 0, 6.28); x.stroke(); }
   x.fillStyle = '#fff'; x.beginPath(); x.arc(S / 2, S / 2, 7, 0, 6.28); x.fill();
@@ -603,7 +603,7 @@ function crack() {
 }
 function hurtPlayer(msg) {
   player.lives--; player.invuln = T.invuln; game.combo = Math.max(1, game.combo - 2); game.hitsRow = 0; game.stats.hurt++;
-  sfx(pick(['whiz1', 'whiz2']), 0.9); sfx('metal1', 0.4, 0.6); game.hurt = 1; hud.lives(); hud.combo(); crack();   /* measured: glass crack + red flicker, no shake, no pause */
+  sfx(pick(['whiz1', 'whiz2']), 0.9); sfx('metal1', 0.4, 0.6); game.hurt = 1; hud.lives(); hud.combo(); crack();   /* glass crack only, no red (Jacob), no shake, no pause */
   popup(innerWidth / 2, innerHeight * 0.5, msg, 'bad');
   if (player.lives <= 0) { player.lives = T.lives; hud.lives(); popup(innerWidth / 2, innerHeight * 0.42, 'Continue', 'j'); }   // prototype: free continue
 }
@@ -1042,9 +1042,9 @@ function tick(dtReal) {
   const look = view.look.clone(); look.y += player.kick * 0.25 - ce * 0.9; look.x += ce * 0.6;
   camera.lookAt(look); camera.rotateZ(ce * 0.05 + (Math.random() - 0.5) * sh * 0.02);
   camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
-  game.hurt = Math.max(0, (game.hurt || 0) - dtReal * 1.6); grade.uniforms.hurt.value = game.hurt;
+  game.hurt = Math.max(0, (game.hurt || 0) - dtReal * 1.6); grade.uniforms.hurt.value = 0;
   grade.uniforms.slow.value = 1 - game.slow;
-  if (!POST) { const sl = Math.max(0, 1 - game.slow); hurtEl.style.opacity = game.hurt > 0.45 ? ((game.t * 60 | 0) % 2 ? '1' : '0.4') : (game.hurt * 0.8).toFixed(3);   /* measured: red flickers frame by frame ~0.4 s */  }
+  if (!POST) { const sl = Math.max(0, 1 - game.slow); /* Jacob ruling: no red damage screen, ever */  }
 }
 function render() { headlight.position.copy(camera.position).add(_hl.set(0.3, 0.6, 0).applyQuaternion(camera.quaternion)); if (POST) composer.render(); else renderer.render(scene, camera); drawRings(); }
 /* one soft light from the player's side lights every man who faces the camera (it replaces a light per man) */
