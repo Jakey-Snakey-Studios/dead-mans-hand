@@ -419,7 +419,7 @@ const AREAS = [
 ];
 function spawn(e, w) {
   e.w = w; e.state = 'wait'; e.t = 0; e.ring = 0; e.alive = true; e.armed = w.enter !== 'run'; e.hostile = w.enter !== 'run'; e.hits = 0; e.g.visible = false;
-  e.hatGone = false; e.gaveUp = false; e.threw = false; e.fired = false; e.area = game.area;
+  e.juggle = 0; e.fl = null; e.hatGone = false; e.gaveUp = false; e.threw = false; e.fired = false; e.area = game.area;
   if (e.gun.parent !== e.holder) e.holder.add(e.gun);
   e.gun.position.set(0, 0.07, 0.02); e.gun.rotation.set(0, Math.PI, 0); e.gun.visible = e.armed;
   e.g.position.set(w.from[0], w.y || 0, w.from[1]); faceUs(e, 1);
@@ -532,7 +532,7 @@ function updateEnemy(e, dt) {
       if (e.t > 1.8) vanish(e, e.t - 1.8);
       break;
   }
-  e.mixer.update(dt);
+  e.mixer.update(dt); applyFlinch(e, dt);
   e.key.position.set(e.g.position.x, (e.w.y || 0) + 0.015, e.g.position.z); e.key.visible = e.g.visible;
   const aimW = e.state === 'aim' ? 1 : e.state === 'recover' || e.state === 'settle' ? 0.6 : 0;
   e.aimW = lerp(e.aimW || 0, aimW, Math.min(1, dt * 10)); aimGun(e, e.aimW);
@@ -612,7 +612,7 @@ function shoot(sx, sy) {
   game.log.push(hit ? (hit.enemy ? hit.enemy.file + ':' + hit.zone : hit.stick ? 'dynamite' : hit.brk ? hit.brk.kind : 'world') : 'none');
   if (!hit) missed();
   else if (hit.stick) { hit.stick.alive = false; scene.remove(hit.stick.m); explode(hit.stick.m.position, false); scorePts(800, sx, sy, 'Dynamite!', 'j'); game.stats.hits++; }
-  else if (hit.enemy) hitEnemy(hit.enemy, hit.zone, hit.point, sx, sy);
+  else if (hit.enemy) { if (hit.enemy.alive) hitEnemy(hit.enemy, hit.zone, hit.point, sx, sy); else juggleHit(hit.enemy, hit.zone, hit.point, sx, sy); }
   else if (hit.brk) breakIt(hit.brk, hit.point, sx, sy);
   else { impact(hit.point, hit.normal); missed(); }
   if (rifle && game.rifle <= 0) { game.weapon = 'revolver'; hud.cyl(); popup(innerWidth / 2, innerHeight * 0.6, 'Out Of Rifle Rounds'); }
@@ -632,9 +632,11 @@ function resolveShot(r) {
   const consider = (t, o) => { if (t != null && (!best || t < best.t)) best = { t, ...o }; };
   for (const s of sticks) { if (!s.alive) continue; _s.center.copy(s.m.position); _s.radius = TOUCH ? 0.45 : 0.38; const p = r.intersectSphere(_s, new THREE.Vector3()); if (p) consider(p.distanceTo(r.origin) - 0.3, { stick: s, point: p }); }
   for (const e of men) {
-    if (!e.alive || !e.g.visible) continue; e.g.updateMatrixWorld(true);
+    const falling = !e.alive && e.state === 'dead' && e.t < 1.5 && (e.juggle || 0) < 6 && e.hostile;   /* arcade multi-hit: keep shooting a falling man */
+    if ((!e.alive && !falling) || !e.g.visible) continue; e.g.updateMatrixWorld(true);
     for (const [zone, bone, up, rad] of ZONES) {
-      if ((zone === 'gun' || zone === 'hand') && (!e.armed || !e.gun.visible)) continue;
+      if ((zone === 'gun' || zone === 'hand') && (falling || !e.armed || !e.gun.visible)) continue;
+      if (falling && zone === 'hat') continue;
       if (zone === 'gun') { e.gun.getWorldPosition(_v); e.muzzle.getWorldPosition(_w); _s.center.copy(_v).lerp(_w, 0.45); }
       else { const b = e.bones[bone]; if (!b) continue; b.getWorldPosition(_s.center); _s.center.y += up; }
       /* generous hit areas (Jacob: easier to hit); the hat stays close so it doesn't steal headshots */
@@ -648,8 +650,28 @@ function resolveShot(r) {
   return best;
 }
 const SCORE = { head: 500, chest: 300, body: 300, arm: 300, gun: 1000, leg: 150, hat: 250 };
+/* impact: every hit snaps the torso back along the line of the shot (a decaying procedural jolt on the spine) */
+function flinch(e, dir, amp) { e.fl = { t: 0, axis: new THREE.Vector3(0, 1, 0).cross(dir).normalize(), amp: Math.min(0.9, ((e.fl && e.fl.t < 0.25) ? e.fl.amp * 0.5 : 0) + amp) }; }
+function applyFlinch(e, dt) {
+  const f = e.fl; if (!f) return; f.t += dt; if (f.t > 0.6) { e.fl = null; return; }
+  const ang = f.amp * Math.exp(-f.t * 8) * (1 - Math.exp(-f.t * 70)); e.g.updateMatrixWorld(true);
+  for (const [n, k] of [['Spine01', 0.55], ['Spine02', 0.45]]) {
+    const b = e.bones[n]; if (!b) continue;
+    const pw = b.parent.getWorldQuaternion(new THREE.Quaternion());
+    _q.setFromAxisAngle(f.axis, ang * k); b.quaternion.premultiply(pw.clone().invert().multiply(_q).multiply(pw)); b.updateMatrixWorld(true);
+  }
+}
+function juggleHit(e, zone, p, sx, sy) {
+  const dir = p.clone().sub(camera.position).normalize();
+  e.juggle = (e.juggle || 0) + 1; e.t = Math.min(e.t, 0.9);   /* each hit keeps him in the air a moment longer */
+  game.stats.hits++; game.hitsRow++; if (game.hitsRow % 2 === 0) game.combo = Math.min(8, game.combo + 1); hud.combo();
+  flinch(e, dir, 0.55); const push = dir.clone().setY(0).normalize(); e.g.position.addScaledVector(push, 0.14);
+  blood(p, dir, 0.7); sfx('wood', 0.2, 0.9); hitStop(0.03);
+  scorePts(100 * e.juggle, sx, sy, e.juggle > 1 ? `x${e.juggle}` : 'Bonus', e.juggle >= 3 ? 'j' : '');
+}
 function hitEnemy(e, zone, p, sx, sy) {
   const dir = p.clone().sub(camera.position).normalize();
+  if (e.hostile) flinch(e, dir, zone === 'head' ? 0.55 : zone === 'gun' ? 0.2 : 0.4);
   if (!e.hostile) {
     // a townsperson: never shoot townsfolk
     game.stats.civ++; game.combo = 1; game.hitsRow = 0; hud.combo(); game.score = Math.max(0, game.score - 1000); hud.score();
@@ -861,6 +883,8 @@ function botThink(dt) {
       live.sort((a, b) => b.ring - a.ring); const e = live[0];
       if (!bot.plan.has(e)) bot.plan.set(e, bot.justice++ % 3 === 0 ? 'gun' : e.w.enter === 'rise' || e.w.enter === 'throw' || e.w.enter === 'window' ? 'head' : pick(['head', 'chest', 'chest']));
       bot.cur = e; const zone = bot.plan.get(e); target = zonePoint(e, game.weapon === 'rifle' && zone === 'gun' ? 'chest' : zone);
+    } else if ((bot.body = men.find(e => !e.alive && e.hostile && e.state === 'dead' && e.g.visible && e.t > 0.1 && e.t < 0.9 && (e.juggle || 0) < 2))) {
+      bot.cur = null; target = bot.body.bones.Spine02.getWorldPosition(new THREE.Vector3());   /* the demo shows off the multi-hit */
     } else { bot.cur = null; if (!game.rail && game.areaT > 0.3 && !game.cleared) {
       const b = breakables.find(b => b.alive && (b.kind === 'rifle' || b.kind === 'life' || (b.kind === 'glass' && game.area === 0)) && onScreen(b.box.getCenter(new THREE.Vector3())));
       if (b) target = b.box.getCenter(new THREE.Vector3());
