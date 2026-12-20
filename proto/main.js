@@ -877,14 +877,21 @@ function render() { headlight.position.copy(camera.position).add(_hl.set(0.3, 0.
 /* one soft light from the player's side lights every man who faces the camera (it replaces a light per man) */
 const headlight = new THREE.PointLight(0xffd6a8, 14, 16, 1.4); const _hl = new THREE.Vector3();
 const perf = { ema: 1 / 60, t: 0 };
+/* ?fps: live frame rate, resolution and graphics chip in the corner; an Intel chip on a laptop is flagged either way */
+const GPU = (() => { const g = renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; })();
+const gpuName = (GPU.match(/(RTX|GTX|Radeon|Intel|Apple|Adreno|Mali)[^,()]*/i) || [GPU.slice(0, 32)])[0].trim();
+const fpsEl = (Q.has('fps') || (/Intel/i.test(GPU) && !TOUCH)) ? Object.assign(document.createElement('div'), { id: 'fps' }) : null;
+if (fpsEl) document.body.appendChild(fpsEl);
 function adapt(dt) {
-  perf.ema += (Math.min(dt, 0.1) - perf.ema) * 0.05; perf.t += dt; if (perf.t < 1.5) return;
+  if (fpsEl) fpsEl.textContent = `${Math.round(1 / perf.ema)} FPS  ·  ${Math.round(DPR * 100)}% Res  ·  ${gpuName}${/Intel/i.test(GPU) ? '  ·  Slow Chip: Set This Browser To High Performance' : ''}`;
+  perf.age = (perf.age || 0) + dt; if (perf.age < 3) return;   /* skip the load-time stutter */
+  perf.ema += (Math.min(dt, 0.05) - perf.ema) * 0.05; perf.t += dt; if (perf.t < 1.5) return;
   let n = DPR; if (perf.ema > 0.0225 && DPR > 0.6) n = Math.max(0.6, DPR - 0.15); else if (perf.ema < 0.0135 && DPR < DPR_MAX) n = Math.min(DPR_MAX, DPR + 0.1);
   if (n !== DPR) { DPR = n; resize(); perf.t = 0; } else perf.t = 1;
 }
 function frame(now) {
   requestAnimationFrame(frame);
-  if (now - last < 12.5) return;   /* hold about 60 fps on 120 Hz+ screens */
+  /* no frame cap: a 60 cap judders on 144 and 165 Hz laptop screens; the game runs at the screen's own rate */
   const dt = (now - last) / 1000; last = now;
   if (!MANUAL) { tick(dt); render(); adapt(dt); }
 }
