@@ -15,7 +15,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-const VERSION = '0.7.1';
+const VERSION = '0.7.2';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -51,7 +51,7 @@ const POST = Q.has('post');
 /* ?arcade: every model converted to one look, the Model 2 way: Gouraud (Lambert) shading, one small cleaned colour texture each,
    no normal or shine maps, the same colour treatment for everything. ?arcade=flat adds faceted flat shading. */
 const ARCADE = !Q.has('classic'), ARCADE_FLAT = Q.get('arcade') === 'flat';   /* the arcade look is the default; ?classic for the old one */
-const hurtEl = document.getElementById('hurt');
+const hurtEl = document.getElementById('hurt'), justEl = document.getElementById('justice');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !POST, powerPreference: 'high-performance', preserveDrawingBuffer: MANUAL });
 /* resolution adapts to the device: start near 1 pixel per screen point, drop if frames run long, climb back if there is room */
 const DPR_MAX = Math.min(devicePixelRatio, TOUCH ? 1.25 : 1.5);
@@ -416,10 +416,10 @@ const AREAS = [
   { name: 'The Balcony', pos: [3.4, 1.64, -7.4], look: [0, 2.6, -13.2],
     rail: [[4.6, 1.64, -3.0], [4.85, 1.66, -5.3], [3.4, 1.64, -7.4]], lookRail: [[-3.0, 1.25, -11], [2, 1.9, -12], [0, 2.6, -13.2]], railTime: 1.3,
     wave: [
-      { file: 'deputy', at: 2.4, enter: 'throw', from: [-3.2, -13.35], y: 3.02 },
-      { file: 'pinkerton', at: 3.0, enter: 'rise', from: [1.6, -13.35], y: 3.02 },
-      { file: 'sheriff', at: 4.6, enter: 'doors', from: [0, -14.7], to: [0.3, -11.0] },
-      { file: 'pinkerton', at: 5.8, enter: 'step', from: [7.8, -9.3], to: [2.0, -11.4] },
+      { file: 'deputy', at: 1.2, enter: 'throw', from: [-3.2, -13.35], y: 3.02 },
+      { file: 'pinkerton', at: 1.8, enter: 'rise', from: [1.6, -13.35], y: 3.02 },
+      { file: 'sheriff', at: 3.4, enter: 'doors', from: [0, -14.7], to: [0.3, -11.0] },
+      { file: 'pinkerton', at: 4.6, enter: 'step', from: [7.8, -9.3], to: [2.0, -11.4] },
     ] },
 ];
 function spawn(e, w) {
@@ -710,7 +710,7 @@ function hitEnemy(e, zone, p, sx, sy) {
     e.armed = false; e.state = 'disarmed'; e.t = 0; e.ring = 0; game.stats.justice++;
     flyGun(e, dir); sparks(p, 10); sfx(pick(['ricochet1', 'ricochet2', 'ricochet3']), 0.9); sfx('metal2', 0.8);
     play(e, 'R Standing React Large From Front', { fade: 0.08, once: true });
-    scorePts(1000, sx, sy, 'Justice!', 'j'); hitStop(0.09);
+    scorePts(1000, sx, sy, '', 'j'); hitStop(0.09); game.justT = 1.5;   /* measured: JUSTICE SHOT blinks ~1.5 s */
     e.alive = false; checkClear();
     return;
   }
@@ -1044,7 +1044,7 @@ function tick(dtReal) {
   camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
   game.hurt = Math.max(0, (game.hurt || 0) - dtReal * 1.6); grade.uniforms.hurt.value = 0;
   grade.uniforms.slow.value = 1 - game.slow;
-  if (!POST) { const sl = Math.max(0, 1 - game.slow); /* Jacob ruling: no red damage screen, ever */  }
+  if (!POST) { const sl = Math.max(0, 1 - game.slow); /* Jacob ruling: no red damage screen, ever */ game.justT = Math.max(0, (game.justT || 0) - dtReal); justEl.style.opacity = game.justT > 0 && ((game.justT * 6) | 0) % 2 === 0 ? '1' : '0';  }
 }
 function render() { headlight.position.copy(camera.position).add(_hl.set(0.3, 0.6, 0).applyQuaternion(camera.quaternion)); if (POST) composer.render(); else renderer.render(scene, camera); drawRings(); }
 /* one soft light from the player's side lights every man who faces the camera (it replaces a light per man) */
