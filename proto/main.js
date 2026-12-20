@@ -15,9 +15,12 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-const VERSION = '0.5.1';
+const VERSION = '0.6.0';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
+/* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
+let ATTRACT = !DEMO && !MANUAL;
+if (ATTRACT) document.getElementById('title').classList.add('on');
 const FAMILY = Q.has('family'), TOUCH = matchMedia('(pointer:coarse)').matches, COVER = Q.has('cover');
 if (TOUCH) document.body.classList.add('touch');
 if (COVER) document.body.classList.add('cover');
@@ -370,7 +373,7 @@ async function makeMan(file) {
   const mixer = new THREE.AnimationMixer(g); const act = {};
   for (const c of clips) act[c.name] = mixer.clipAction(c);
   const gun = (await loadGLB('revolver')).scene.clone(true); prep(gun);
-  const gb = new THREE.Box3().setFromObject(gun), gs = gb.getSize(new THREE.Vector3()); const LEN = 0.42, GRIP = 0.12;   /* arcade-sized: reads at 6-8 m and covers the fingerless hand */
+  const gb = new THREE.Box3().setFromObject(gun), gs = gb.getSize(new THREE.Vector3()); const LEN = 0.34, GRIP = 0.12;
   gun.scale.multiplyScalar(LEN / Math.max(gs.x, gs.y, gs.z)); gun.updateMatrixWorld(true);
   const bb = new THREE.Box3().setFromObject(gun), c = bb.getCenter(new THREE.Vector3());
   gun.position.sub(new THREE.Vector3(bb.max.x - GRIP * LEN, c.y, c.z));
@@ -670,9 +673,8 @@ function juggleHit(e, zone, p, sx, sy) {
   const dir = p.clone().sub(camera.position).normalize();
   e.juggle = (e.juggle || 0) + 1; e.t = Math.min(e.t, 0.9);   /* each hit keeps him in the air a moment longer */
   game.stats.hits++; game.hitsRow++; if (game.hitsRow % 2 === 0) game.combo = Math.min(8, game.combo + 1); hud.combo();
-  flinch(e, dir, 0.7); const push = dir.clone().setY(0).normalize(); e.g.position.addScaledVector(push, 0.3);
-  e.vy = Math.max(e.vy || 0, 0) + 2.6;   /* each hit pops him back up into the air */
-  sparks(p, 10); muzzleFlash(p, 0.32);
+  flinch(e, dir, 0.6); const push = dir.clone().setY(0).normalize(); e.g.position.addScaledVector(push, 0.12);   /* grounded, like the arcade: a hard jolt, no flying */
+  sparks(p, 4);
   blood(p, dir, 0.7); sfx('wood', 0.2, 0.9); hitStop(0.03);
   scorePts(100 * e.juggle, sx, sy, e.juggle > 1 ? `x${e.juggle}` : 'Bonus', e.juggle >= 3 ? 'j' : '');
 }
@@ -700,7 +702,7 @@ function hitEnemy(e, zone, p, sx, sy) {
     scorePts(250, sx, sy, 'Hat!'); sfx('whiz1', 0.6); return;
   }
   if (zone === 'leg' && game.weapon !== 'rifle') { e.hits++; e.state = 'react'; e.t = 0; e.ring = 0; play(e, 'R Standing React Large From Front', { fade: 0.06, once: true }); blood(p, dir, 0.6); scorePts(150, sx, sy); if (e.hits < 2) return; }
-  e.alive = false; e.state = 'dead'; e.ring = 0; e.vy = 1.8;   /* the killing shot knocks him off his feet */
+  e.alive = false; e.state = 'dead'; e.ring = 0;
   const head = zone === 'head' || zone === 'hat'; if (head) game.stats.heads++;
   play(e, head ? pick(['R Death From Front Headshot', 'R Standing React Death Backward']) : pick(['R Death From The Front', 'R Standing React Death Backward', 'R Standing React Death Left', 'R Standing React Death Right']), { fade: 0.06, once: true });
   blood(p, dir, head ? 1.2 : 1); sfx('wood', 0.25, 0.7);
@@ -847,13 +849,14 @@ const cross = $('cross');
 function setAim(x, y) { aim.x = x; aim.y = y; cross.style.transform = `translate(${x}px,${y}px)`; }
 function offscreen(x, y) { return x <= 2 || y <= 2 || x >= innerWidth - 3 || y >= innerHeight - 3; }
 addEventListener('contextmenu', e => e.preventDefault());
-addEventListener('pointermove', e => { if (DEMO) return; setAim(e.clientX, e.clientY); aim.out = offscreen(e.clientX, e.clientY); });
+addEventListener('pointermove', e => { if (DEMO || ATTRACT) return; setAim(e.clientX, e.clientY); aim.out = offscreen(e.clientX, e.clientY); });
 document.addEventListener('pointerleave', () => { aim.out = true; });
 document.addEventListener('pointerenter', () => { aim.out = false; });
 addEventListener('pointerdown', e => {
   if (AC.state !== 'running') AC.resume(); startMusic();
   if (DEMO) return;
-  if (game.results) { if (game.resultsT > 1.5) restart(); return; }
+  if (ATTRACT) { startGame(); return; }
+  if (game.results) { if (game.resultsT > 1.5) goAttract(); return; }
   if (e.target === $('cover')) return;
   if (e.pointerType !== 'touch') setAim(e.clientX, e.clientY);
   if (e.button === 2) { reload(); return; }
@@ -931,6 +934,14 @@ function startArea(i) {
     used.add(m); spawn(m, w);
   }
 }
+function goAttract() { ATTRACT = true; $('title').classList.add('on'); perf.t = 0; restart(); }
+function startGame() {
+  ATTRACT = false; $('title').classList.remove('on'); restart();
+  /* intro: the camera drops in from the balcony end of the room onto the first stop while the stage card shows */
+  const A0 = AREAS[0], p1 = V(A0.pos), l1 = V(A0.look);
+  game.rail = { pos: new THREE.CatmullRomCurve3([new THREE.Vector3(p1.x + 1.4, 3.7, Math.min(p1.z + 0.6, ROOM.z1 - 0.4)), p1.clone().add(new THREE.Vector3(0.6, 0.9, 0.3)), p1]), look: new THREE.CatmullRomCurve3([l1.clone().add(new THREE.Vector3(0, -1.6, 4)), l1.clone().add(new THREE.Vector3(0, -0.6, 1)), l1]), t: 0, T: 2.6 };
+  game.intro = 3.4; game.actioned = false; $('stagecard').classList.add('on'); sfx('lever1', 0.6);
+}
 function restart() {
   player.lives = T.lives; player.rounds = T.rounds; game.score = 0; game.combo = 1; game.hitsRow = 0; game.weapon = 'revolver'; game.rifle = 0;
   game.results = false; hud.results(false); game.stats = newStats(); game.log = [];
@@ -954,7 +965,12 @@ function tick(dtReal) {
   game.slow = lerp(game.slow, game.slowTarget, 1 - Math.exp(-dtReal * 6));
   const dt = dtReal * game.slow;
   game.t += dtReal; game.areaT += dt; game.u.value = game.t;
-  if (DEMO) botThink(dtReal);
+  if (DEMO || ATTRACT) botThink(dtReal);
+  if (game.intro > 0) {   /* stage card, then Action!: nobody moves until it's over */
+    game.intro -= dtReal; game.areaT = 0;
+    if (game.intro < 0.9 && !game.actioned) { game.actioned = true; $('stagecard').classList.remove('on'); hud.stamp(true, 'Action!'); sfx('sa_cock', 0.9); }
+    if (game.intro <= 0) hud.stamp(false);
+  }
   // the Winchester fires while the trigger is held
   game.fireCool -= dtReal;
   if (!DEMO && aim.held && game.weapon === 'rifle' && !aim.out && game.fireCool <= 0) shoot(aim.x, aim.y);
@@ -983,7 +999,7 @@ function tick(dtReal) {
       else { game.results = true; game.resultsT = 0; hud.stamp(false); hud.results(true); }
     }
   }
-  if (game.results) { game.resultsT += dtReal; if (DEMO && game.resultsT > 6) restart(); }
+  if (game.results) { game.resultsT += dtReal; if ((DEMO || ATTRACT) && game.resultsT > 6) restart(); else if (!DEMO && !ATTRACT && game.resultsT > 12) goAttract(); }
   // camera: ride the rail (eased, with a walking bob), then hold at the stop
   if (game.rail) {
     const r = game.rail; r.t += dt; const u = sstep(clamp(r.t / r.T, 0, 1));
@@ -1002,7 +1018,7 @@ function tick(dtReal) {
   camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
   game.hurt = Math.max(0, (game.hurt || 0) - dtReal * 1.6); grade.uniforms.hurt.value = game.hurt;
   grade.uniforms.slow.value = 1 - game.slow;
-  if (!POST) { const sl = Math.max(0, 1 - game.slow); hurtEl.style.opacity = game.hurt.toFixed(3); canvas.style.filter = sl > 0.02 ? `sepia(${(sl * 0.45).toFixed(2)}) saturate(${(1 - sl * 0.4).toFixed(2)})` : ''; }
+  if (!POST) { const sl = Math.max(0, 1 - game.slow); hurtEl.style.opacity = game.hurt.toFixed(3);  }
 }
 function render() { headlight.position.copy(camera.position).add(_hl.set(0.3, 0.6, 0).applyQuaternion(camera.quaternion)); if (POST) composer.render(); else renderer.render(scene, camera); drawRings(); }
 /* one soft light from the player's side lights every man who faces the camera (it replaces a light per man) */
@@ -1024,7 +1040,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   /* no frame cap: a 60 cap judders on 144 and 165 Hz laptop screens; the game runs at the screen's own rate */
   const dt = (now - last) / 1000; last = now;
-  if (!MANUAL) { tick(dt); render(); adapt(dt); }
+  if (!MANUAL) { tick(dt); render(); if (ATTRACT || DEMO) adapt(dt); }   /* resolution is settled during the title, never mid-fight */
 }
 
 // ---------- arcade conversion ----------
