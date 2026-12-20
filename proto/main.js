@@ -377,6 +377,7 @@ function aimGun(e, w) {
 function inView(e) { const c = e.bones.Spine02.getWorldPosition(new THREE.Vector3()).project(camera); return c.z < 1 && Math.abs(c.x) < 0.88 && Math.abs(c.y) < 0.9; }
 function ringsActive() { return men.filter(e => e.alive && e.state === 'aim').length; }
 function startAim(e) { e.state = 'aim'; e.t = 0; e.ring = 0; e.ringTime = e.w.quick && !e.fired ? T.ring * 0.75 : T.ring; play(e, 'P Pistol Aim Neutral', { fade: 0.2 }); sfx('sa_cock', 0.55); }
+function vanish(e, k) { if (k > 0.8) { e.g.visible = false; e.state = 'off'; } else e.g.visible = Math.floor(k * 14) % 2 === 0; }
 function updateEnemy(e, dt) {
   if (e.state === 'off') return;
   e.t += dt;
@@ -434,6 +435,11 @@ function updateEnemy(e, dt) {
       break;
     case 'disarmed':
       if (e.t > 1.0 && !e.gaveUp) { e.gaveUp = true; play(e, 'P Crouch Idle', { fade: 0.5 }); }
+      if (e.t > 3.2) vanish(e, e.t - 3.2);
+      break;
+    case 'dead':
+      /* like the arcade: the body lies a moment, blinks, and is gone */
+      if (e.t > 1.8) vanish(e, e.t - 1.8);
       break;
   }
   e.mixer.update(dt);
@@ -463,14 +469,15 @@ const stickGeo = new THREE.CylinderGeometry(0.025, 0.025, 0.2, 10), stickM = new
 function throwDynamite(e) {
   const p0 = e.bones.RightHand.getWorldPosition(new THREE.Vector3());
   const target = camera.position.clone().add(new THREE.Vector3(rnd(-0.3, 0.3), -0.35, -0.9));
-  const flight = 1.7, v = target.clone().sub(p0).divideScalar(flight); v.y += 0.5 * 9.8 * flight;
+  /* a slow, high lob (3 s) so there is time to see it and shoot it */
+  const flight = 3.0, G = 0.5, v = target.clone().sub(p0).divideScalar(flight); v.y += 0.5 * G * flight;
   const m = new THREE.Mesh(stickGeo, stickM); m.position.copy(p0); scene.add(m);
   const spark = new THREE.Sprite(glowMat(0xffc060)); spark.scale.setScalar(0.18); m.add(spark); spark.position.y = 0.12;
-  sticks.push({ m, v, t: 0, flight, alive: true, spark }); sfx('paper', 0.5, 1.4);
+  sticks.push({ m, v, t: 0, flight, alive: true, spark, G }); sfx('paper', 0.5, 1.4);
 }
 function updateSticks(dt) {
   for (const s of sticks) {
-    if (!s.alive) continue; s.t += dt; s.v.y -= 9.8 * dt; s.m.position.addScaledVector(s.v, dt);
+    if (!s.alive) continue; s.t += dt; s.v.y -= s.G * dt; s.m.position.addScaledVector(s.v, dt);
     s.m.rotation.x += dt * 9; s.m.rotation.z += dt * 5; s.spark.material.opacity = 0.6 + Math.random() * 0.4; s.spark.scale.setScalar(0.12 + Math.random() * 0.1);
     if (s.t >= s.flight) { s.alive = false; explode(s.m.position, true); scene.remove(s.m); }
   }
@@ -533,7 +540,7 @@ const _s = new THREE.Sphere();
 function resolveShot(r) {
   let best = null;
   const consider = (t, o) => { if (t != null && (!best || t < best.t)) best = { t, ...o }; };
-  for (const s of sticks) { if (!s.alive) continue; _s.center.copy(s.m.position); _s.radius = TOUCH ? 0.3 : 0.22; const p = r.intersectSphere(_s, new THREE.Vector3()); if (p) consider(p.distanceTo(r.origin) - 0.3, { stick: s, point: p }); }
+  for (const s of sticks) { if (!s.alive) continue; _s.center.copy(s.m.position); _s.radius = TOUCH ? 0.45 : 0.38; const p = r.intersectSphere(_s, new THREE.Vector3()); if (p) consider(p.distanceTo(r.origin) - 0.3, { stick: s, point: p }); }
   for (const e of men) {
     if (!e.alive || !e.g.visible) continue; e.g.updateMatrixWorld(true);
     for (const [zone, bone, up, rad] of ZONES) {
