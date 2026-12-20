@@ -207,15 +207,56 @@ function buildRoom() {
     const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.3, 0.05), batM); leaf.position.set(sd * 0.53, 1.35, 0); piv.add(leaf);
     piv.rotation.y = sd * -0.12; scene.add(piv); doors.push({ piv, sd, open: 0 });
   }
-  const night = new THREE.ShaderMaterial({ uniforms: {}, depthWrite: true,
-    vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: 'varying vec2 vUv;void main(){vec3 sky=mix(vec3(.06,.08,.14),vec3(.2,.26,.4),smoothstep(.2,.9,vUv.y));float m=smoothstep(.12,.0,distance(vUv,vec2(.68,.78)));vec3 c=sky+vec3(.55,.6,.7)*m*1.4;c=mix(vec3(.07,.06,.06),c,smoothstep(.25,.3,vUv.y));gl_FragColor=vec4(c,1.);}' });
-  const out = new THREE.Mesh(new THREE.PlaneGeometry(30, 10), night); out.position.set(0, 3, z0 - 3.5); scene.add(out);
-  const outL = new THREE.Mesh(new THREE.PlaneGeometry(30, 10), night); outL.rotation.y = Math.PI / 2; outL.position.set(x0 - 3.5, 3, -6); scene.add(outL);
-  const outR = new THREE.Mesh(new THREE.PlaneGeometry(30, 10), night); outR.rotation.y = -Math.PI / 2; outR.position.set(x1 + 3.5, 3, -6); scene.add(outR);
+  buildStreet(plankM, trimM);
   const moon = new THREE.SpotLight(0x8fb0f0, 60, 26, 0.6, 0.6, 1.1); moon.position.set(-3.5, 5.5, z0 - 4); moon.target.position.set(-1, 0, -7);
   moon.castShadow = true; moon.shadow.mapSize.set(1024, 1024); moon.shadow.bias = -0.0004; scene.add(moon, moon.target);
   for (const [x, z, ry] of [[x0 + 2.5, z0 + 0.2, 0], [x0 + 11.5, z0 + 0.2, 0], [x0 + 0.2, z0 + 7.0, Math.PI / 2]]) shaft(x, z, ry);
+  lightPool(new THREE.Vector3(0.2, 0, -6.5), UP, 3.4, 0xffb060, 0.28);   /* under the big hanging lamp */
+  lightPool(new THREE.Vector3(0.2, h - 0.01, -6.5), UP.clone().negate(), 1.6, 0xffc27a, 0.3);
+  /* soft dark where walls meet floor and ceiling (cheap ambient occlusion) */
+  const aoTex = (() => { const c = document.createElement('canvas'); c.width = 4; c.height = 64; const x = c.getContext('2d'); const g = x.createLinearGradient(0, 64, 0, 0); g.addColorStop(0, '#000000a0'); g.addColorStop(1, '#00000000'); x.fillStyle = g; x.fillRect(0, 0, 4, 64); return new THREE.CanvasTexture(c); })();
+  const aoM = new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, fog: false });
+  const strip = (len, hh, pos, ry, flip) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(len, hh), aoM); m.position.copy(pos); m.rotation.y = ry; if (flip) m.rotation.z = Math.PI; scene.add(m); };
+  for (const [y, hh, flip] of [[0.35, 0.7, false], [h - 0.45, 0.9, true]]) {
+    strip(W, hh, new THREE.Vector3(0, y, z0 + 0.135), 0, flip); strip(W, hh, new THREE.Vector3(0, y, z1 - 0.135), Math.PI, flip);
+    strip(D, hh, new THREE.Vector3(x0 + 0.135, y, (z0 + z1) / 2), Math.PI / 2, flip); strip(D, hh, new THREE.Vector3(x1 - 0.135, y, (z0 + z1) / 2), -Math.PI / 2, flip);
+  }
+  /* and on the floor along the walls */
+  const fl = (w, d, x, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), aoM); m.rotation.set(-Math.PI / 2, 0, ry); m.position.set(x, 0.006, z); scene.add(m); };
+  fl(W, 0.6, 0, z0 + 0.42, 0); fl(W, 0.6, 0, z1 - 0.42, Math.PI); fl(D, 0.6, x0 + 0.42, (z0 + z1) / 2, -Math.PI / 2); fl(D, 0.6, x1 - 0.42, (z0 + z1) / 2, Math.PI / 2);
+}
+/* ---------- outside: Main Street at night, seen through the doors and windows ---------- */
+/* moonlight painted into the outside materials (a cool glow of their own texture) instead of another light */
+function moonlit(m, k = 0.4) { m.emissive = new THREE.Color(0x56688f); m.emissiveMap = m.map || null; m.emissiveIntensity = k; return m; }
+function buildStreet(plankM, trimM) {
+  const { x0, x1, z0 } = ROOM;
+  /* sky dome: gradient, stars, moon and a ring of mesas, all in one cheap shader */
+  const skyM = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: 'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `varying vec3 vP;
+    float hsh(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
+    void main(){vec3 d=normalize(vP);float e=d.y,az=atan(d.x,d.z);
+      vec3 c=mix(vec3(.16,.17,.28),vec3(.025,.035,.09),smoothstep(-.02,.55,e));
+      vec3 q=floor(d*260.);float h=hsh(q);c+=step(.9965,h)*smoothstep(.04,.35,e)*vec3(.85,.88,1.)*(.5+.5*hsh(q+1.));
+      vec3 md=normalize(vec3(-.32,.3,-1.));float m=dot(d,md);c+=vec3(.95,.95,1.)*smoothstep(.99955,.9998,m)+vec3(.25,.3,.48)*pow(max(m,0.),40.)*.7;
+      float n=sin(az*2.3+.7)+.6*sin(az*5.1+2.)+.3*sin(az*9.7);float hz=.025+.055*smoothstep(.55,.8,n)+.012*sin(az*23.)*smoothstep(.55,.8,n)+.008*sin(az*13.);
+      if(e<hz)c=mix(vec3(.035,.035,.065),vec3(.07,.065,.1),clamp(e/hz,0.,1.));
+      gl_FragColor=vec4(c,1.);}` });
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(62, 32, 16), skyM); sky.position.set(0, 0, -8);   /* drawn after the room, so hidden sky pixels are skipped */ scene.add(sky);
+  /* the street: packed dirt out to the buildings across the way */
+  const dirt = new THREE.MeshStandardMaterial({ map: tex('street_col', true, [30, 20]), normalMap: tex('street_nrm', false, [30, 20]), roughnessMap: tex('street_rgh', false, [30, 20]), color: 0x7a7068 }); moonlit(dirt, 0.45);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 80), dirt); ground.rotation.x = -Math.PI / 2; ground.position.set(0, -0.02, -20); ground.receiveShadow = true; scene.add(ground); solids.push(ground);
+  /* the saloon's own boardwalk and porch roof outside the batwings */
+  const add = (w, hh, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), m); b.position.set(x, y, z); b.receiveShadow = true; scene.add(b); solids.push(b); return b; };
+  add(18, 0.14, 2.2, moonlit(plankM([9, 1.1]), 0.3), 0, 0.07, z0 - 1.25);
+  lightPool(new THREE.Vector3(0, 0.15, z0 - 0.9), UP, 2.2, 0xffa850, 0.35);   /* lamplight spilling out of the batwings */
+  const postM = new THREE.MeshStandardMaterial({ map: tex('planks_col', true, [0.3, 2]), color: 0x5a3a26, roughness: 0.8 });
+  for (const x of [-8, -3.2, 3.2, 8]) add(0.18, 3.1, 0.18, postM, x, 1.55, z0 - 2.25);
+  add(18, 0.12, 2.5, moonlit(plankM([9, 1.2]), 0.2), 0, 3.15, z0 - 1.2);
+  add(18, 0.2, 0.12, trimM, 0, 3.0, z0 - 2.3);
+  /* alleys past the side windows: the neighbours' plank walls */
+  const sideM = new THREE.MeshStandardMaterial({ map: tex('boards_col', true, [5, 3]), color: 0x6e5a4a, roughness: 0.9 }); moonlit(sideM, 0.3);
+  for (const [x, ry] of [[x0 - 2.6, Math.PI / 2], [x1 + 2.6, -Math.PI / 2]]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(16, 6.5), sideM); w.rotation.y = ry; w.position.set(x, 3.2, z0 + 7); scene.add(w); solids.push(w); }
 }
 function shaft(x, z, ry) {
   const geo = new THREE.BoxGeometry(1.6, 1.9, 5.5); geo.translate(0, 0, 2.75);
@@ -255,11 +296,19 @@ async function dressRoom() {
     // pickups (Virtua Cop's power weapons and life items, in our world): a Winchester on the card table, a doctor's tonic on the barrels
     ['lever_rifle', { size: 1.0, x: 1.85, z: -4.75, y: 0.95, ry: 0.5, brk: 'rifle' }],
     ['bottles', { h: 0.2, x: -4.75, z: -8.15, y: 1.1, ry: 0.4, brk: 'life', tint: 0x6fd08a }],
+    // Main Street, through the doors: the store, the bank and the jail across the way, a horse at the rail
+    ['general_store', { h: 5.4, out: 0.45, x: -9.5, z: -31, ry: 0 }], ['bank', { h: 9.0, out: 0.45, y: -2.9, x: 0.6, z: -31.5, ry: 0 }], ['sheriff_office', { h: 4.8, out: 0.45, x: 9.6, z: -30.6, ry: 0 }],
+    ['hitching_post', { h: 1.1, out: 0.45, x: -4.2, z: -17.2, ry: 0 }], ['water_trough', { h: 0.7, out: 0.45, x: 4.6, z: -17.0, ry: 0.05 }],
+    ['horse', { h: 1.75, out: 0.45, x: -4.4, z: -18.3, ry: Math.PI / 2 }],
+    ['telegraph_pole', { h: 6.5, out: 0.45, x: -6.2, z: -26.5, ry: 0.1 }], ['telegraph_pole', { h: 6.5, out: 0.45, x: 13, z: -26.5, ry: 0.1 }],
+    ['water_tower', { h: 10, out: 0.45, x: 17, z: -42, ry: 0.6 }], ['cactus', { h: 2.4, out: 0.45, x: -18, z: -36, ry: 1 }], ['cactus', { h: 1.8, out: 0.45, x: 21, z: -30, ry: 2 }],
+    ['lantern', { h: 0.45, x: -3.2, z: -16.0, y: 2.2, lamp: 0xff9a40, floorY: 0.15 }], ['lantern', { h: 0.45, x: 3.2, z: -16.0, y: 2.2, lamp: 0xff9a40, floorY: 0.15 }],
   ];
   for (const [n, o] of LAYOUT) {
     const p = await place(n, o);
     if (o.tint) p.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.color = new THREE.Color(o.tint); } });
-    if (o.lamp) lamp(p, o.lamp);
+    if (o.lamp) lamp(p, o.lamp, o.floorY || 0);
+    if (o.out) p.traverse(m => { if (m.isMesh) m.material = moonlit(m.material.clone(), o.out); });
     if (o.brk) {
       const b = { g: p, kind: o.brk, alive: true, box: new THREE.Box3().setFromObject(p) };
       if (o.brk === 'rifle' || o.brk === 'life') { b.box.expandByScalar(0.08); const s = new THREE.Sprite(glowMat(o.brk === 'life' ? 0x8fffb0 : 0xffd27a)); s.position.copy(b.box.getCenter(new THREE.Vector3())); s.scale.setScalar(0.5); scene.add(s); b.spark = s; }
@@ -284,13 +333,25 @@ function glowMat(c) {
   if (!_glowTex) { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'); const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, '#fff'); gr.addColorStop(0.25, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); _glowTex = new THREE.CanvasTexture(cv); }
   return new THREE.SpriteMaterial({ map: _glowTex, color: c, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
 }
-function lamp(p, c) {
+/* light painted onto surfaces, the arcade way: a soft additive pool on the floor or wall instead of a real light */
+const poolTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); const g = x.createRadialGradient(64, 64, 0, 64, 64, 63); g.addColorStop(0, '#fff'); g.addColorStop(0.35, '#ffffff80'); g.addColorStop(1, '#fff0'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+function lightPool(pos, normal, r, c, op) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshBasicMaterial({ map: poolTex, color: c, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, fog: false }));
+  m.position.copy(pos).addScaledVector(normal, 0.01); m.lookAt(m.position.clone().add(normal)); m.userData.op = op; scene.add(m); return m;
+}
+const UP = new THREE.Vector3(0, 1, 0);
+function lamp(p, c, floorY = 0) {
   p.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(c); o.material.emissiveIntensity = 0.8; } });
   const b = new THREE.Box3().setFromObject(p), ctr = b.getCenter(new THREE.Vector3());
   /* no light per lamp (21 lights ran on every pixel): the glow sprite and emissive carry it */
   const L = { intensity: 0 };
   const s = new THREE.Sprite(glowMat(c)); s.position.copy(ctr); s.scale.setScalar(0.55); scene.add(s);
-  lampLights.push({ L, s, base: 4.5, ph: Math.random() * 9, p });
+  const pools = [lightPool(new THREE.Vector3(ctr.x, floorY, ctr.z), UP, ctr.y > 1.5 ? 1.9 : 1.4, c, ctr.y > 1.5 ? 0.22 : 0.3)];
+  const { x0, x1, z0 } = ROOM;
+  if (Math.abs(ctr.x - x0) < 0.6) pools.push(lightPool(new THREE.Vector3(x0 + 0.13, ctr.y, ctr.z), new THREE.Vector3(1, 0, 0), 1.3, c, 0.35));
+  else if (Math.abs(ctr.x - x1) < 0.6) pools.push(lightPool(new THREE.Vector3(x1 - 0.13, ctr.y, ctr.z), new THREE.Vector3(-1, 0, 0), 1.3, c, 0.35));
+  else if (Math.abs(ctr.z - z0) < 0.6) pools.push(lightPool(new THREE.Vector3(ctr.x, ctr.y, z0 + 0.13), new THREE.Vector3(0, 0, 1), 1.3, c, 0.35));
+  lampLights.push({ L, s, base: 4.5, ph: Math.random() * 9, p, pools });
 }
 
 // ---------- people: lawmen and townsfolk ----------
@@ -659,7 +720,7 @@ function breakIt(b, p, sx, sy, silent) {
   if (b.kind === 'rifle') { game.weapon = 'rifle'; game.rifle = T.rifle; sfx('lever1', 1); setTimeout(() => sfx('lever_cyc', 0.8), 200); hud.cyl(); hud.reload(false); popup(sx, sy - 30, 'Winchester!', 'j'); return; }
   if (b.kind === 'life') { player.lives = Math.min(T.lives, player.lives + 1); hud.lives(); sfx('glass1', 0.6, 1.3); sparks(c, 12); popup(sx, sy - 30, 'Extra Life!', 'j'); return; }
   splinters(c, new THREE.Vector3(0, 0.6, 0.5), 22, glassM, 0.035); sfx('glass1', 0.9, rnd(0.92, 1.08));
-  if (b.kind === 'lamp') { const l = lampLights.find(x => x.p === b.g); if (l) { l.dead = true; l.L.intensity = 0; l.s.visible = false; } sparks(c, 16); }
+  if (b.kind === 'lamp') { const l = lampLights.find(x => x.p === b.g); if (l) { l.dead = true; l.L.intensity = 0; l.s.visible = false; for (const q of l.pools) q.visible = false; } sparks(c, 16); }
   else for (let i = 0; i < 5; i++) { const sp = sprite('smoke_04', 0xc8a050, THREE.NormalBlending, 0); sp.position.copy(c); const v = new THREE.Vector3(rnd(-1, 1), rnd(0.5, 2), rnd(-0.5, 1)); addFx(sp, 0.6, (f, k, dt) => { v.y -= 6 * dt; sp.position.addScaledVector(v, dt); sp.scale.setScalar(0.12 + k * 0.2); sp.material.opacity = 0.6 * (1 - k); }); }
   scorePts(100, sx, sy);
 }
@@ -813,7 +874,7 @@ function restart() {
   player.lives = T.lives; player.rounds = T.rounds; game.score = 0; game.combo = 1; game.hitsRow = 0; game.weapon = 'revolver'; game.rifle = 0;
   game.results = false; hud.results(false); game.stats = newStats(); game.log = [];
   for (const b of breakables) { b.alive = true; b.g.visible = true; if (b.extra) b.extra.visible = true; if (b.spark) b.spark.visible = true; }
-  for (const l of lampLights) { l.dead = false; l.s.visible = true; }
+  for (const l of lampLights) { l.dead = false; l.s.visible = true; for (const q of l.pools) q.visible = true; }
   for (const h of holes) scene.remove(h); holes.length = 0;
   for (const f of fx) scene.remove(f.o); fx.length = 0;
   for (const s of sticks) scene.remove(s.m); sticks.length = 0;
@@ -848,7 +909,7 @@ function tick(dtReal) {
   for (const d of doors) { let near = 0; for (const e of men) if (e.g.visible && Math.abs(e.g.position.z - ROOM.z0) < 1 && Math.abs(e.g.position.x - (d.piv.position.x + d.sd * 0.55)) < 1.6) near = 1; d.open = lerp(d.open, near, 1 - Math.exp(-dt * (near ? 9 : 2.5))); d.piv.rotation.y = d.sd * (-0.12 - d.open * 1.2 + Math.sin(game.t * 7) * 0.05 * d.open); }
   for (const L of flashPool) { L.userData.t = Math.max(0, L.userData.t - dt); L.intensity = L.userData.t > 0 ? 30 * Math.min(1, L.userData.t / 0.07) : 0; }
   for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dt; const k = Math.min(1, f.t / f.life); f.up(f, k, dt); if (k >= 1 && !f.keep) { scene.remove(f.o); fx.splice(i, 1); } }
-  for (const l of lampLights) if (!l.dead) { const fl = 0.88 + Math.sin(game.t * 9 + l.ph) * 0.05 + Math.sin(game.t * 23 + l.ph * 2) * 0.04; l.L.intensity = l.base * fl; l.s.material.opacity = fl; }
+  for (const l of lampLights) if (!l.dead) { const fl = 0.88 + Math.sin(game.t * 9 + l.ph) * 0.05 + Math.sin(game.t * 23 + l.ph * 2) * 0.04; l.L.intensity = l.base * fl; l.s.material.opacity = fl; for (const q of l.pools) q.material.opacity = q.userData.op * fl; }
   for (const b of breakables) if (b.spark && b.alive) { b.spark.scale.setScalar(0.35 + 0.2 * Math.sin(game.t * 6)); b.spark.material.opacity = 0.5 + 0.5 * Math.sin(game.t * 6); }
   if (motes) { const a = motes.geometry.attributes.position; for (let i = 0; i < a.count; i++) { let y = a.getY(i) + Math.sin(game.t * 0.3 + i) * 0.0008 + 0.0004; if (y > 4.5) y = 0.2; a.setY(i, y); } a.needsUpdate = true; }
   // area flow: clear, then ride the rail to the next stop; after the last, the results card
