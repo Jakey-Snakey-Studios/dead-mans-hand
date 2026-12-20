@@ -43,6 +43,9 @@ const canvas = document.getElementById('c');
 /* arcade path by default: one straight render with the canvas's own MSAA, no post stack (it cost 3x the scene itself);
    ?post brings back bloom and the shader grade for capture on a strong GPU */
 const POST = Q.has('post');
+/* ?arcade: every model converted to one look, the Model 2 way: Gouraud (Lambert) shading, one small cleaned colour texture each,
+   no normal or shine maps, the same colour treatment for everything. ?arcade=flat adds faceted flat shading. */
+const ARCADE = Q.has('arcade'), ARCADE_FLAT = Q.get('arcade') === 'flat';
 const hurtEl = document.getElementById('hurt');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !POST, powerPreference: 'high-performance', preserveDrawingBuffer: MANUAL });
 /* resolution adapts to the device: start near 1 pixel per screen point, drop if frames run long, climb back if there is room */
@@ -993,6 +996,38 @@ function frame(now) {
   if (!MANUAL) { tick(dt); render(); adapt(dt); }
 }
 
+// ---------- arcade conversion ----------
+const lowTexCache = new Map(), arcMatCache = new Map();
+function lowTex(t, size) {
+  if (!t || !t.image) return t || null;
+  if (lowTexCache.has(t.uuid)) return lowTexCache.get(t.uuid);
+  const img = t.image, w = img.width || img.videoWidth, h = img.height || img.videoHeight; if (!w) return t;
+  const S = Math.min(size, w), c = document.createElement('canvas'); c.width = S; c.height = Math.max(1, Math.round(S * h / w));
+  const x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+  /* shrink in two steps so the blotchy noise averages out instead of aliasing */
+  const m = document.createElement('canvas'); m.width = Math.min(w, S * 2); m.height = Math.max(1, Math.round(m.width * h / w)); const mx = m.getContext('2d'); mx.imageSmoothingQuality = 'high'; mx.drawImage(img, 0, 0, m.width, m.height);
+  x.drawImage(m, 0, 0, c.width, c.height);
+  const d = x.getImageData(0, 0, c.width, c.height), a = d.data;
+  for (let i = 0; i < a.length; i += 4) {
+    let r = a[i], g = a[i + 1], b = a[i + 2]; const l = 0.3 * r + 0.59 * g + 0.11 * b;
+    r = l + (r - l) * 1.25; g = l + (g - l) * 1.25; b = l + (b - l) * 1.25;            /* richer colour */
+    r = (r - 128) * 1.08 + 128; g = (g - 128) * 1.08 + 128; b = (b - 128) * 1.08 + 128; /* a touch more contrast */
+    a[i] = Math.min(255, Math.max(0, r)); a[i + 1] = Math.min(255, Math.max(0, g)); a[i + 2] = Math.min(255, Math.max(0, b));
+  }
+  x.putImageData(d, 0, 0);
+  const n = new THREE.CanvasTexture(c); n.flipY = t.flipY; n.wrapS = t.wrapS; n.wrapT = t.wrapT; n.repeat.copy(t.repeat); n.offset.copy(t.offset); n.colorSpace = t.colorSpace; n.channel = t.channel; n.anisotropy = 4;
+  lowTexCache.set(t.uuid, n); return n;
+}
+function arcadeMat(m) {
+  if (!m || !m.isMeshStandardMaterial) return m;
+  if (arcMatCache.has(m.uuid)) return arcMatCache.get(m.uuid);
+  const tiled = m.map && (m.map.repeat.x > 1.5 || m.map.repeat.y > 1.5);
+  const n = new THREE.MeshLambertMaterial({ map: lowTex(m.map, tiled ? 256 : 96), color: m.color, emissive: m.emissive, emissiveMap: lowTex(m.emissiveMap, 128), emissiveIntensity: m.emissiveIntensity,
+    transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest, side: m.side, depthWrite: m.depthWrite, vertexColors: m.vertexColors, flatShading: ARCADE_FLAT, clippingPlanes: m.clippingPlanes, fog: m.fog });
+  n.userData = m.userData; arcMatCache.set(m.uuid, n); return n;
+}
+function arcadeize(root) { root.traverse(o => { if (!o.isMesh || !o.material) return; o.material = Array.isArray(o.material) ? o.material.map(arcadeMat) : arcadeMat(o.material); }); }
+
 // ---------- boot ----------
 async function boot() {
   resize(); addEventListener('resize', resize);
@@ -1003,6 +1038,10 @@ async function boot() {
   await Promise.all([dressRoom(), loadSfx(), ...jobs]);
   game.stats = newStats();
   hud.lives(); hud.score(); hud.cyl(); setAim(innerWidth / 2, innerHeight * 0.45);
+  if (ARCADE) { arcadeize(scene);
+    /* arcade lighting is bright and even: lift the fill so every man and prop reads, the way Model 2 games were lit */
+    scene.traverse(o => { if (o.isHemisphereLight) o.intensity *= 2.4; else if (o.isDirectionalLight) o.intensity *= 2.0; });
+    renderer.toneMappingExposure = 1.75; if (scene.fog) scene.fog.density *= 0.5; }
   scene.updateMatrixWorld(true);   // everything placed, so rays see it before the first frame renders
   // warm-up: one of every effect, and every man drawn once (textures only reach the GPU the first time something is drawn,
   // and every shader compiles on first use: either is a 150 ms stall mid-fight)
