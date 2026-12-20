@@ -39,6 +39,7 @@ body.touch.cover #cover{display:flex} body.touch #cross{display:none}
 #cover.on{background:#d4a940cc;color:var(--ink)}
 #load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#120d09;color:var(--gold);font:calc(var(--u) * 2.6)/1.2 Rye;z-index:5;transition:opacity .6s}
 #load small{font:600 calc(var(--u) * 1)/1 Zilla;letter-spacing:.2em;color:var(--bone);opacity:.7;margin-top:1em}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,#0000 55%,#0006 100%)} body.post #vig{display:none}
 #border{position:fixed;inset:0;border:14px solid #fff;pointer-events:none;display:none} body.sinden #border{display:block}
 #turn{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:#120d09;color:var(--gold);font:calc(var(--u) * 2.2)/1.2 Rye;z-index:6;text-align:center;padding:2em}
 #turn small{font:600 calc(var(--u) * 1)/1.4 Zilla;color:var(--bone);opacity:.8;margin-top:1em;letter-spacing:.05em}
@@ -55,7 +56,7 @@ body.touch.cover #cover{display:flex} body.touch #cross{display:none}
 </head><body>
 <div id="load">Dead Man's Hand<small>STYLE FRAME · LOADING</small></div>
 <div id="turn">Turn Your Phone<small>Gunfights Play Sideways</small></div>
-<canvas id="c"></canvas>
+<canvas id="c"></canvas><div id="vig"></div>
 <canvas id="rings"></canvas>
 <div id="hurt"></div>
 <div id="hud">
@@ -68,6 +69,7 @@ body.touch.cover #cover{display:flex} body.touch #cross{display:none}
   <div id="cover">COVER</div>
 </div>
 <svg id="cross" viewBox="-50 -50 100 100"><g fill="none" stroke="#EDE3CF" stroke-width="5"><circle r="30"/><path d="M0-46V-20M0 46V20M-46 0H-20M46 0H20"/></g><circle r="4" fill="#E8662E"/></svg>
+
 <div id="border"></div>
-<script type="module" src="main.js?v=0.2.1"></script>
+<script type="module" src="main.js?v=0.3.0"></script>
 </body></html>

@@ -21,6 +21,7 @@ const FAMILY = Q.has('family'), TOUCH = matchMedia('(pointer:coarse)').matches, 
 if (TOUCH) document.body.classList.add('touch');
 if (COVER) document.body.classList.add('cover');
 if (Q.has('sinden')) document.body.classList.add('sinden');
+if (Q.has('post')) document.body.classList.add('post');
 const A = '../assets/';
 const rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 const pick = a => a[(Math.random() * a.length) | 0];
@@ -39,10 +40,18 @@ const T = {
 
 // ---------- renderer, scene, camera ----------
 const canvas = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: MANUAL });
-const DPR = Math.min(devicePixelRatio, TOUCH ? 2 : 1.5);
+/* arcade path by default: one straight render with the canvas's own MSAA, no post stack (it cost 3x the scene itself);
+   ?post brings back bloom and the shader grade for capture on a strong GPU */
+const POST = Q.has('post');
+const hurtEl = document.getElementById('hurt');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !POST, powerPreference: 'high-performance', preserveDrawingBuffer: MANUAL });
+/* resolution adapts to the device: start near 1 pixel per screen point, drop if frames run long, climb back if there is room */
+const DPR_MAX = Math.min(devicePixelRatio, TOUCH ? 1.25 : 1.5);
+let DPR = DPR_MAX;
 renderer.setPixelRatio(DPR);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+/* the room never moves, so its shadows are drawn once at load, not every frame (they were 3/4 of the frame); the men get blob shadows */
+renderer.shadowMap.autoUpdate = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.4;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.localClippingEnabled = true;
@@ -84,7 +93,7 @@ composer.addPass(new OutputPass());
 
 function resize() {
   const w = innerWidth, h = innerHeight;
-  renderer.setSize(w, h, false); composer.setSize(w, h);
+  renderer.setPixelRatio(DPR); composer.setPixelRatio(DPR); renderer.setSize(w, h, false); composer.setSize(w, h);
   bloom.resolution.set(w / 2, h / 2);
   camera.aspect = w / h; camera.fov = w / h < 1.2 ? 66 : 52; camera.updateProjectionMatrix();
   rc.width = w * DPR; rc.height = h * DPR;
@@ -93,7 +102,9 @@ function resize() {
 // ---------- loading ----------
 const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder);
 const gcache = {}, tcache = {}, acache = {};
-const loadGLB = n => (gcache[n] ||= gl.loadAsync(`${A}models/${n}.glb`));
+/* arcade budget: props come from models/lo/, cut to a few thousand triangles each (the chairs alone were 80k) */
+const LO = new Set(['saloon_chair', 'poker_table', 'saloon_table', 'grandfather_clock', 'bottles', 'lantern', 'barrels', 'crates', 'wanted_board', 'lever_rifle', 'bar_counter']);
+const loadGLB = n => (gcache[n] ||= gl.loadAsync(`${A}models/${LO.has(n) ? 'lo/' : ''}${n}.glb`));
 const texL = new THREE.TextureLoader();
 function tex(n, srgb = true, rep = [1, 1]) {
   const t = texL.load(`${A}tex/${n}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep);
@@ -104,7 +115,7 @@ const animJSON = (file, kind) => (acache[file + kind] ||= fetch(`${A}anim/${file
 
 function prep(root, char) {
   root.traverse(o => {
-    if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true;
+    if (!o.isMesh) return; o.castShadow = !char; o.receiveShadow = true;
     const m = o.material; if (!m) return;
     if (m.transmission > 0) { o.material = new THREE.MeshStandardMaterial({ color: m.color, map: m.map, transparent: true, opacity: 0.62, roughness: 0.3, metalness: 0, depthWrite: false }); o.castShadow = false; }
     o.material.envMapIntensity = char ? 0.4 : 0.7;
@@ -191,7 +202,7 @@ function buildRoom() {
   const dx0 = x0 + door.a, dx1 = x0 + door.b;
   for (const [hx, sd] of [[dx0, 1], [dx1, -1]]) {
     const piv = new THREE.Group(); piv.position.set(hx, 0, z0 + 0.05);
-    const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.3, 0.05), batM); leaf.position.set(sd * 0.53, 1.35, 0); leaf.castShadow = true; piv.add(leaf);
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.3, 0.05), batM); leaf.position.set(sd * 0.53, 1.35, 0); piv.add(leaf);
     piv.rotation.y = sd * -0.12; scene.add(piv); doors.push({ piv, sd, open: 0 });
   }
   const night = new THREE.ShaderMaterial({ uniforms: {}, depthWrite: true,
@@ -265,14 +276,17 @@ async function dressRoom() {
 }
 function solidify(g) { g.traverse(o => { if (o.isMesh) solids.push(o); }); }
 let _glowTex;
+const blobMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0.55, map: (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); const g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, '#000f'); g.addColorStop(1, '#0000'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })() });
+const blobGeo = new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2);
 function glowMat(c) {
   if (!_glowTex) { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'); const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, '#fff'); gr.addColorStop(0.25, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); _glowTex = new THREE.CanvasTexture(cv); }
   return new THREE.SpriteMaterial({ map: _glowTex, color: c, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
 }
 function lamp(p, c) {
-  p.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(c); o.material.emissiveIntensity = 0.35; } });
+  p.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(c); o.material.emissiveIntensity = 0.8; } });
   const b = new THREE.Box3().setFromObject(p), ctr = b.getCenter(new THREE.Vector3());
-  const L = new THREE.PointLight(c, 4.5, 6, 2); L.position.copy(ctr); scene.add(L);
+  /* no light per lamp (21 lights ran on every pixel): the glow sprite and emissive carry it */
+  const L = { intensity: 0 };
   const s = new THREE.Sprite(glowMat(c)); s.position.copy(ctr); s.scale.setScalar(0.55); scene.add(s);
   lampLights.push({ L, s, base: 4.5, ph: Math.random() * 9, p });
 }
@@ -297,7 +311,7 @@ async function makeMan(file) {
   const hand = bones.RightHand; g.updateMatrixWorld(true); const ws = new THREE.Vector3(); hand.getWorldScale(ws);
   const holder = new THREE.Group(); holder.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z); holder.add(pivot); hand.add(holder);
   // his hidden key light lives in the scene, not inside him: hiding a light changes the light count and recompiles every material
-  const key = new THREE.PointLight(0xffd6a8, 0, 3.4, 1.5); scene.add(key);
+  const key = new THREE.Mesh(blobGeo, blobMat); key.renderOrder = 1; key.visible = false; scene.add(key);
   g.visible = false; scene.add(g);
   const m = { key, g, bones, mixer, act, gun: pivot, holder, muzzle, cur: null, name: CAST[file] || 'Lawman', file, state: 'off', alive: false, area: -1 };
   men.push(m); return m;
@@ -421,7 +435,7 @@ function updateEnemy(e, dt) {
       break;
   }
   e.mixer.update(dt);
-  e.key.position.set(0.3, 2.0, 1.1).applyMatrix4(e.g.matrixWorld); e.key.intensity = e.g.visible ? 5 : 0;
+  e.key.position.set(e.g.position.x, (e.w.y || 0) + 0.015, e.g.position.z); e.key.visible = e.g.visible;
   const aimW = e.state === 'aim' ? 1 : e.state === 'recover' || e.state === 'settle' ? 0.6 : 0;
   e.aimW = lerp(e.aimW || 0, aimW, Math.min(1, dt * 10)); aimGun(e, e.aimW);
 }
@@ -578,7 +592,7 @@ const fx = [];
 function addFx(o, life, up) { scene.add(o); fx.push({ o, t: 0, life, up }); }
 function sprite(texName, color, blend = THREE.NormalBlending, op = 1) { return new THREE.Sprite(new THREE.SpriteMaterial({ map: fxTex(texName), color, blending: blend, depthWrite: false, transparent: true, opacity: op })); }
 // flash lights are a fixed pool that stays in the scene: adding a light changes the light count and recompiles every material (a 150 ms hitch)
-const flashPool = [0, 1].map(() => { const L = new THREE.PointLight(0xffb060, 0, 7, 2); L.userData.t = 0; return L; });
+const flashPool = [0].map(() => { const L = new THREE.PointLight(0xffb060, 0, 7, 2); L.userData.t = 0; return L; });
 let flashI = 0;
 function muzzleFlash(p, s) {
   const sp = sprite('muzzle_04', 0xffd29a, THREE.AdditiveBlending); sp.position.copy(p); sp.scale.setScalar(s); sp.material.rotation = Math.random() * 6;
@@ -857,18 +871,28 @@ function tick(dtReal) {
   camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
   game.hurt = Math.max(0, (game.hurt || 0) - dtReal * 1.6); grade.uniforms.hurt.value = game.hurt;
   grade.uniforms.slow.value = 1 - game.slow;
+  if (!POST) { const sl = Math.max(0, 1 - game.slow); hurtEl.style.opacity = game.hurt.toFixed(3); canvas.style.filter = sl > 0.02 ? `sepia(${(sl * 0.45).toFixed(2)}) saturate(${(1 - sl * 0.4).toFixed(2)})` : ''; }
 }
-function render() { composer.render(); drawRings(); }
+function render() { headlight.position.copy(camera.position).add(_hl.set(0.3, 0.6, 0).applyQuaternion(camera.quaternion)); if (POST) composer.render(); else renderer.render(scene, camera); drawRings(); }
+/* one soft light from the player's side lights every man who faces the camera (it replaces a light per man) */
+const headlight = new THREE.PointLight(0xffd6a8, 14, 16, 1.4); const _hl = new THREE.Vector3();
+const perf = { ema: 1 / 60, t: 0 };
+function adapt(dt) {
+  perf.ema += (Math.min(dt, 0.1) - perf.ema) * 0.05; perf.t += dt; if (perf.t < 1.5) return;
+  let n = DPR; if (perf.ema > 0.0225 && DPR > 0.6) n = Math.max(0.6, DPR - 0.15); else if (perf.ema < 0.0135 && DPR < DPR_MAX) n = Math.min(DPR_MAX, DPR + 0.1);
+  if (n !== DPR) { DPR = n; resize(); perf.t = 0; } else perf.t = 1;
+}
 function frame(now) {
   requestAnimationFrame(frame);
+  if (now - last < 12.5) return;   /* hold about 60 fps on 120 Hz+ screens */
   const dt = (now - last) / 1000; last = now;
-  if (!MANUAL) { tick(dt); render(); }
+  if (!MANUAL) { tick(dt); render(); adapt(dt); }
 }
 
 // ---------- boot ----------
 async function boot() {
   resize(); addEventListener('resize', resize);
-  buildRoom(); makeMotes(); for (const L of flashPool) scene.add(L);
+  buildRoom(); makeMotes(); for (const L of flashPool) scene.add(L); scene.add(headlight);
   // the pool: as many of each man as any one area needs
   const need = {}; for (const a of AREAS) { const c = {}; for (const w of a.wave) c[w.file] = (c[w.file] || 0) + 1; for (const f in c) need[f] = Math.max(need[f] || 0, c[f]); }
   const jobs = []; for (const f in need) for (let i = 0; i < need[f]; i++) jobs.push(makeMan(f));
@@ -884,9 +908,10 @@ async function boot() {
     const st = new THREE.Mesh(stickGeo, stickM); st.position.copy(p); addFx(st, 1, () => {}); }
   men.forEach((e, i) => { e.g.visible = true; e.g.position.set(-3 + i * 0.8, 0, -5); });
   camera.position.copy(view.pos); camera.lookAt(view.look); camera.updateMatrixWorld();
-  renderer.compile(scene, camera); composer.render();
+  renderer.compile(scene, camera); if (POST) composer.render(); else renderer.render(scene, camera);
   for (const f of fx) scene.remove(f.o); fx.length = 0;
   men.forEach(e => { e.g.visible = false; });
+  renderer.shadowMap.needsUpdate = true;   /* draw the room's shadows once, now that it is all placed */
   startArea(0);
   $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 700);
   window.__dm = { solids, breakables, sticks, tick, render, game, player, men, enemies: men, aim, setAim, shoot, reload, camera, renderer, AREAS, restart, ready: true };
