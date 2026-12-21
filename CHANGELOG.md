@@ -1,5 +1,8 @@
 # Dead Man's Hand Changelog
 
+## Main Game Swap — 2026-12-21
+The light-gun shooter is now the main Dead Man's Hand: the game's own link and the Showcase card open it. The old squad-tactics game (0.9.1, The Dry Creek Bank Job) is unchanged and still playable at /dead-mans-hand/classic/.
+
 ## Overhaul Prototype (proto/) 0.15.2 — 2026-12-21 · Bigger Targets
 Lock-on rings and targets are bigger and easier to read on a 1080p PC screen. The camera sits a little tighter (field of view 52 to 47), so men stand larger in the frame. The rings are larger with heavier lines that scale with the screen, and close men's rings are capped so they stay on screen. The dynamite marker is larger, and so is the crosshair. Far men keep a fair hit area: the body never counts as smaller than about 2% of the screen height.
 
