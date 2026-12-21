@@ -1,5 +1,8 @@
 # Dead Man's Hand Changelog
 
+## Overhaul Prototype (proto/) 0.15.2 — 2026-12-21 · Bigger Targets
+Lock-on rings and targets are bigger and easier to read on a 1080p PC screen. The camera sits a little tighter (field of view 52 to 47), so men stand larger in the frame. The rings are larger with heavier lines that scale with the screen, and close men's rings are capped so they stay on screen. The dynamite marker is larger, and so is the crosshair. Far men keep a fair hit area: the body never counts as smaller than about 2% of the screen height.
+
 ## Overhaul Prototype (proto/) 0.15.1 — 2026-12-20 · Review 3 Fixes
 Men no longer run or walk in place: each run and walk animation now plays at the speed the man really covers ground, so feet stop sliding. The saloon ambush starts once the camera has stopped, so he no longer runs behind the post mid-swing. On Main Street the men who rise by the crates stand beside the stack instead of inside it, and the runner no longer passes behind the crates and through them. Open street doors show a dim lamp-lit room instead of a black hole, and the bank door sits in front of the building's own frame, so the light band at the top is gone. Townsfolk lanes and one rising man moved so nobody walks through anybody.
 

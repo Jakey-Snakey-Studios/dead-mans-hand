@@ -15,7 +15,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-const VERSION = '0.15.1';
+const VERSION = '0.15.2';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -115,7 +115,7 @@ function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setPixelRatio(DPR); composer.setPixelRatio(DPR); renderer.setSize(w, h, false); composer.setSize(w, h);
   bloom.resolution.set(w / 2, h / 2);
-  camera.aspect = w / h; camera.fov = w / h < 1.2 ? 66 : 52; camera.updateProjectionMatrix();
+  camera.aspect = w / h; camera.fov = w / h < 1.2 ? 66 : 47; camera.updateProjectionMatrix();
   rc.width = w * DPR; rc.height = h * DPR;
 }
 
@@ -839,6 +839,8 @@ function resolveShot(r) {
       else { const b = e.bones[bone]; if (!b) continue; b.getWorldPosition(_s.center); _s.center.y += up; }
       /* generous hit areas (Jacob: easier to hit); the hat stays close so it doesn't steal headshots */
       _s.radius = rad * (zone === 'hat' ? 1.1 : 1.3) * (TOUCH ? 1.3 : 1) * MODES[MODE].hit;
+      /* far men keep a fair on-screen size: body zones never smaller than about 2.2% of the screen height */
+      if (zone === 'chest' || zone === 'body' || zone === 'head') _s.radius = Math.max(_s.radius, _s.center.distanceTo(r.origin) * Math.tan(camera.fov * Math.PI / 360) * 2 * 0.022 * (zone === 'head' ? 0.7 : 1));
       const p = r.intersectSphere(_s, new THREE.Vector3()); if (p) consider(p.distanceTo(r.origin) - (zone === 'gun' || zone === 'hand' || zone === 'hat' ? 0.15 : 0), { enemy: e, zone: zone === 'hand' ? 'gun' : zone, point: p });
     }
   }
@@ -1025,7 +1027,7 @@ function popup(x, y, text, cls = '') { const d = document.createElement('div'); 
 const pops = [];
 // Virtua Cop lock-on rings: a ring closing in on the man who is about to fire, green to yellow to red
 function drawRings() {
-  const w = rc.width, h = rc.height, k = DPR; rx.clearRect(0, 0, w, h);
+  const w = rc.width, h = rc.height, k = Math.max(DPR, h / 540); rx.clearRect(0, 0, w, h);   /* line weights grow with the screen (Jacob: rings too small at 1080p) */
   /* measured: zooms in from huge (0.15 s), sized to the man, cyan > green > yellow-green > yellow > orange > red and he fires; cyan on the body after a hit */
   const COLS = ['#45d8ff', '#4fd35a', '#a6dc3c', '#f2d03b', '#ff9a2a', '#ff3b2a'], STOPS = [0.07, 0.3, 0.55, 0.78, 0.92, 1.01];
   for (const e of men) {
@@ -1034,11 +1036,11 @@ function drawRings() {
     const c = e.bones.Spine02.getWorldPosition(new THREE.Vector3()).project(camera); if (c.z > 1) continue;
     const hd = e.bones.Head.getWorldPosition(new THREE.Vector3()).project(camera), ft = e.g.position.clone().project(camera);
     const x = (c.x * 0.5 + 0.5) * w, y = (-c.y * 0.5 + 0.5) * h, tall = Math.abs(hd.y - ft.y) * 0.5 * h;
-    let R = Math.max(tall * 0.62, Math.min(w, h) * 0.05), p = aiming ? clamp(e.ring, 0, 1) : 0;
+    let R = clamp(tall * 0.8, Math.min(w, h) * 0.09, Math.min(w, h) * 0.2), p = aiming ? clamp(e.ring, 0, 1) : 0;
     if (aiming && e.t < 0.15) R *= lerp(5, 1, sstep(e.t / 0.15));
     const col = aiming ? COLS[STOPS.findIndex(s => p < s)] : COLS[0];
     rx.shadowColor = '#000'; rx.shadowBlur = 4 * k; rx.strokeStyle = col;
-    rx.lineWidth = 3 * k; rx.beginPath(); rx.arc(x, y, R, 0, Math.PI * 2); rx.stroke();
+    rx.lineWidth = 3.5 * k; rx.beginPath(); rx.arc(x, y, R, 0, Math.PI * 2); rx.stroke();
     rx.lineWidth = 1.5 * k; rx.beginPath(); rx.arc(x, y, R * 0.9, 0, Math.PI * 2); rx.stroke();
     for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; rx.beginPath(); rx.moveTo(x + Math.cos(a) * R * 0.86, y + Math.sin(a) * R * 0.86); rx.lineTo(x + Math.cos(a) * R * 1.04, y + Math.sin(a) * R * 1.04); rx.stroke(); }
     if (aiming && p > 0.55) {   /* the closing spikes on the diagonals */
@@ -1047,7 +1049,7 @@ function drawRings() {
     }
   }
   // a lit stick of dynamite gets a flashing marker: shoot it
-  for (const s of sticks) { if (!s.alive) continue; const c = s.m.position.clone().project(camera); if (c.z > 1) continue; const x = (c.x * 0.5 + 0.5) * w, y = (-c.y * 0.5 + 0.5) * h; rx.strokeStyle = (game.t * 12 | 0) % 2 ? '#ff3b2a' : '#ffd34d'; rx.lineWidth = 4 * k; rx.beginPath(); rx.arc(x, y, 22 * k, 0, Math.PI * 2); rx.stroke(); }
+  for (const s of sticks) { if (!s.alive) continue; const c = s.m.position.clone().project(camera); if (c.z > 1) continue; const x = (c.x * 0.5 + 0.5) * w, y = (-c.y * 0.5 + 0.5) * h; rx.strokeStyle = (game.t * 12 | 0) % 2 ? '#ff3b2a' : '#ffd34d'; rx.lineWidth = 4 * k; rx.beginPath(); rx.arc(x, y, Math.min(w, h) * 0.045, 0, Math.PI * 2); rx.stroke(); }
 }
 
 // ---------- input: light gun / mouse (absolute pointer, never pointer lock), touch, keyboard ----------
