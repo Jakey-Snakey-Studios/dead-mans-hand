@@ -1,5 +1,16 @@
 # Dead Man's Hand Changelog
 
+## 0.16.0 — 2026-12-21 · Review 4 Fixes
+Jacob: "door texture collision with building, npc runners are broken and run too fast and flash in place, some npcs still appear out of nowhere, need to get more creative with the spawns and run ins. you can add more things for npcs to hide behind. we just changed the white flash with an impact mark on hit, do that here like we are doing it in steel badge." Plus: "do a hard pass on the assets and environment."
+- Street doors: each building already has its own door frame, and the painted casing we had laid over it fought that frame (the pale band over the bank door, flickering edges). The casings are gone. Each door is measured to its building's real opening and sits inside it. The bank, which had a door too short for a man and a broken transom pane above it, is 15% larger, and its door now takes in the transom.
+- Nobody appears out of nowhere. An automated check runs a whole stage and flags any man who is visible on the frame he appears, any man who jumps position, and any man who vanishes in view; it now finds none. The fixes: men walk in along the porch and through the batwings instead of popping up in the doorway; the window gunman comes up from under the sill and smashes the pane; risers and dynamite throwers crouch fully behind cover; the man pool is large enough that nobody still on screen (a body blinking out, a townswoman running off) is pulled into the next area; and a man with no clear shot steps into the open instead of vanishing.
+- New run-ins: a gunman comes over the sheriff's office roof, down the slope and leaps to the street; a man walks out of the bank with a lit stick of dynamite; men run in off the street and out of the saloon's side door.
+- More cover: two new crate stacks on Main Street, and crates and barrels in the saloon, each placed so the man behind it is hidden until he rises.
+- Townsfolk runners: they jog at 2.5 m/s (was 3.2) with their run played at the speed they cover ground, turn the way they run from the first frame, and come and go off screen (the townswoman runs in off the street through the batwings and out the side door). The bank runner, who passed 3 m from the camera and crossed the screen in 1 s, is gone.
+- Hits: the white body flash is gone. Every hit throws an arcade hit spark like Steel Badge's: a jagged yellow-white starburst with orange spikes, sized to read at any distance, a warm halo, hot sparks and a little blood mist.
+- Asset pass: on PC, buildings and street props load their 1024 px textures (were 512 px) so brick, planks and signs stay sharp. The street dirt lost its red blotches (the colour boost no longer applies to tiled ground and walls).
+- Checked at 1920x1080 in headless Edge on the RTX 4060 (muted): stills and frame strips of each fix, the full-stage pop-in check, frame times under 7 ms. Not yet watched in real-time motion by a person.
+
 ## Back To Showcase — 2026-12-21
 The shooter's title screen has the studio's Back To Showcase button in the top-right corner, like every other game. Pressing it doesn't fire a shot, and it hides once you're playing.
 

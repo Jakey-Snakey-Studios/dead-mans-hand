@@ -31,6 +31,8 @@ Polish means (Jacob, Dec 12 15:52): check textures for breaks and lighting; chec
 - [ ] M2 Vertical Slice: Saloon Standoff, 3 chapters, branch, boss, duel, title and rank screens, Easy/Normal/Hard, replaces the live game as 1.0.0
 
 ## P1 (Fix Now)
+- [x] (0.16.0) Review 4 (21 Dec 2026): street doors fitted inside each building's own frame (no casing clash, bank scaled up for a full-height door); no man appears, jumps or vanishes in view (automated full-stage check); roof-leap, dynamite-from-the-doorway and run-in entrances; more cover in the saloon and street; townsfolk jog at a matched pace; Steel Badge's arcade hit spark replaces the white flash; HD textures on PC and clean street dirt
+- [ ] Review 4 follow-ups: a mounted rider and a man out of the stagecoach need a rigged horse and a coach door (none in the library); the rooftop man is small on screen until he leaps; the bank's upper windows could take a window gunman like the saloon's
 - [x] proto 0.15.0: Pinkerton (bad Mixamo rig) replaced by the Heavy in every wave.
 - [ ] proto 0.14.0 grips: the Heavy's revolver handle sits outside his fist in close-ups; tune his grip. The Pinkerton's hand mesh has fused fingers (Mixamo finds only thumb and index), so his whole hand curls as a mitten. Rebuild tools: tools/mixamo/ (export_for_mixamo.py, build_outlaw.py), sources in Game Assets/Models/People/DMH Outlaws/.
 - [x] Round pressure: reinforcements every 3 rounds from round 4, a countdown on the turn bar, and Ride Out at the horses (0.6.16) — Dec 13, Jacob ("Reinforcements")
