@@ -1,5 +1,11 @@
 # Dead Man's Hand Changelog
 
+## 0.17.2 — 2026-12-22 · Bank Vault Polish (Test Page Only)
+Jacob: "Nice flow and design. make a graphics and gameplay pass on it to polish and keep going"
+- Graphics: the counter front is a deep mahogany instead of red; four wall lamps and a glow on the pressed-tin ceiling warm the lobby; a woven rug in the back office; the chandelier hangs over the lobby floor.
+- Gameplay: more to shoot. The oil lamps on the counter and the four wall lamps go dark when shot, the clock over the vault shatters, and the frosted windows break out to the night street. A Winchester lies on the coin crates and a doctor's tonic on the gold in the strongroom.
+- Rechecked after the changes: every route clear, every end spot inside the frame, the pop-in audit clean, and a 60 fps recording with no snaps, flicker or off-screen shooters.
+
 ## 0.16.4 — 2026-12-22 · Your Crosshair On The Menu
 Jacob: "i cant see the mouse on the menu". The game hides the system pointer and draws its own crosshair, but on the title screen the demo bot playing behind it was driving that crosshair, so your mouse had nothing to show. Now the crosshair follows your mouse on the menu (the bot aims unseen), the Easy or Normal plaque you point at lights up, and shooting it starts the game with your aim where you clicked. Same fix on the test page (0.17.1).
 

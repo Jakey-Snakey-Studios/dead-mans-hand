@@ -15,7 +15,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-const VERSION = '0.17.1';
+const VERSION = '0.17.2';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -457,7 +457,7 @@ function uvBox(w, h, d, s) {
 function buildBank() {
   const { x0, x1, z1, zc, zv, zs, sx, h, hs } = BANK;
   const M = (n, color, rough = 0.85, extra = {}) => { const m = new THREE.MeshStandardMaterial({ map: tex(n + '_col'), normalMap: tex(n + '_nrm', false), roughnessMap: tex(n + '_rgh', false), color, roughness: rough, ...extra }); m.userData.tiled = true; return m; };
-  const floorM = M('bank_floor', 0xd8d0c4, 0.6), panelM = M('bank_panel', 0x84705c, 0.7), plasterM = M('bank_wall', 0xe8dcb4, 0.95),
+  const floorM = M('bank_floor', 0xd8d0c4, 0.6), panelM = M('bank_panel', 0x7e7f74, 0.7)   /* a cool multiply takes the red out of the mahogany */, plasterM = M('bank_wall', 0xe8dcb4, 0.95),
     stoneM = M('vault_wall', 0x9a8f84, 0.95), sfloorM = M('vault_floor', 0x8c857c, 0.9), steelM = new THREE.MeshStandardMaterial({ color: 0x34423c, roughness: 0.35, metalness: 0.6 });   /* a vault door is painted steel, dark green, with brass trim */
   const trimM = new THREE.MeshStandardMaterial({ color: 0x3a2314, roughness: 0.5 }), brassM = new THREE.MeshStandardMaterial({ color: 0xc09a48, roughness: 0.3, metalness: 0.85 });
   const tinM = new THREE.MeshStandardMaterial({ map: tex('tin_col', true, [6, 8]), color: 0xb8b0a0, roughness: 0.5, metalness: 0.3 }); tinM.userData.tiled = true;
@@ -484,8 +484,11 @@ function buildBank() {
   wall('z', x0, zv, z1, [{ a: -4.3, b: -2.0, top: 2.75 }]);
   wall('z', x1, zv, z1, [{ a: -2.7, b: -1.1, top: 3.3, sill: 1.2 }, { a: -6.1, b: -4.5, top: 3.3, sill: 1.2 }]);
   const frostM = new THREE.MeshStandardMaterial({ color: 0x0a0c10, emissive: 0x5d7398, emissiveIntensity: 0.55, roughness: 0.2 });
+  const nightM = new THREE.MeshBasicMaterial({ color: 0x101a2c, fog: false });
   for (const [a, b] of [[-2.7, -1.1], [-6.1, -4.5]]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(b - a, 2.1), frostM); p.rotation.y = -Math.PI / 2; p.position.set(BX + x1 + 0.02, 2.25, (a + b) / 2); scene.add(p);
-    box(0.06, 2.1, 0.05, trimM, x1 - 0.02, 2.25, (a + b) / 2, 1, false); box(0.06, 0.05, b - a, trimM, x1 - 0.02, 2.25, (a + b) / 2, 1, false); }
+    const bars = new THREE.Group(); for (const [w, hh, d] of [[0.06, 2.1, 0.05], [0.06, 0.05, b - a]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), trimM); bars.add(m); } bars.position.set(BX + x1 - 0.02, 2.25, (a + b) / 2); scene.add(bars);
+    const night = new THREE.Mesh(new THREE.PlaneGeometry(b - a + 0.4, 2.6), nightM); night.rotation.y = -Math.PI / 2; night.position.set(BX + x1 + 0.5, 2.25, (a + b) / 2); scene.add(night);   /* the street at night, seen once the pane is shot out */
+    breakables.push({ g: p, extra: bars, kind: 'pane', alive: true, box: new THREE.Box3().setFromObject(p).expandByScalar(0.03) }); }
   /* the side hall beyond the arch: dark, so a man walking in from it comes out of the shadows */
   const hallM = new THREE.MeshStandardMaterial({ color: 0x2a2018, roughness: 0.9 });
   box(0.2, 3, 6.6, hallM, x0 - 2.6, 1.5, -4.75); box(2.6, 3, 0.2, hallM, x0 - 1.3, 1.5, -1.55); box(2.6, 3, 0.2, hallM, x0 - 1.3, 1.5, -8.05); box(2.6, 0.2, 6.6, hallM, x0 - 1.3, 3.0, -4.75, 1, false);
@@ -539,33 +542,42 @@ function buildBank() {
   /* office doors either side of the vault, in the wall men come out of */
   const offM = new THREE.MeshStandardMaterial({ map: tex('sal_panel_col', true, [0.7, 1.4]), color: 0x5e4030, roughness: 0.7 });
   for (const cx of [-4.6, 4.6]) addDoor(BX + cx, 0, 2.3, 1.0, zv + T / 2 + 0.01, offM);
-  lightPool(new THREE.Vector3(BX, 0, -2.2), UP, 3.6, 0xffc888, 0.25); lightPool(new THREE.Vector3(BX, 0, -10.4), UP, 3.2, 0xffc888, 0.22); lightPool(new THREE.Vector3(BX, 0, -17.2), UP, 2.2, 0xffa860, 0.3);
+  lightPool(new THREE.Vector3(BX, 0, -5.2), UP, 3.6, 0xffc888, 0.25); lightPool(new THREE.Vector3(BX, h - 0.01, -5.2), UP.clone().negate(), 1.8, 0xffd29a, 0.3); lightPool(new THREE.Vector3(BX, h - 0.01, -10.4), UP.clone().negate(), 1.6, 0xffd29a, 0.28);
+  { const rugM = new THREE.MeshStandardMaterial({ map: tex('bank_rug_col', true, [1.3, 0.9]), color: 0xb86a50, roughness: 0.95 }); rugM.userData.tiled = true;
+    const edge = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 2.5), new THREE.MeshStandardMaterial({ color: 0x3a1c12, roughness: 0.95 })); edge.rotation.set(-Math.PI / 2, 0, 0.08); edge.position.set(BX - 0.4, 0.004, -10.2); edge.receiveShadow = true; scene.add(edge);
+    const rug = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2.2), rugM); rug.rotation.set(-Math.PI / 2, 0, 0.08); rug.position.set(BX - 0.4, 0.007, -10.2); rug.receiveShadow = true; scene.add(rug); } lightPool(new THREE.Vector3(BX, 0, -10.4), UP, 3.2, 0xffc888, 0.22); lightPool(new THREE.Vector3(BX, 0, -17.2), UP, 2.2, 0xffa860, 0.3);
 }
 async function dressBank() {
   const P = (n, o) => [n, { ...o, x: BX + o.x }];
   const LAY = [
-    P('chandelier', { h: 1.2, x: 0, z: -2.2, y: BANK.h - 1.2, lamp: 0xffc888, floorY: -9 }), P('chandelier', { h: 1.1, x: 0, z: -10.4, y: BANK.h - 1.1, lamp: 0xffc888, floorY: -9 }),
+    P('chandelier', { h: 1.2, x: 0, z: -5.2, y: BANK.h - 1.2, lamp: 0xffc888, floorY: -9 }), P('chandelier', { h: 1.1, x: 0, z: -10.4, y: BANK.h - 1.1, lamp: 0xffc888, floorY: -9 }),
     P('cash_register', { h: 0.38, x: -4.14, z: -6.95, y: 1.08, ry: Math.PI }), P('cash_register', { h: 0.38, x: -1.44, z: -6.95, y: 1.08, ry: Math.PI }), P('cash_register', { h: 0.38, x: 2.54, z: -6.95, y: 1.08, ry: Math.PI }),
-    P('oil_lamp', { h: 0.5, x: -2.15, z: -6.75, y: 1.08, lamp: 0xffb060, floorY: 1.08 }), P('oil_lamp', { h: 0.5, x: 0.55, z: -6.75, y: 1.08, lamp: 0xffb060, floorY: 1.08 }),
+    P('oil_lamp', { h: 0.5, x: -2.15, z: -6.75, y: 1.08, lamp: 0xffb060, floorY: 1.08, brk: 'lamp' }), P('oil_lamp', { h: 0.5, x: 0.55, z: -6.75, y: 1.08, lamp: 0xffb060, floorY: 1.08, brk: 'lamp' }),
+    P('lantern', { h: 0.42, x: -5.8, z: -7.3, y: 2.2, lamp: 0xff9a40, ry: Math.PI / 2, brk: 'lamp' }), P('lantern', { h: 0.42, x: 5.8, z: -3.6, y: 2.2, lamp: 0xff9a40, ry: -Math.PI / 2, brk: 'lamp' }),
+    P('lantern', { h: 0.42, x: -5.8, z: -9.0, y: 2.2, lamp: 0xff9a40, ry: Math.PI / 2, brk: 'lamp' }), P('lantern', { h: 0.42, x: 5.8, z: -8.0, y: 2.2, lamp: 0xff9a40, ry: -Math.PI / 2, brk: 'lamp' }),   /* wall lamps: warm pools down the side walls, and every one can be shot out */
     /* lobby: a tall writing desk to hide behind, benches, the clock */
     P('bank_desk', { h: 1.0, len: 1.6, depth: 0.7, x: 5.4, z: -2.4, ry: -Math.PI / 2, tint: 0x8a6a50 }),
     P('bench', { h: 0.9, x: -5.5, z: -0.6, ry: Math.PI / 2 }), P('bench', { h: 0.9, x: -5.5, z: -5.4, ry: Math.PI / 2 }),
-    P('grandfather_clock', { h: 2.3, x: 5.62, z: 0.8, ry: -Math.PI / 2 }), P('wall_clock', { size: 0.75, x: 0, z: BANK.zv + 0.2, y: 4.45 }),
+    P('grandfather_clock', { h: 2.3, x: 5.62, z: 0.8, ry: -Math.PI / 2 }), P('wall_clock', { size: 0.75, x: 0, z: BANK.zv + 0.2, y: 4.45, brk: 'glass' }),
     P('wanted_board', { h: 1.1, x: -5.82, z: -5.6, y: 1.55, ry: Math.PI / 2 }),
     /* back office: two heavy desks men duck behind, cabinets on the walls */
     P('bank_desk', { h: 0.95, len: 1.9, depth: 0.85, x: -5.3, z: -8.6, ry: Math.PI / 2, tint: 0x8a6a50 }), P('bank_desk', { h: 0.95, len: 1.2, depth: 0.8, x: -3.6, z: -13.9, ry: 0, tint: 0x8a6a50 }),
     /* coin crates waiting for the Wells Fargo wagon: 1.35 m, tall enough that a crouched man is fully hidden */
-    P('crates', { h: 1.35, len: 1.6, x: -2.0, z: -12.0, ry: 0.1 }), P('crates', { h: 1.35, x: 2.2, z: -11.3, ry: -0.15 }),
+    P('crates', { h: 1.35, len: 1.6, x: -2.0, z: -12.0, ry: 0.1 }), P('lever_rifle', { size: 1.0, x: -2.0, z: -11.9, y: 1.37, ry: 0.4, brk: 'rifle' }),   /* a Winchester on the coin crates */ P('crates', { h: 1.35, x: 2.2, z: -11.3, ry: -0.15 }),
     P('gothic_cabinet', { h: 2.3, x: -5.45, z: -11.0, ry: Math.PI / 2 }), P('vintage_cabinet', { h: 2.1, x: 5.6, z: -10.2, ry: -Math.PI / 2 }),
     P('drawer_cabinet', { h: 1.6, x: -5.5, z: -13.0, ry: Math.PI / 2 }), P('drawer_cabinet', { h: 1.6, x: 5.55, z: -13.7, ry: -Math.PI / 2 }),
     P('strongbox', { h: 0.4, x: -5.3, z: -8.9, y: 0.95, ry: 1.4 }),
     /* the strongroom: crates of gold in front of the gate, the safe and more gold behind it, a lamp on the wall */
-    P('crates', { h: 1.35, x: 1.5, z: -17.9, ry: 0.2 }), P('gold_crate', { h: 0.3, x: -2.2, z: -18.6, ry: 0.1 }), P('gold_crate', { h: 0.3, x: -2.2, z: -18.6, y: 0.3, ry: -0.05 }),
+    P('crates', { h: 1.35, x: 1.5, z: -17.9, ry: 0.2 }), P('gold_crate', { h: 0.3, x: -2.2, z: -18.6, ry: 0.1 }), P('gold_crate', { h: 0.3, x: -2.2, z: -18.6, y: 0.3, ry: -0.05 }), P('bottles', { h: 0.22, x: -2.0, z: -18.5, y: 0.6, ry: 0.4, brk: 'life', tint: 0x6fd08a }),   /* a doctor's tonic on the gold */
     P('iron_gate', { h: 2.9, x: 0, z: -19.3 }),
     P('vault_door', { h: 1.1, x: -1.9, z: -20.3, ry: 0.3 }), P('strongbox', { h: 0.55, x: 1.9, z: -20.65, ry: -0.2 }), P('gold_crate', { h: 0.3, x: -0.3, z: -20.45, ry: 0 }),
     P('lantern', { h: 0.4, x: -3.3, z: -16.4, y: 2.1, lamp: 0xff9a40, floorY: 0, ry: Math.PI / 2 }), P('lantern', { h: 0.4, x: 3.3, z: -16.4, y: 2.1, lamp: 0xff9a40, floorY: 0, ry: -Math.PI / 2 }),
   ];
-  for (const [n, o] of LAY) { const p = await place(n, o); if (o.tint) p.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.color = new THREE.Color(o.tint); } }); if (o.lamp) lamp(p, o.lamp, o.floorY === -9 ? 0 : o.floorY || 0); if (n !== 'iron_gate' && n !== 'chandelier' && n !== 'oil_lamp' && n !== 'lantern') solidify(p); }
+  for (const [n, o] of LAY) { const p = await place(n, o); if (o.tint) p.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.color = new THREE.Color(o.tint); } }); if (o.lamp) lamp(p, o.lamp, o.floorY === -9 ? 0 : o.floorY || 0);
+    if (o.brk) { const b = { g: p, kind: o.brk, alive: true, box: new THREE.Box3().setFromObject(p) };
+      if (o.brk === 'rifle' || o.brk === 'life') { b.box.expandByScalar(0.08); const sp = new THREE.Sprite(glowMat(o.brk === 'life' ? 0x8fffb0 : 0xffd27a)); sp.position.copy(b.box.getCenter(new THREE.Vector3())); sp.scale.setScalar(0.5); scene.add(sp); b.spark = sp; }
+      breakables.push(b); }
+    else if (n !== 'iron_gate' && n !== 'chandelier' && n !== 'oil_lamp' && n !== 'lantern') solidify(p); }
 }
 
 /* the three stops inside, in the bank's own coordinates (x across the lobby, z toward the front doors) */
