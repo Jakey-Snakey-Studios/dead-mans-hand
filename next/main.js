@@ -15,7 +15,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-const VERSION = '0.18.0';
+const VERSION = '0.18.1';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -653,7 +653,7 @@ function updateBank(dt, dtReal) {
     if (LIT.key.position.distanceTo(w.key) < 0.01 && LIT.fill.position.distanceTo(w.fill) < 0.01) LIT.want = null; }
 }
 
-/* ---------- 0.18.0 (next): Stage 3, the Train Robbery, at the Ten Mile water stop ----------
+/* ---------- 0.18.0 (next): Stage 3, The 4:10 Express (Jacob named it), held up at the Ten Mile water stop ----------
    The express is held at a desert water tank at night. A closed set of its own, 150 m east of Main Street under its own sky
    (the dome writes depth, so nothing of the town or the bank shows past it). Three stops: on the ground beside the train, inside the
    express car (its own closed set behind the camera, reached through a dip to black), and up on the express car roof looking down the
@@ -748,7 +748,7 @@ function trainArea(A) { const o = { ...A, pos: tw(A.pos), look: tw(A.look), drif
   for (const k of ['key', 'fillAt']) if (A[k]) o[k] = tw(A[k]); if (A.rim) o.rim = A.rim.map(tw); if (A.cut) o.cut = { ...A.cut, door: A.cut.door, doorLook: A.cut.doorLook }; return o; }
 const TI = TRAIN.iz, TR = 4.09;   /* the express car's roof walk (measured) */   /* the express car's roof walk */
 const TRAIN_AREAS = [
-  trainArea({ name: 'The Water Stop', stage: 'Train Robbery', stageNo: 3, cut: { door: [BX + 0.1, 1.64, -17.2], doorLook: [BX, 1.5, -20] },
+  trainArea({ name: 'The Water Stop', stage: 'The 4:10 Express', stageNo: 3, cut: { door: [BX + 0.1, 1.64, -17.2], doorLook: [BX, 1.5, -20] },
     pos: [4.0, 1.64, 2.0], look: [3.6, 2.1, -9.0], drift: [4.2, 1.64, 1.8], driftT: 9,
     rail: [[3.0, 1.64, 14], [3.6, 1.64, 7], [4.0, 1.64, 2.0]], lookRail: [[2.5, 2.2, -9], [3.0, 2.1, -9], [3.6, 2.1, -9.0]], railTime: 2.6,
     key: [4.0, 8.0, -1.0], fillAt: [4.0, 3.0, 0.5], fillI: 4, keyI: 45, keyD: 30, keyC: 0xc4ceec, rim: [[6, 5.5, -17], [5, 1, -5]],

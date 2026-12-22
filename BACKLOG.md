@@ -35,7 +35,7 @@ Polish means (Jacob, Dec 12 15:52): check textures for breaks and lighting; chec
 - [x] (0.16.0) Review 4 (21 Dec 2026): street doors fitted inside each building's own frame (no casing clash, bank scaled up for a full-height door); no man appears, jumps or vanishes in view (automated full-stage check); roof-leap, dynamite-from-the-doorway and run-in entrances; more cover in the saloon and street; townsfolk jog at a matched pace; Steel Badge's arcade hit spark replaces the white flash; HD textures on PC and clean street dirt
 - [x] 0.16.3: runners fixed at the root (run clips carried 2+ m of forward travel per stride); screen shake cut to a small kick on your shots and dynamite only
 - [ ] Stage 2 Bank Vault (0.17.0) is on the test page: waits on Jacob's sign-off and a name before it goes into the public game. Next stages proposed: the train robbery (needs a locomotive and cars), then the jailbreak
-- [ ] Stage 3 Train Robbery (0.18.0) is on the test page after the bank: waits on Jacob's sign-off and a name. Next proposed: the jailbreak.
+- [ ] Stage 3 The 4:10 Express (0.18.0, named 0.18.1) is on the test page after the bank: waits on Jacob's sign-off. Next proposed: the jailbreak.
 - [ ] Townsfolk runners return: cut in 0.16.3 because the model's own run clip lurches. Needs a townsperson on a Mixamo rig with a Mixamo run, watched at real speed before it ships
 - [ ] Review 4 follow-ups: a mounted rider and a man out of the stagecoach need a rigged horse and a coach door (none in the library); the rooftop man is small on screen until he leaps; the bank's upper windows could take a window gunman like the saloon's
 - [x] proto 0.15.0: Pinkerton (bad Mixamo rig) replaced by the Heavy in every wave.

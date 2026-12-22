@@ -1,5 +1,8 @@
 # Dead Man's Hand Changelog
 
+## 0.18.1 — 2026-12-22 · Stage 3 Named
+Jacob named Stage 3 "The 4:10 Express". The stage card on the test page now reads Stage 3 · The 4:10 Express.
+
 ## 0.18.0 — 2026-12-22 · Stage 3: Train Robbery (Test Page Only)
 On the hidden test page (/dead-mans-hand/next/), not the public game. Working title "Train Robbery": the name is Jacob's call.
 - After the vault, the camera walks into the strongroom, the screen dips to black, and Stage 3 opens at a desert water stop at night, where the gang has the express held. Three stops: The Water Stop (beside the train, men climb onto the car roofs, come through the gaps between the cars, round the engine and up from behind a boulder and crates), The Express Car (inside: coin crates and mail to hide behind, men through the end doorway), and The Engine (up on the express car roof looking down the train: men climb into the tender and come out on the ground either side). Stage Clear now stamps at the end of every stage, not only the last.
