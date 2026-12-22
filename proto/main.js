@@ -15,7 +15,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-const VERSION = '0.16.0';
+const VERSION = '0.16.1';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -23,7 +23,7 @@ let ATTRACT = !DEMO && !MANUAL;
 if (ATTRACT) { document.getElementById('title').classList.add('on'); document.body.classList.add('attract'); }
 const FAMILY = Q.has('family'), TOUCH = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window && !matchMedia('(any-pointer:fine)').matches),   /* a touch-screen Windows laptop has a fine pointer too: it is a PC */ COVER = Q.has('cover');
 if (TOUCH) document.body.classList.add('touch');
-/* PC first (studio rule): desktop high tier = full draw resolution up to 2x, 4096 shadow maps, 16x anisotropy, 60 fps cap. ?pc / ?nopc force it. */
+/* PC first (studio rule): desktop high tier = full draw resolution up to 2x, 4096 shadow maps, 16x anisotropy, no frame lock (0.16.1). ?pc / ?nopc force it. */
 const PC = Q.has('pc') || (!TOUCH && !Q.has('nopc'));
 if (PC) document.body.classList.add('kb');
 if (COVER) document.body.classList.add('cover');
@@ -1328,11 +1328,11 @@ function adapt(dt) {
   let n = DPR; if (perf.ema > 0.0225 && DPR > 0.6) n = Math.max(0.6, DPR - 0.15); else if (perf.ema < 0.0135 && DPR < DPR_MAX) n = Math.min(DPR_MAX, DPR + 0.1);
   if (n !== DPR) { DPR = n; resize(); perf.t = 0; } else perf.t = 1;
 }
-let capAt = 0;
+
 function frame(now) {
   requestAnimationFrame(frame);
-  /* 60 fps cap on a fixed clock (studio rule): steps of 1000/60 from the last slot, so a 144/165 Hz screen still gets 60, not ~48 */
-  if (now < capAt - 1) return; capAt = now - capAt > 100 ? now + 1000 / 60 : capAt + 1000 / 60;
+  /* 0.16.1 (Jacob, 21 Dec 2026: "30 fps??!?"): no frame lock. The 60 fps cap gave ~55 on a 165 Hz screen and fell to 30 whenever a
+     frame missed its slot; the game now draws on every screen refresh (100+ fps on the RTX), with every motion timed by the real frame time */
   const dt = (now - last) / 1000; last = now;
   if (!MANUAL) { tick(dt); render(); if (ATTRACT || DEMO) adapt(dt); }   /* resolution is settled during the title, never mid-fight */
 }

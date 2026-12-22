@@ -1,5 +1,8 @@
 # Dead Man's Hand Changelog
 
+## 0.16.1 — 2026-12-21 · No Frame Lock
+Jacob: "30 fps??!?" The game was locked to 60 fps. On the 165 Hz laptop screen that gave about 55, and any frame that missed its slot dropped to 30. The lock is gone: the game draws on every screen refresh, and every motion is timed by the real frame time. Measured in headless Edge on the RTX 4060 at 1920x1080 with a 120 Hz screen simulated: 120 fps, about 6 ms per frame, the same on every stop. The stalls seen in testing were the GPU being shared with another test running at the same time, not the game.
+
 ## 0.16.0 — 2026-12-21 · Review 4 Fixes
 Jacob: "door texture collision with building, npc runners are broken and run too fast and flash in place, some npcs still appear out of nowhere, need to get more creative with the spawns and run ins. you can add more things for npcs to hide behind. we just changed the white flash with an impact mark on hit, do that here like we are doing it in steel badge." Plus: "do a hard pass on the assets and environment."
 - Street doors: each building already has its own door frame, and the painted casing we had laid over it fought that frame (the pale band over the bank door, flickering edges). The casings are gone. Each door is measured to its building's real opening and sits inside it. The bank, which had a door too short for a man and a broken transom pane above it, is 15% larger, and its door now takes in the transom.
