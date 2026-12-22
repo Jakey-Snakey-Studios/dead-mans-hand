@@ -1,5 +1,8 @@
 # Dead Man's Hand Changelog
 
+## 0.16.2 — 2026-12-21 · Resolution Follows The Screen
+With the frame lock gone, the automatic resolution setting now works from real time instead of frame counts, and its target follows the screen: it lowers resolution only when frames run 25% past the screen's own refresh or past 10 ms (100 fps), whichever is longer, so a 60 Hz screen is never read as a slow graphics chip. Checked that the game keeps the same timing at 60 and 144 frames a second: over the first 21 s every man settled and aimed within 0.2 s of the other run, and the stops changed at the same moments.
+
 ## 0.16.1 — 2026-12-21 · No Frame Lock
 Jacob: "30 fps??!?" The game was locked to 60 fps. On the 165 Hz laptop screen that gave about 55, and any frame that missed its slot dropped to 30. The lock is gone: the game draws on every screen refresh, and every motion is timed by the real frame time. Measured in headless Edge on the RTX 4060 at 1920x1080 with a 120 Hz screen simulated: 120 fps, about 6 ms per frame, the same on every stop. The stalls seen in testing were the GPU being shared with another test running at the same time, not the game.
 

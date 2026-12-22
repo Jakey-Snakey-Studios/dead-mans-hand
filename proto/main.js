@@ -15,7 +15,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-const VERSION = '0.16.1';
+const VERSION = '0.16.2';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -1324,8 +1324,14 @@ if (fpsEl) document.body.appendChild(fpsEl);
 function adapt(dt) {
   if (fpsEl) fpsEl.textContent = `${Math.round(1 / perf.ema)} FPS  ·  ${Math.round(DPR * 100)}% Res  ·  ${gpuName}${/Intel/i.test(GPU) ? '  ·  Slow Chip: Set This Browser To High Performance' : ''}`;
   perf.age = (perf.age || 0) + dt; if (perf.age < 3) return;   /* skip the load-time stutter */
-  perf.ema += (Math.min(dt, 0.05) - perf.ema) * 0.05; perf.t += dt; if (perf.t < 1.5) return;
-  let n = DPR; if (perf.ema > 0.0225 && DPR > 0.6) n = Math.max(0.6, DPR - 0.15); else if (perf.ema < 0.0135 && DPR < DPR_MAX) n = Math.min(DPR_MAX, DPR + 0.1);
+  /* 0.16.2 (no frame lock): the average is time based (about 1/3 s whatever the frame rate), and the target follows the screen.
+     The screen's own refresh interval is the shortest frame seen lately; resolution drops when frames run 25% over it or over
+     10 ms (100 fps, the PC target), whichever is longer, so a 60 Hz screen is never mistaken for a slow GPU */
+  const fd = Math.min(dt, 0.05); perf.ema += (fd - perf.ema) * (1 - Math.exp(-fd / 0.33)); perf.t += dt;
+  perf.vs = Math.min((perf.vs ?? fd) + dt * 0.002, fd);
+  if (perf.t < 1.5) return;
+  const hi = Math.max(perf.vs * 1.25, 0.010), lo = perf.vs * 1.1;
+  let n = DPR; if (perf.ema > hi && DPR > 0.6) n = Math.max(0.6, DPR - 0.15); else if (perf.ema < lo && DPR < DPR_MAX) n = Math.min(DPR_MAX, DPR + 0.1);
   if (n !== DPR) { DPR = n; resize(); perf.t = 0; } else perf.t = 1;
 }
 
