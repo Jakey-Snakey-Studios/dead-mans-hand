@@ -43,3 +43,7 @@ From Pixabay Music, under the Pixabay Content License (free for games, no attrib
 - The Bank Job: How to Robe a Bank (Western Spaghetti Soundtrack) by TwoWingbeats — https://pixabay.com/music/adventure-how-to-robe-a-bank-western-spaghetti-soundtrack-283013/
 - Saloon Standoff: American Frontier Old West Standoff Music by vjgalaxy — https://pixabay.com/music/modern-country-american-frontier-old-west-standoff-music-570978/
 - Dead Eye: Western Duel by Music_For_Videos — https://pixabay.com/music/modern-country-western-duel-165284/
+
+## 0.17.0 (test page): Bank Vault
+- Bank props from Poly Haven (CC0): Chandelier 01, Cash Register 01, Large Iron Gate, Gothic Cabinet 01, Drawer Cabinet, Wooden Table 01, Painted Wooden Bench, Wall Clock, Vintage Oil Lamp, Treasure Chest, Old Military Crate, Vintage Cabinet 01. Cut down and recompressed for the game.
+- Bank surfaces from Poly Haven (CC0): Marble Tiles, Wooden Panels, Painted Plaster Wall, Stone Tiles, Old Stone Wall.

@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#2E3A4A">
+<title>Dead Man's Hand</title>
+<style>
+@font-face{font-family:Rye;src:url(../fonts/rye.woff2) format('woff2');font-display:block}
+@font-face{font-family:Zilla;src:url(../fonts/zilla-600.woff2) format('woff2');font-weight:600;font-display:block}
+@font-face{font-family:Zilla;src:url(../fonts/zilla-700.woff2) format('woff2');font-weight:700;font-display:block}
+:root{--gold:#D4A940;--red:#A32D25;--bone:#EDE3CF;--danger:#E8662E;--ink:#1d1712;--u:clamp(10px,1.45vmin + 4px,18px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#000;touch-action:none;cursor:none}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
+#hud{position:fixed;inset:0;pointer-events:none;font-family:Zilla,Georgia,serif;color:var(--bone)}
+#rings{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+.tl,.tr{position:absolute;top:calc(env(safe-area-inset-top) + var(--u));text-shadow:0 2px 6px #000}
+.tl{left:calc(env(safe-area-inset-left) + var(--u) * 1.4)} .tr{right:calc(env(safe-area-inset-right) + var(--u) * 1.4);text-align:right}
+.lbl{font:700 calc(var(--u) * .8)/1 Zilla;letter-spacing:.18em;color:var(--gold);opacity:.9}
+#score{font:calc(var(--u) * 2.2)/1.1 Rye;color:var(--bone)}
+#combo{font:700 calc(var(--u) * 1.1)/1 Zilla;color:var(--danger);height:1.2em}
+#lives{display:flex;gap:calc(var(--u) * .3);margin-top:calc(var(--u) * .35)}
+#lives svg{width:calc(var(--u) * 1.7);height:calc(var(--u) * 1.7);filter:drop-shadow(0 2px 3px #000)}
+#lives svg.gone{opacity:.18}
+#cyl{position:absolute;right:calc(env(safe-area-inset-right) + var(--u) * 1.4);bottom:calc(env(safe-area-inset-bottom) + var(--u) * 1.2);width:calc(var(--u) * 6);height:calc(var(--u) * 6);transition:transform .12s ease-out;filter:drop-shadow(0 3px 5px #000)}
+#reload{position:absolute;left:50%;top:62%;transform:translate(-50%,-50%);font:calc(var(--u) * 2.4)/1 Rye;color:var(--danger);text-shadow:0 0 12px #000,0 2px 4px #000;opacity:0}
+#reload.on{animation:blink .5s steps(2) infinite}
+@keyframes blink{0%{opacity:1}100%{opacity:0}}
+#justice{position:absolute;left:50%;top:22%;transform:translate(-50%,-50%);font:calc(var(--u) * 2.6)/1 Rye;color:var(--gold);text-shadow:0 0 14px #000,0 3px 6px #000;letter-spacing:.06em;opacity:0;white-space:nowrap;pointer-events:none}
+#stamp{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%) rotate(-4deg) scale(2.2);font:calc(var(--u) * 3.6)/1 Rye;color:var(--gold);border:.12em solid var(--gold);padding:.15em .5em .05em;opacity:0;text-shadow:0 3px 8px #000;box-shadow:0 0 0 .05em #0008 inset;transition:none}
+#stamp.on{opacity:1;transform:translate(-50%,-50%) rotate(-4deg) scale(1);transition:transform .22s cubic-bezier(.2,1.6,.4,1),opacity .1s}
+.pop{position:absolute;font:calc(var(--u) * 1.25)/1 Rye;color:var(--bone);text-shadow:0 2px 4px #000;transform:translate(-50%,-50%);animation:pop 1s ease-out forwards;white-space:nowrap}
+.pop.j{color:var(--gold);font-size:calc(var(--u) * 1.7)} .pop.bad{color:#ff6a50}
+@keyframes pop{0%{transform:translate(-50%,-30%) scale(.6);opacity:0}15%{transform:translate(-50%,-50%) scale(1.15);opacity:1}100%{transform:translate(-50%,-140%) scale(1);opacity:0}}
+#hurt{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(190,0,0,.38) 30%,rgba(150,0,0,.7) 100%);opacity:0;z-index:3}
+#cross{position:fixed;left:0;top:0;width:calc(var(--u) * 4.2);height:calc(var(--u) * 4.2);margin:calc(var(--u) * -2.1) 0 0 calc(var(--u) * -2.1);pointer-events:none;filter:drop-shadow(0 0 2px #000)}
+#cover{position:absolute;left:calc(env(safe-area-inset-left) + var(--u) * 1.2);bottom:calc(env(safe-area-inset-bottom) + var(--u) * 1.2);width:calc(var(--u) * 6.5);height:calc(var(--u) * 6.5);border-radius:50%;border:2px solid #d4a94099;background:#1d1712aa;display:none;align-items:center;justify-content:center;font:700 calc(var(--u) * 1)/1 Zilla;letter-spacing:.1em;color:var(--gold);pointer-events:auto}
+body.touch.cover #cover{display:flex} body.touch #cross{display:none}
+#cover.on{background:#d4a940cc;color:var(--ink)}
+#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#120d09;color:var(--gold);font:calc(var(--u) * 2.6)/1.2 Rye;z-index:5;transition:opacity .6s}
+#load small{font:600 calc(var(--u) * 1)/1 Zilla;letter-spacing:.2em;color:var(--bone);opacity:.7;margin-top:1em}
+#fps{position:fixed;left:50%;bottom:6px;transform:translateX(-50%);font:600 12px/1 Zilla,sans-serif;color:#e9dcbf;background:#000a;padding:4px 10px;border-radius:3px;pointer-events:none;z-index:9;letter-spacing:.04em}
+#ver{position:fixed;left:8px;bottom:6px;font:600 11px/1 Zilla,sans-serif;color:#e9dcbf99;pointer-events:none;z-index:9}
+#title{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#0006,#000b);z-index:4;pointer-events:none;text-align:center}
+#title.on{display:flex} body.demo #title{display:none}
+#title b{font:calc(var(--u) * 5.2)/1 Rye;color:var(--gold);text-shadow:0 4px 0 #3a1a08,0 8px 24px #000}
+#title i{font:600 calc(var(--u) * 1.6)/1 Zilla;font-style:normal;color:#f3e6c8;letter-spacing:.2em;margin-top:1.2em;animation:blink 1s steps(2,start) infinite}
+#modes{display:flex;gap:6vw;margin-top:1.4em}#modes span{font:calc(var(--u) * 2.2)/1 Rye;color:#f3e6c8;border:.1em solid #d4a94066;padding:.45em 1.1em .35em;background:#1b120b99;display:flex;flex-direction:column;align-items:center;gap:.45em;min-width:7em}#modes span.sel{color:var(--gold);border-color:var(--gold);box-shadow:0 0 18px #d4a94055}#modes em{font:600 calc(var(--u) * .7)/1 Zilla;font-style:normal;letter-spacing:.14em;color:#e9dcbfaa}
+#keys{position:fixed;right:calc(var(--u) * 7.5);bottom:calc(var(--u) * 1.4);display:none;gap:.4em 1.1em;align-items:center;flex-wrap:wrap;justify-content:flex-end;max-width:60vw;font:600 calc(var(--u) * .72)/1.2 Zilla;color:#e9dcbfcc;letter-spacing:.06em;z-index:5;pointer-events:none;text-shadow:0 1px 3px #000}#keys b{font-weight:700;color:#1b120b;background:#e9dcbfdd;border-radius:3px;padding:.1em .45em;margin-right:.35em}#keys .cv,#keys .tt{display:none}body.cover #keys .cv{display:inline}body.kb.attract #keys .tt{display:inline}body.kb #keys{display:flex}body.kb.nokeys #keys{display:none}
+@media (pointer:fine) and (min-height:1300px){:root{--u:24px}}
+#modeTag{position:fixed;left:52px;bottom:6px;font:600 11px/1 Zilla;color:#e9dcbf88;letter-spacing:.12em;z-index:5;pointer-events:none}
+#title small{font:600 calc(var(--u) * .9)/1 Zilla;color:#e9dcbf99;letter-spacing:.3em;margin-top:1em}
+@keyframes blink{to{visibility:hidden}}
+#stagecard{position:fixed;left:0;right:0;top:34%;text-align:center;z-index:4;pointer-events:none;opacity:0;transform:translateX(-30px);transition:opacity .35s,transform .35s}
+#stagecard.on{opacity:1;transform:none}
+#stagecard small{display:block;font:600 calc(var(--u) * 1.1)/1 Zilla;letter-spacing:.4em;color:#f3e6c8}
+#stagecard b{display:block;font:calc(var(--u) * 3.6)/1.1 Rye;color:var(--gold);text-shadow:0 3px 0 #3a1a08,0 6px 18px #000}
+.crack{position:fixed;width:min(20vw,170px);opacity:.85;transform:translate(-50%,-50%);pointer-events:none;z-index:6;filter:drop-shadow(0 0 2px #000a)}
+.pop.c{transform:translate(-100%,0);font-size:calc(var(--u) * 1.05);color:#fff;animation:popc .7s ease-out forwards}.pop.c.j{color:var(--gold)}
+@keyframes popc{0%{opacity:0}10%{opacity:1}80%{opacity:1}100%{opacity:0}}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,#0000 55%,#0006 100%)} body.post #vig{display:none}
+#border{position:fixed;inset:0;border:14px solid #fff;pointer-events:none;display:none} body.sinden #border{display:block}
+#turn{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:#120d09;color:var(--gold);font:calc(var(--u) * 2.2)/1.2 Rye;z-index:6;text-align:center;padding:2em}
+#turn small{font:600 calc(var(--u) * 1)/1.4 Zilla;color:var(--bone);opacity:.8;margin-top:1em;letter-spacing:.05em}
+@media (orientation:portrait) and (max-width:820px){#turn{display:flex}}
+#results{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(.9);min-width:min(520px,86vw);padding:calc(var(--u) * 1.4) calc(var(--u) * 2.2);background:#e9dcbf;color:#2a1a0e;border:3px solid #7a5a3e;box-shadow:0 10px 40px #000c;font:600 calc(var(--u) * 1.05)/1.35 Zilla;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;z-index:4}
+#results.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#results h2{margin:0;font:calc(var(--u) * 2.6)/1 Rye;text-align:center;color:#7a1e16}
+#results .sub{text-align:center;letter-spacing:.2em;font-size:.8em;margin:.3em 0 .8em;opacity:.7}
+#results .row{display:flex;justify-content:space-between;border-bottom:1px dashed #7a5a3e66;padding:.12em 0}
+#results .rank{text-align:center;font:calc(var(--u) * 1.6)/1.2 Rye;margin-top:.5em}#results .rank b{font-size:1.8em;color:#7a1e16;vertical-align:middle}
+#results .again{text-align:center;font-size:.85em;opacity:.7;margin-top:.3em}
+</style>
+<script type="importmap">{"imports":{"three":"../lib/three.module.min.js","three/addons/":"../lib/addons/"}}</script>
+</head><body>
+<div id="title"><b>Dead Man's Hand</b><div id="modes"><span data-m="easy">Easy<em>Slower Outlaws, Auto Reload</em></span><span data-m="normal">Normal<em>Arcade Speed</em></span></div><i>Shoot A Plaque To Start</i><small>Free Play</small></div>
+<div id="stagecard"><small>Stage 1</small><b>The Gilded Spur</b></div>
+<div id="load">Dead Man's Hand<small>STYLE FRAME · LOADING</small></div>
+<div id="turn">Turn Your Phone<small>Gunfights Play Sideways</small></div>
+<canvas id="c"></canvas><div id="vig"></div>
+<canvas id="rings"></canvas>
+<div id="hurt"></div>
+<div id="hud">
+  <div class="tl"><div class="lbl">LIVES</div><div id="lives"></div></div>
+  <div class="tr"><div class="lbl">SCORE</div><div id="score">0</div><div id="combo"></div></div>
+  <svg id="cyl" viewBox="-50 -50 100 100"></svg>
+  <div id="reload">Reload!</div>
+  <div id="modeTag"></div><div id="keys"><b>Mouse</b> Aim And Shoot<b>R</b> Or Shoot Off-Screen: Reload<span class="cv"><b>Space</b> Cover</span><span class="tt"><b>E</b> Easy <b>N</b> Normal</span><b>H</b> Hide Keys</div><div id="justice">Justice Shot</div><div id="stamp">Area Clear</div>
+  <div id="results"></div>
+  <div id="cover">COVER</div>
+</div>
+<svg id="cross" viewBox="-50 -50 100 100"><g fill="none" stroke="#EDE3CF" stroke-width="5"><circle r="30"/><path d="M0-46V-20M0 46V20M-46 0H-20M46 0H20"/></g><circle r="4" fill="#E8662E"/></svg>
+
+<div id="border"></div>
+<script>window.JSS_CFG={slug:'dead-mans-hand',title:'#title.on',orient:'landscape'};</script>
+<!-- JSS-SHELL v2 (Jakey Snakey Studios, Dec 9 2026). The same block in every studio game; only JSS_CFG changes.
+     1) Showcase chip: always top-right, title screen only, studio site only.
+     2) Turn card: shows the instant the phone is the wrong way round, stays up until the screen has finished
+        resizing (Safari's toolbars settle a moment after the turn), then fades. The game resizes under the card,
+        so the flicker from the bottom of the screen and the jumpy hand-off to the first menu are hidden.
+     3) Menu sounds (uiSfx games): a real recorded click on buttons inside menu screens. -->
+<script>
+(function () {
+  var C = window.JSS_CFG || {}, SC = /showcase/.test(location.hash), onSite = /github\.io$|^localhost$|^127\./.test(location.hostname);
+  var col = getComputedStyle(document.documentElement).getPropertyValue('--jss-c').trim() || '#3fd0ff';
+  var st = document.createElement('style');
+  st.textContent =
+    '#jssBack{position:fixed;z-index:2147483001;top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));display:none;align-items:center;gap:6px;height:32px;box-sizing:border-box;padding:0 13px 0 10px;font:700 11px/1 system-ui,-apple-system,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#fff;background:rgba(5,6,10,.78);border:1px solid rgba(63,208,255,.65);border-radius:4px;box-shadow:0 0 14px rgba(63,208,255,.35);text-decoration:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}' +
+    '#jssBack:active{background:rgba(63,208,255,.25)}' +
+    '#jssRot{position:fixed;inset:0;z-index:2147483002;display:none;place-items:center;background:radial-gradient(80% 60% at 50% 40%,#0c1830,#05060a 75%);text-align:center;padding:24px;font-family:system-ui,-apple-system,Segoe UI,sans-serif;touch-action:none;opacity:1;transition:opacity .4s ease}' +
+    '#jssRot.on{display:grid}#jssRot.fade{opacity:0;pointer-events:none}' +
+    '#jssRot .ph{width:70px;height:116px;border:4px solid #fff;border-radius:14px;margin:0 auto 26px;position:relative;box-shadow:0 0 24px ' + col + ';animation:jssTurnL 1.8s ease-in-out infinite}' +
+    '#jssRot.p .ph{animation-name:jssTurnP}' +
+    '#jssRot .ph::after{content:"";position:absolute;left:50%;bottom:7px;width:16px;height:4px;margin-left:-8px;border-radius:2px;background:#fff}' +
+    '@keyframes jssTurnL{0%,25%{transform:rotate(0)}55%,85%{transform:rotate(-90deg)}100%{transform:rotate(0)}}' +
+    '@keyframes jssTurnP{0%,25%{transform:rotate(-90deg)}55%,85%{transform:rotate(0)}100%{transform:rotate(-90deg)}}' +
+    '#jssRot h3{margin:0;font-size:22px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#fff;text-shadow:0 0 14px ' + col + '}' +
+    '#jssRot p{margin:8px 0 0;color:#aab6c8;font-size:14px}' +
+    '#jssRot .rb{display:inline-flex;align-items:center;gap:8px;margin-top:28px;height:44px;padding:0 20px 0 16px;box-sizing:border-box;font:700 13px/1 system-ui,-apple-system,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#fff;background:rgba(5,6,10,.7);border:1px solid rgba(63,208,255,.65);border-radius:4px;box-shadow:0 0 14px rgba(63,208,255,.3);text-decoration:none;-webkit-tap-highlight-color:transparent}' +
+    '#jssRot .rb:active{background:rgba(63,208,255,.25)}' +
+    '@media (prefers-reduced-motion:reduce){#jssRot .ph{animation:none;transform:rotate(-90deg)}#jssRot.p .ph{transform:none}#jssRot{transition:none}}' +
+    (C.hideOwnTurn ? C.hideOwnTurn + '{display:none!important}' : '');
+  document.head.appendChild(st);
+  function boot() {
+    // ---- 1) Showcase chip ----
+    if (onSite && !SC && C.slug) {
+      var a = document.createElement('a'); a.id = 'jssBack'; a.href = '../../showcase/#' + C.slug; a.setAttribute('aria-label', 'Back to the showcase');
+      a.innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Showcase</span>';
+      a.addEventListener('click', function () { ui() });
+      document.body.appendChild(a);
+      setInterval(function () { var e = C.title && document.querySelector(C.title); var on = !!(e && e.getClientRects().length && !e.closest('.hide') && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).opacity !== '0'); a.style.display = on && !rot.classList.contains('on') ? 'flex' : 'none' }, 300);
+    }
+    // ---- 2) Turn card ----
+    var DEV = Math.min(screen.width, screen.height) >= 600 ? 'iPad' : 'Phone';
+    var want = C.orient || 'landscape', rot = document.createElement('div'); rot.id = 'jssRot'; if (want === 'portrait') rot.className = 'p';
+    rot.innerHTML = want === 'portrait' ? '<div><div class="ph"></div><h3>Turn Your ' + DEV + ' Upright</h3><p>The game plays in portrait</p></div>' : '<div><div class="ph"></div><h3>Turn Your ' + DEV + ' Sideways</h3><p>The game plays in landscape</p></div>';
+    // a way out from the turn card: straight back to the showcase (studio site only)
+    if (onSite && C.slug) { var rb = document.createElement('a'); rb.className = 'rb'; rb.href = '../../showcase/#' + C.slug; rb.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Back To Showcase</span>'; rb.addEventListener('click', function () { ui() }); rot.firstChild.appendChild(rb) }
+    if (SC || C.noTurn) { rot = document.createElement('div'); rot.id = 'jssRotOff' } else document.body.appendChild(rot);
+    var coarse = window.matchMedia && matchMedia('(pointer:coarse)'), lastW = 0, lastH = 0, stableT = 0, settleRaf = 0, fadeT = 0, settling = false;
+    function size() { var v = window.visualViewport; return [Math.round(v ? v.width : innerWidth), Math.round(v ? v.height : innerHeight)] }
+    function wrong() { if (!(coarse && coarse.matches)) return false; var s = size(); return want === 'portrait' ? s[0] > s[1] * .9 : s[1] > s[0] }
+    function settle() { // wait for the size to stop changing for 350 ms, then fade the card off
+      if (settling) return; settling = true; cancelAnimationFrame(settleRaf); stableT = performance.now(); // already waiting: don't restart the wait
+      (function tick() {
+        if (wrong()) { settling = false; return chk() }
+        var s = size(); if (s[0] !== lastW || s[1] !== lastH) { lastW = s[0]; lastH = s[1]; stableT = performance.now() }
+        if (performance.now() - stableT < 350) { settleRaf = requestAnimationFrame(tick); return }
+        try { dispatchEvent(new Event('resize')) } catch (e) {} // one last resize at the final size, under the card
+        requestAnimationFrame(function () { rot.classList.add('fade'); settling = false; clearTimeout(fadeT); fadeT = setTimeout(function () { if (!wrong()) { rot.classList.remove('on', 'fade'); document.documentElement.classList.remove('jss-turning') } }, 420) });
+      })();
+    }
+    function chk() {
+      if (!rot.parentNode) return;
+      if (wrong()) { cancelAnimationFrame(settleRaf); settling = false; clearTimeout(fadeT); rot.classList.remove('fade'); rot.classList.add('on'); document.documentElement.classList.add('jss-turning') }
+      else if (rot.classList.contains('on') && !rot.classList.contains('fade')) settle();
+    }
+    chk();
+    addEventListener('resize', chk);
+    if (window.visualViewport) visualViewport.addEventListener('resize', chk);
+    try { screen.orientation.addEventListener('change', chk) } catch (e) {}
+    addEventListener('orientationchange', function () { chk(); setTimeout(chk, 300); setTimeout(chk, 900) }); // iOS can report the old size at the turn: look again once it settles
+    addEventListener('pointerdown', function () { try { screen.orientation.lock(want).catch(function () {}) } catch (e) {} }, { once: true });
+    // ---- 3) Menu sounds ----
+    if (C.uiSfx) document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('button,.btn,[role=button],a[href]'); if (!b || b.id === 'jssBack' || b.disabled) return;
+      var scr = b.closest(C.uiIn || '.scr'); if (!scr) return; ui();
+    }, true);
+  }
+  // a real recorded UI click (from the studio sound library), played through a small pool so quick taps overlap
+  var CLICK = 'data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//tgwAAAAAAAAAAAAAAAAAAAAAAASW5mbwAAAA8AAAAHAAAIKgA/Pz8/Pz8/Pz8/Pz8/P2BgYGBgYGBgYGBgYGBggICAgICAgICAgICAgICfn5+fn5+fn5+fn5+fn5+/v7+/v7+/v7+/v7+/v+Dg4ODg4ODg4ODg4ODg//////////////////8AAAAATGF2YzYwLjMxAAAAAAAAAAAAAAAAJAQZAAAAAAAACCo8LTz2AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//tgxAAACMx/OPQTAAJgMy23MNACoMAAOWfMY3AoATGMbvf/8RF72iIjtERERBAmTu7u2IAMBk7uyadwQDEo7v5cP/BA5+cy4Pg+f+DgY//8uD4Pg+HwQ5cHw/qmlGYAwUQACDgcAAACqdDN/AVeSjt4fmF2KrGoTJ2Weoa0pb7KBhx7CDAAIDGAZxKDCD0CEIxTAoQxjzOTCgUCYOMFvj2GGHubqQeUwuY52KY9iOMLHqgmnNJTHoQB7kEpl4vF4Yxz+ugVvx7D6UB6yseqSRitq0Y9y1cnlMnuqdO///UnLUGdBv////9l37c9PHT878vTyoBkBJJECzKTZmQ7890dKhOZ//tixAiAD3FBTLmmgAHoJGx3GNAC2scguTXa70/+wUsCWDtMHgAyEKFwNzE143IgroAs6SXooj4RASZSSS/wpjw+BPjgc7S/4mqx2jMXS6XEtv/QGGEuEtLhsO00H1VX//SY2ScaUi6ik9Vf//5kWKiMCsWEv/+DKA0eArRcaVtFgjMgtFgrEYEAYDAAxwHx+weIFJYE80PdktuLim0SkSsngJig4VQAtBiAGIUSlvKBYE/C/ok8pFBn4BuAG4HAePjCDlDni8nr5cLxKRllwpsSZwljT+ymTL5fN0EzqaakP+XzpfLmXMwRTNEUzNTf/PH5fL589rPAOsQCAABqauwYkMiMAP/7YMQGAQ5stUqdh4AJw6BkYYSWiJj1V3RR/mwtNcF6nGn3BWsl9MmpfQjpE2wOYdWUN1muENJyTkV0NSZKysr1V4NULFeqGoa0f/JOTJrXWF0hy1utVyX1a9fa1rWqs1191XKyFeFBR3hQUFGwgp////0FcFHBQ3oKNxFEAhJyHo+5KVaE4CAEip9QhSTFQYCcXaopDEOwh+VHAIISBk7aPafcZmpNiCYr8itlQ2Nmz56YrBGU7kBipcuiIV2IwIEmDEO57sZSK/UlT5ulXOjnuztZKUS9bFoPYFpUokJitb4Gj6C1qdfc9NdmuqohAQAY/JXoOJKbgSofHaaIEgUl6Vgknv/7YMQLgA94zyENMNSB7Y8hxZeZkC04OIx4MJBAWRoCVesQRzNA7ImhgE4GavtJFpNXlJofQpVNSSVFZgFT7KgxkOSJdbFOrnb0SEovWlWCoaRyY2c3KzDt6PZ++bP3lXWwcBlBxgdHGg0vF+2p7s6bR/1hAd81dIeyAKtxeUjElTV4H1zqxByC3WbLBI/I9ILQyZKO798nl2qBNl2EKBh8tVjajZVWyNqEizDrzH+mlOoiOBQLkwWPAsDAOjXNC4da8GgMeQEhwiBUGQTcIWgqxy0mlhsVve0FUHQk9p4RKe13HP252rzteZ3aw1pWSuN1uWIk1UAAClQ3Qvf/DzYLG7ZBW//7YMQHgAqwUROgsGBKIDrcAaeJ+PkMtHKszfz24bEwoPAsl64SU75v/+5TfrwliIbpMaCq+KTBQSjG3GgoMGwiv1kpFzck0v/WadzjZs3/R//kd//z/67/8V/aZ4kkgS0NXeO+wURZ0Y0YCBqYqnr6uXypr96YARTyTH2dp4nYeMj3vv30j14dwsU/8hOv3z6SX/zPp5ycnj5ZpZnr18eXl80r3/vfNgIKCBxgQFBAWBAoMBBD/g/ggHgUGAgPwIeBQQIcH5oVvMZplZHWmFanQylYzo6pR6F7122lpRPwf//4NcZ/fqmW4oSYmWAhoRLOhoseLHQ7DTCwUBo9kSTTxY85Cv/7YsQQgAhgFv8ghEJxNJ1YSJCIuSruIu0q6IruWrdYezDTsJZ7rGFgMdLPrcy/EqrINaeihJYBLn5U4CR/h/J+T699W/0y/bgUEBRgX3v/SmAjcGC8eCHwKAgh4MBBDxgUYGD/6Qb/4FPxQud4o7X8Ku64CaG/81n9cb/Omm5DNghXHioUScmv+GQbz+YYjRfmhIXhJkI+FQo0LMPzs+N1ZVCiQwE4mGFbZj/YMalSDCgYNPEQ8hg0oFZV3vEpV0QiIkyIniKVGB3xEDQUPQ6WcaWVTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVX/+2DEQIPJlOqyIIRv4AcAQAGAAARVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=', pool = [], pi = 0;
+  function ui() {
+    if (C.uiVol === 0) return;
+    try { if (!pool.length) for (var i = 0; i < 4; i++) { var au = new Audio(CLICK); au.preload = 'auto'; au.volume = C.uiVol || .55; pool.push(au) }
+      var s = pool[pi = (pi + 1) % pool.length]; s.currentTime = 0; var p = s.play(); if (p && p.catch) p.catch(function () {}) } catch (e) {}
+  }
+  window.jssUiClick = ui;
+  if (document.body) boot(); else addEventListener('DOMContentLoaded', boot);
+})();
+</script>
+<script>/* proto/ sits one folder down, so the Showcase links above point two levels up. The chip gets its own pointer (the game hides it) and keeps its press from firing a shot. */(function(){var s=document.createElement('style');s.textContent='#jssBack{cursor:pointer}body.attract .tr{margin-top:40px}';document.head.appendChild(s);var t=setInterval(function(){var a=document.getElementById('jssBack');if(!a)return;clearInterval(t);a.addEventListener('pointerdown',function(e){e.stopPropagation()})},200)})();</script>
+<script type="module" src="main.js?v=0.17.0"></script>
+</body></html>

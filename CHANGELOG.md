@@ -1,5 +1,13 @@
 # Dead Man's Hand Changelog
 
+## 0.17.0 — 2026-12-22 · Stage 2: Bank Vault (Test Page Only)
+On the hidden test page (/dead-mans-hand/next/), not the public game. Working title "Bank Vault": the name is Jacob's call.
+- After the street, the camera walks up the bank steps, the screen dips to black, and Stage 2 opens inside Dry Creek Savings. Three stops: The Lobby (a brass teller cage with three windows, a raised tellers' platform, a dark side hall through an arch), The Back Office (coin crates to hide behind, office doors either side of the vault), and The Vault (the gang blows the round steel door, men come out through the smoke, rise from behind the gold and stand behind the iron gate by the safe). Stage Clear and the results card follow the vault.
+- Every man comes in a way you can see: through an office door that swings open, out of the hall, out of the vault doorway, or up from behind cover tall enough to hide him completely. Checked by script: no route walks through a prop; every man's final spot is inside the frame; the pop-in audit finds no pop-ins, jumps or vanishes; a 60 fps recording of the whole stage shows no snaps or flicker, and nobody aims from off screen.
+- New props and surfaces from Poly Haven (CC0): chandeliers, cash registers, oil lamps, cabinets, a desk, benches, a wall clock, an iron gate, strongboxes and gold crates; marble floor, panelled walls, painted plaster, stone. The vault door is built in the game: painted steel, brass bolts, a spoked wheel and locking bolts round the rim.
+- Measured on the RTX 4060 at 1920x1080, uncapped: 200 to 550 fps in the bank, median frame 1.7 to 3.6 ms.
+- Test link that starts at the bank: /dead-mans-hand/next/?from=5 (shoot to start).
+
 ## 0.16.3 — 2026-12-22 · Runners Fixed, Less Shake
 Jacob: "The broken runners are still there, this is the third time you've been told about them. the screenshake is too much"
 - Runners: recorded the demo frame by frame at 60 fps and logged every running man each frame. The cause: every gunman's run clip still carried its forward travel in the hip bone. On these rigs the hip's Y axis points forward, not up, so the old in-place fix pinned the wrong two channels. Each half-second stride, the body surged 2.1 to 2.45 m ahead of where the game had the man, then snapped back, twice a second, on top of the game moving him (the flashing, too-fast runner, sometimes vanishing behind cover). The fix keeps only the hips channel that points up in the world: the body now stays on the man's real position (36 snaps in the recording before, 0 after), and walks and runs get back their natural up-and-down bob. Crouch heights are unchanged.
