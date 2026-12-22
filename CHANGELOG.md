@@ -1,5 +1,8 @@
 # Dead Man's Hand Changelog
 
+## 0.16.4 — 2026-12-22 · Your Crosshair On The Menu
+Jacob: "i cant see the mouse on the menu". The game hides the system pointer and draws its own crosshair, but on the title screen the demo bot playing behind it was driving that crosshair, so your mouse had nothing to show. Now the crosshair follows your mouse on the menu (the bot aims unseen), the Easy or Normal plaque you point at lights up, and shooting it starts the game with your aim where you clicked. Same fix on the test page (0.17.1).
+
 ## 0.17.0 — 2026-12-22 · Stage 2: Bank Vault (Test Page Only)
 On the hidden test page (/dead-mans-hand/next/), not the public game. Working title "Bank Vault": the name is Jacob's call.
 - After the street, the camera walks up the bank steps, the screen dips to black, and Stage 2 opens inside Dry Creek Savings. Three stops: The Lobby (a brass teller cage with three windows, a raised tellers' platform, a dark side hall through an arch), The Back Office (coin crates to hide behind, office doors either side of the vault), and The Vault (the gang blows the round steel door, men come out through the smoke, rise from behind the gold and stand behind the iron gate by the safe). Stage Clear and the results card follow the vault.

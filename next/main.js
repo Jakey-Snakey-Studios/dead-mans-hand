@@ -15,7 +15,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-const VERSION = '0.17.0';
+const VERSION = '0.17.1';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -1326,16 +1326,18 @@ function drawRings() {
 
 // ---------- input: light gun / mouse (absolute pointer, never pointer lock), touch, keyboard ----------
 const cross = $('cross');
-function setAim(x, y) { aim.x = x; aim.y = y; cross.style.transform = `translate(${x}px,${y}px)`; }
+function setAim(x, y, show = true) { aim.x = x; aim.y = y; if (show) cross.style.transform = `translate(${x}px,${y}px)`; }
+/* on the title screen the crosshair is YOURS (Jacob: can't see the mouse on the menu): the demo bot behind it aims unseen, and the plaque you point at lights up */
+function menuAim(x, y) { cross.style.transform = `translate(${x}px,${y}px)`; const m = $('modes'); if (m) { const sp = m.querySelectorAll('span'); sp.forEach((s, i) => s.classList.toggle('hot', (x < innerWidth / 2) === (i === 0))); } }
 function offscreen(x, y) { return x <= 2 || y <= 2 || x >= innerWidth - 3 || y >= innerHeight - 3; }
 addEventListener('contextmenu', e => e.preventDefault());
-addEventListener('pointermove', e => { if (DEMO || ATTRACT) return; setAim(e.clientX, e.clientY); aim.out = offscreen(e.clientX, e.clientY); });
+addEventListener('pointermove', e => { if (DEMO) return; if (ATTRACT) { menuAim(e.clientX, e.clientY); return; } setAim(e.clientX, e.clientY); aim.out = offscreen(e.clientX, e.clientY); });
 document.addEventListener('pointerleave', () => { aim.out = true; });
 document.addEventListener('pointerenter', () => { aim.out = false; });
 addEventListener('pointerdown', e => {
   if (AC.state !== 'running') AC.resume(); startMusic();
   if (DEMO) return;
-  if (ATTRACT) { setMode(e.clientX < innerWidth / 2 ? 'easy' : 'normal'); startGame(); return; }   /* shoot the Easy plaque (left) or Normal (right) */
+  if (ATTRACT) { setMode(e.clientX < innerWidth / 2 ? 'easy' : 'normal'); startGame(); if (e.pointerType !== 'touch') setAim(e.clientX, e.clientY); return; }   /* shoot the Easy plaque (left) or Normal (right) */
   if (game.results) { if (game.resultsT > 1.5) goAttract(); return; }
   if (e.target === $('cover')) return;
   if (e.pointerType !== 'touch') setAim(e.clientX, e.clientY);
@@ -1384,7 +1386,7 @@ function botThink(dt) {
     } }
   }
   if (target) [bot.tx, bot.ty] = toScreen(target);
-  const k = stick ? 1 : 1 - Math.exp(-dt * 7.5); setAim(aim.x + (bot.tx - aim.x) * k, aim.y + (bot.ty - aim.y) * k); if (Math.hypot(aim.x - bot.tx, aim.y - bot.ty) < 1.5) setAim(bot.tx, bot.ty);
+  const k = stick ? 1 : 1 - Math.exp(-dt * 7.5); const vis = !ATTRACT || DEMO; setAim(aim.x + (bot.tx - aim.x) * k, aim.y + (bot.ty - aim.y) * k, vis); if (Math.hypot(aim.x - bot.tx, aim.y - bot.ty) < 1.5) setAim(bot.tx, bot.ty, vis);
   if (!target || Math.hypot(aim.x - bot.tx, aim.y - bot.ty) > 6 || bot.cool > 0) return;
   const r = resolveShot(aimRay(aim.x, aim.y)); if (r && r.enemy && !r.enemy.hostile) return;   // never shoot townsfolk
   /* the zone it wanted is blocked by the room: try the next one instead of wasting rounds */
