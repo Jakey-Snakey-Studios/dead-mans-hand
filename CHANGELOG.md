@@ -1,5 +1,11 @@
 # Dead Man's Hand Changelog
 
+## 0.16.3 — 2026-12-22 · Runners Fixed, Less Shake
+Jacob: "The broken runners are still there, this is the third time you've been told about them. the screenshake is too much"
+- Runners: recorded the demo frame by frame at 60 fps and logged every running man each frame. The cause: every gunman's run clip still carried its forward travel in the hip bone. On these rigs the hip's Y axis points forward, not up, so the old in-place fix pinned the wrong two channels. Each half-second stride, the body surged 2.1 to 2.45 m ahead of where the game had the man, then snapped back, twice a second, on top of the game moving him (the flashing, too-fast runner, sometimes vanishing behind cover). The fix keeps only the hips channel that points up in the world: the body now stays on the man's real position (36 snaps in the recording before, 0 after), and walks and runs get back their natural up-and-down bob. Crouch heights are unchanged.
+- The townsfolk runner is cut. Her model's own run swings both arms straight out and reads as a lurch close up. Townsfolk come back with a proper run (backlog).
+- Screen shake cut right down. Your revolver shot: a small kick (about 0.5 degrees, gone in 0.05 s), no shake. Rifle shot: about 0.7 degrees, no shake. Dynamite: half the old sway (at most about 1 cm, gone in 0.2 s). Nothing else shakes the view: not hits, enemy fire, bullets into your cover or a man landing. The sway is now smooth and the same at any frame rate; it used to be a fresh random jolt every frame, which was harsher on fast screens.
+
 ## 0.16.2 — 2026-12-21 · Resolution Follows The Screen
 With the frame lock gone, the automatic resolution setting now works from real time instead of frame counts, and its target follows the screen: it lowers resolution only when frames run 25% past the screen's own refresh or past 10 ms (100 fps), whichever is longer, so a 60 Hz screen is never read as a slow graphics chip. Checked that the game keeps the same timing at 60 and 144 frames a second: over the first 21 s every man settled and aimed within 0.2 s of the other run, and the stops changed at the same moments.
 

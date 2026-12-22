@@ -15,7 +15,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-const VERSION = '0.16.2';
+const VERSION = '0.16.3';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -454,7 +454,13 @@ async function makeMan(file) {
   /* one-shot clips (deaths, reacts, throws) were sampled with the last key wrapped round to frame 0, so a dead man stood back up
      when his clip ended (Jacob, Review 2): hold the second-last key instead */
   for (const c of clips) if (/Death|React|Throw|Hit|To Crouch/.test(c.name)) for (const t of c.tracks) { const n = t.times.length, w = t.values.length / n; if (n > 2) for (let k = 0; k < w; k++) t.values[(n - 1) * w + k] = t.values[(n - 2) * w + k]; }
-  for (const c of clips) if (/Walk|Run|Idle|Aim|Kneeling/.test(c.name)) for (const t of c.tracks) if (t.name === 'Hips.position') { const v = t.values; for (let k = 0; k < v.length; k += 3) { v[k] = v[0]; v[k + 2] = v[2]; } }
+  /* 0.16.3 (Review 5: runners still broken): clips play in place. Keep only the hips channel that points UP in the world and
+     pin the two flat ones. The old pin assumed local Y was up, but on the gunmen's rigs local Y points FORWARD, so their run
+     clip kept 2.1-2.45 m of travel per half-second loop: the body surged ahead of the man and snapped back twice a second
+     (the flashing, too-fast runner), and every walk and run lost its up-and-down bob. */
+  { g.updateMatrixWorld(true); const hq = bones.Hips.parent.getWorldQuaternion(new THREE.Quaternion()); let up = 1, best = -1;
+    for (let i = 0; i < 3; i++) { const d = new THREE.Vector3(+(i === 0), +(i === 1), +(i === 2)).applyQuaternion(hq); if (Math.abs(d.y) > best) { best = Math.abs(d.y); up = i; } }
+    for (const c of clips) if (/Walk|Run|Idle|Aim|Kneeling/.test(c.name)) for (const t of c.tracks) if (t.name === 'Hips.position') { const v = t.values; for (let k = 0; k < v.length; k += 3) for (let i = 0; i < 3; i++) if (i !== up) v[k + i] = v[i]; } }
   const mixer = new THREE.AnimationMixer(g); const act = {};
   for (const c of clips) act[c.name] = mixer.clipAction(c);
   /* Review 3 (Jacob: still running fast in place): how fast each walk or run clip's planted foot slides back, in m/s,
@@ -528,7 +534,7 @@ const AREAS = [
     wave: [
       { file: 'pinkerton', at: 1.6, enter: 'step', from: [7.8, -9.3], to: [2.4, -8.2], quick: true },   /* an ambush once the camera has stopped (Review 3: he ran behind the post as the camera swung) */
       { file: 'deputy', at: 3.4, enter: 'window', from: [-4.5, -15.0] },
-      { file: 'sharpshooter', at: 3.6, enter: 'run', from: [2.6, -15.8], path: [[0.4, -15.5], [0.4, -13.6], [4.6, -10.6], [7.8, -9.3]], to: [9.2, -9.1] },   /* townsfolk can't be hit. 0.16.0: she runs in off the street through the batwings and out the side door, never appearing or vanishing in view */
+      /* 0.16.3: townsfolk runner cut (Jacob, Review 5, third report). Her model's own Run clip swings both arms straight out and reads as a lurch close up. Bring townsfolk back with a Mixamo run (BACKLOG). */
       { file: 'sheriff', at: 4.6, enter: 'rise', from: [-3.05, -11.1] },   /* behind the new crate stack (he used to crouch in plain view) */
       { file: 'deputy', at: 6.0, enter: 'doors', from: [2.4, -15.6], path: [[0.2, -15.6], [0, -14.4]], to: [-0.6, -11.8] },
       { file: 'young_outlaw', at: 5.2, enter: 'step', from: [7.8, -9.3], to: [3.6, -10.4] },
@@ -541,7 +547,7 @@ const AREAS = [
     rail: [[3.4, 1.64, -7.4], [1.2, 1.64, -10.5], [0, 1.64, -13.0], [0, 1.64, -14.8], [0, 1.64, -16.8], [0, 1.64, -19.0]], lookRail: [[0, 2.6, -13.2], [0, 1.6, -16], [0, 1.5, -25], [0, 1.45, -30]], railTime: 2.5,
     wave: [
       { file: 'outlaw', at: 0.6, enter: 'rise', from: [3.0, -22.9] },
-      { file: 'sharpshooter', at: 2.6, enter: 'run', from: [-16, -23.9], to: [16, -23.9] },   /* clear of the dynamite man at the wagon */
+      /* 0.16.3: townsfolk runner cut (Jacob, Review 5, third report). Her model's own Run clip swings both arms straight out and reads as a lurch close up. Bring townsfolk back with a Mixamo run (BACKLOG). */
       { file: 'deputy', at: 1.8, enter: 'doors', from: [-9.5, -29.25], to: [-1.6, -27.6] },   /* stops in the open, not behind the wagon */
       { file: 'pinkerton', at: 3.2, enter: 'rise', from: [-3.9, -28.6] },   /* off the deputy's path */
       { file: 'outlaw', at: 5.2, enter: 'throw', from: [-2.9, -25.95] },   /* 0.16.0: crouched out of sight behind the new crate stack, he rises to throw */
@@ -697,7 +703,7 @@ function updateEnemy(e, dt) {
       /* 0.16.0: off a roof edge and down to the street: a crouched jump on an arc, a thump of dust, then he comes up shooting */
       const T0 = 0.7, k = Math.min(1, e.t / T0), a = e.lp.a, b = e.lp.b;
       e.g.position.set(a.x + (b.x - a.x) * k, a.y * (1 - k * k) + 1.6 * k * (1 - k), a.z + (b.z - a.z) * k); faceUs(e, Math.min(1, dt * 6));
-      if (k >= 1) { e.gy = 0; e.g.position.y = 0; dust(e.g.position.clone().setY(0.05), 0.6); sfx('wood', 0.5, 0.6); shake(0.08); e.state = 'rise'; e.t = 0.25; }
+      if (k >= 1) { e.gy = 0; e.g.position.y = 0; dust(e.g.position.clone().setY(0.05), 0.6); sfx('wood', 0.5, 0.6); e.state = 'rise'; e.t = 0.25; }
       break; }
     case 'rise':
       if (e.t > 0.6) {
@@ -770,7 +776,7 @@ function fireAtUs(e) {
   sfx(pick(['rev_far1', 'rev_far2', 'rev_far3']), 0.85, rnd(0.95, 1.05));
   if (COVER && player.cover > 0.5) {
     const p = camera.position.clone().add(new THREE.Vector3(rnd(-0.6, 0.6), 0.3, -0.9));
-    splinters(p, new THREE.Vector3(0, 1, 0.6), 14); dust(p, 0.5); sfx('wood', 0.9, rnd(0.9, 1.1)); shake(0.12);
+    splinters(p, new THREE.Vector3(0, 1, 0.6), 14); dust(p, 0.5); sfx('wood', 0.9, rnd(0.9, 1.1));
     return;
   }
   if (player.invuln > 0 || game.results) { sfx(pick(['whiz1', 'whiz2']), 0.8); return; }
@@ -797,7 +803,7 @@ function updateSticks(dt) {
   }
 }
 function explode(p, atUs) {
-  sfx('dynamite', 1, 1, true); shake(atUs ? 0.9 : 0.5); hitStop(0.05);
+  sfx('dynamite', 1, 1, true); shake(atUs ? 0.45 : 0.25); hitStop(0.05);
   for (let i = 0; i < 6; i++) { const sp = sprite(i < 3 ? 'kx_fire' : 'kx_smoke', i < 3 ? 0xffc890 : 0x9a8a7a, i < 3 ? THREE.AdditiveBlending : THREE.NormalBlending); sp.position.copy(p); const v = new THREE.Vector3(rnd(-1, 1), rnd(0.2, 1.4), rnd(-1, 1)); const s0 = rnd(0.8, 1.6); addFx(sp, rnd(0.5, 1.0), (f, k, dt) => { sp.position.addScaledVector(v, dt); sp.scale.setScalar(s0 * (0.5 + k)); sp.material.opacity = 1 - k; }); }
   const L = flashPool[flashI++ % flashPool.length]; L.position.copy(p); L.userData.t = 0.2;
   splinters(p, new THREE.Vector3(0, 1, 0), 16);
@@ -822,6 +828,12 @@ function hurtPlayer(msg) {
   popup(innerWidth / 2, innerHeight * 0.5, msg, 'bad');
   if (player.lives <= 0) { player.lives = T.lives; hud.lives(); popup(innerWidth / 2, innerHeight * 0.42, 'Continue', 'j'); }   // prototype: free continue
 }
+/* 0.16.3 (Jacob, Review 5: too much shake). What moves the camera now:
+   your revolver shot  - kick 0.35 (view tips up ~0.5 deg, settles in 0.05 s), no shake (was kick 1 + shake 0.18)
+   your rifle shot     - kick 0.5 (~0.7 deg), no shake (was kick 1.3 + shake 0.24)
+   dynamite            - shake 0.45 at you / 0.25 nearby (was 0.9 / 0.5): at most ~1.2 cm of sway, gone in 0.2 s
+   nothing else: no shake on hits, enemy fire, bullets into your cover (was 0.12) or a man landing (was 0.08).
+   The sway is a smooth wobble, the same at 60 or 165 fps (it was a fresh random jolt every frame, harsher on fast screens). */
 function shake(a) { player.shake = Math.max(player.shake, a); }
 function reload() {
   if (game.weapon === 'rifle') return;   // a picked-up rifle can't be reloaded: use it until it runs dry
@@ -835,8 +847,8 @@ function shoot(sx, sy) {
   if (COVER && player.cover > 0.35) return;
   const rifle = game.weapon === 'rifle';
   if (!rifle && player.rounds <= 0) { sfx(pick(['click1', 'click2']), 0.9); hud.reload(true); return; }
-  if (rifle) { game.rifle--; sfx(pick(['marlin1', 'marlin2', 'marlin3']), 1, rnd(0.97, 1.03), true); setTimeout(() => sfx('lever_cyc', 0.45), 90); player.kick = 1.3; shake(0.24); }
-  else { player.rounds--; sfx(pick(['bp1', 'bp2', 'bp3', 'bp4']), 1, rnd(0.96, 1.04), true); sfx(pick(['rev_close1', 'rev_close2']), 0.35, 1, true); player.kick = 1; shake(0.18); }
+  if (rifle) { game.rifle--; sfx(pick(['marlin1', 'marlin2', 'marlin3']), 1, rnd(0.97, 1.03), true); setTimeout(() => sfx('lever_cyc', 0.45), 90); player.kick = 0.5; }
+  else { player.rounds--; sfx(pick(['bp1', 'bp2', 'bp3', 'bp4']), 1, rnd(0.96, 1.04), true); sfx(pick(['rev_close1', 'rev_close2']), 0.35, 1, true); player.kick = 0.35; }
   game.fireCool = T.rifleRate; game.stats.shots++; hud.cyl();
   const gp = new THREE.Vector3(0.32, -0.3, -0.7).applyMatrix4(camera.matrixWorld); smokePuff(gp, 0.35, true);
   const hit = resolveShot(aimRay(sx, sy));
@@ -1303,10 +1315,11 @@ function tick(dtReal) {
   camera.position.copy(view.pos); camera.position.y -= ce * 0.74; camera.position.z += ce * 0.12;
   player.kick = Math.max(0, player.kick - dtReal * 7); player.shake = Math.max(0, player.shake - dtReal * 2.2);
   const sh = player.shake * player.shake;
-  camera.position.x += Math.sin(game.t * 1.1) * 0.005 + (Math.random() - 0.5) * sh * 0.06;
-  camera.position.y += Math.sin(game.t * 1.7) * 0.003 + (Math.random() - 0.5) * sh * 0.05;
+  const st = performance.now() / 1000, w1 = Math.sin(st * 41) + Math.sin(st * 67) * 0.5, w2 = Math.sin(st * 53 + 1) + Math.sin(st * 31 + 2) * 0.5;
+  camera.position.x += Math.sin(game.t * 1.1) * 0.005 + w1 * sh * 0.04;
+  camera.position.y += Math.sin(game.t * 1.7) * 0.003 + w2 * sh * 0.035;
   const look = view.look.clone(); look.y += player.kick * 0.25 - ce * 0.9; look.x += ce * 0.6;
-  camera.lookAt(look); camera.rotateZ(ce * 0.05 + cam.roll + (Math.random() - 0.5) * sh * 0.02);
+  camera.lookAt(look); camera.rotateZ(ce * 0.05 + cam.roll + w1 * sh * 0.008);
   camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
   game.hurt = Math.max(0, (game.hurt || 0) - dtReal * 1.6); grade.uniforms.hurt.value = 0;
   grade.uniforms.slow.value = 1 - game.slow;
