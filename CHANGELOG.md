@@ -1,5 +1,8 @@
 # Dead Man's Hand Changelog
 
+## Back To Showcase — 2026-12-21
+The shooter's title screen has the studio's Back To Showcase button in the top-right corner, like every other game. Pressing it doesn't fire a shot, and it hides once you're playing.
+
 ## Main Game Swap — 2026-12-21
 The light-gun shooter is now the main Dead Man's Hand: the game's own link and the Showcase card open it. The old squad-tactics game (0.9.1, The Dry Creek Bank Job) is unchanged and still playable at /dead-mans-hand/classic/.
 
