@@ -1,5 +1,12 @@
 # Dead Man's Hand Changelog
 
+## 0.18.0 — 2026-12-22 · Stage 3: Train Robbery (Test Page Only)
+On the hidden test page (/dead-mans-hand/next/), not the public game. Working title "Train Robbery": the name is Jacob's call.
+- After the vault, the camera walks into the strongroom, the screen dips to black, and Stage 3 opens at a desert water stop at night, where the gang has the express held. Three stops: The Water Stop (beside the train, men climb onto the car roofs, come through the gaps between the cars, round the engine and up from behind a boulder and crates), The Express Car (inside: coin crates and mail to hide behind, men through the end doorway), and The Engine (up on the express car roof looking down the train: men climb into the tender and come out on the ground either side). Stage Clear now stamps at the end of every stage, not only the last.
+- Real models: a scanned steam engine and tender (Liberty Express No. 14) and a weathered wooden boxcar from Sketchfab (CC BY, credited on the title screen); cordwood stacks, boulders, crates, a barrel and gravel, plank and floor surfaces. Jacob: "it doesn't match the texture style of the train cars, fix in blender": the engine was weathered in Blender (an occlusion bake drives faded paint, dust, rust and grime) so it sits with the worn cars. The first engine (a flat low-poly model) and the fallen log were replaced.
+- Checked by script: no route through a prop, every end spot inside the frame, and the pop-in audit clean (men climb, walk in from out of frame, or rise from cover).
+- Test link that starts at the train: /dead-mans-hand/next/?from=8 (shoot to start).
+
 ## 0.17.2 — 2026-12-22 · Bank Vault Polish (Test Page Only)
 Jacob: "Nice flow and design. make a graphics and gameplay pass on it to polish and keep going"
 - Graphics: the counter front is a deep mahogany instead of red; four wall lamps and a glow on the pressed-tin ceiling warm the lobby; a woven rug in the back office; the chandelier hangs over the lobby floor.

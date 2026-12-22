@@ -47,3 +47,10 @@ From Pixabay Music, under the Pixabay Content License (free for games, no attrib
 ## 0.17.0 (test page): Bank Vault
 - Bank props from Poly Haven (CC0): Chandelier 01, Cash Register 01, Large Iron Gate, Gothic Cabinet 01, Drawer Cabinet, Wooden Table 01, Painted Wooden Bench, Wall Clock, Vintage Oil Lamp, Treasure Chest, Old Military Crate, Vintage Cabinet 01. Cut down and recompressed for the game.
 - Bank surfaces from Poly Haven (CC0): Marble Tiles, Wooden Panels, Painted Plaster Wall, Stone Tiles, Old Stone Wall.
+
+## 0.18.0 (test page): Train Robbery
+- Locomotive: "Liberty Express No. 14 (1910) - train engine" by Brian Trepanier (CMBC), Sketchfab, CC BY 4.0. Straightened, weathered in Blender to match the cars (faded paint, dust, rust, grime from a baked occlusion pass), cut down and recompressed.
+- Express and freight cars: "Railway Carriage" by Vitaliy Kovalchuk (Domender), Sketchfab, CC BY 4.0. Ground and rails removed.
+- Cordwood: "Log Pile (Game Ready / 2K PBR)" by Meerschaum Digital, Sketchfab, CC BY 4.0. Logs: "Log pile (game ready asset)" by apariciosilva3D, Sketchfab, CC BY 4.0.
+- Poly Haven (CC0): Namaqualand Boulder 04, Namaqualand Boulders 01, Rock 09, Shrub 03, Wooden Crate 01, Barrel 03; Gravel, Dark Wooden Planks, Brown Planks 05 textures.
+- The CC BY credits show on the title screen of the test page.
