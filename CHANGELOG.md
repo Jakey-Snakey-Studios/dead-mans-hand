@@ -1,7 +1,7 @@
 # Dead Man's Hand Changelog
 
-## 0.19.0 — 2026-12-23 · Wanted Posters (Test Page Only)
-Design pass on every screen of the test page (/dead-mans-hand/next/). The public game is unchanged.
+## 0.19.0 — 2026-12-23 · Wanted Posters (Live)
+Design pass on every screen. 0.17.0 to 0.19.0 went live together on 23 Dec 2026, with Stage 2 and Stage 3.
 - **Title.** Easy and Normal are two wanted posters: shoot the one you want. The faces are the game's own outlaw portraits, redrawn as engravings. It used to start whichever half of the screen you shot, so a stray click began a game.
 - **Clean attract mode.** The score, lives and key hints no longer show through the title.
 - **Pause.** Esc, P, or a Pause button on phones and iPads; also when you leave the window. The clock, sounds and music all stop. There was no pause before.
@@ -9,19 +9,20 @@ Design pass on every screen of the test page (/dead-mans-hand/next/). The public
 - **HUD.** Bigger lives, score and cylinder that grow with the screen. "Reload" says how to do it. The unused red damage layer is deleted.
 - **Results.** Printed on a poster with the rank stamped on it. It reads All Stages Clear, since it comes after Stage 3.
 - How To Play, Settings, What's New and Credits each have their own screen, over the title and over the pause screen.
+- The title and its buttons fit in a short browser window.
 - Arrow keys, Enter and Esc work in every menu (`jss-menu.js`).
 
 ## 0.18.1 — 2026-12-22 · Stage 3 Named
 Jacob named Stage 3 "The 4:10 Express". The stage card on the test page now reads Stage 3 · The 4:10 Express.
 
-## 0.18.0 — 2026-12-22 · Stage 3: Train Robbery (Test Page Only)
-On the hidden test page (/dead-mans-hand/next/), not the public game. Working title "Train Robbery": the name is Jacob's call.
+## 0.18.0 — 2026-12-22 · Stage 3: Train Robbery (Live)
+Working title "Train Robbery": the name is Jacob's call.
 - After the vault, the camera walks into the strongroom, the screen dips to black, and Stage 3 opens at a desert water stop at night, where the gang has the express held. Three stops: The Water Stop (beside the train, men climb onto the car roofs, come through the gaps between the cars, round the engine and up from behind a boulder and crates), The Express Car (inside: coin crates and mail to hide behind, men through the end doorway), and The Engine (up on the express car roof looking down the train: men climb into the tender and come out on the ground either side). Stage Clear now stamps at the end of every stage, not only the last.
 - Real models: a scanned steam engine and tender (Liberty Express No. 14) and a weathered wooden boxcar from Sketchfab (CC BY, credited on the title screen); cordwood stacks, boulders, crates, a barrel and gravel, plank and floor surfaces. Jacob: "it doesn't match the texture style of the train cars, fix in blender": the engine was weathered in Blender (an occlusion bake drives faded paint, dust, rust and grime) so it sits with the worn cars. The first engine (a flat low-poly model) and the fallen log were replaced.
 - Checked by script: no route through a prop, every end spot inside the frame, and the pop-in audit clean (men climb, walk in from out of frame, or rise from cover).
 - Test link that starts at the train: /dead-mans-hand/next/?from=8 (shoot to start).
 
-## 0.17.2 — 2026-12-22 · Bank Vault Polish (Test Page Only)
+## 0.17.2 — 2026-12-22 · Bank Vault Polish (Live)
 Jacob: "Nice flow and design. make a graphics and gameplay pass on it to polish and keep going"
 - Graphics: the counter front is a deep mahogany instead of red; four wall lamps and a glow on the pressed-tin ceiling warm the lobby; a woven rug in the back office; the chandelier hangs over the lobby floor.
 - Gameplay: more to shoot. The oil lamps on the counter and the four wall lamps go dark when shot, the clock over the vault shatters, and the frosted windows break out to the night street. A Winchester lies on the coin crates and a doctor's tonic on the gold in the strongroom.
@@ -31,7 +32,7 @@ Jacob: "Nice flow and design. make a graphics and gameplay pass on it to polish 
 Jacob: "i cant see the mouse on the menu". The game hides the system pointer and draws its own crosshair, but on the title screen the demo bot playing behind it was driving that crosshair, so your mouse had nothing to show. Now the crosshair follows your mouse on the menu (the bot aims unseen), the Easy or Normal plaque you point at lights up, and shooting it starts the game with your aim where you clicked. Same fix on the test page (0.17.1).
 
 ## 0.17.0 — 2026-12-22 · Stage 2: Bank Vault (Test Page Only)
-On the hidden test page (/dead-mans-hand/next/), not the public game. Working title "Bank Vault": the name is Jacob's call.
+Working title "Bank Vault": the name is Jacob's call.
 - After the street, the camera walks up the bank steps, the screen dips to black, and Stage 2 opens inside Dry Creek Savings. Three stops: The Lobby (a brass teller cage with three windows, a raised tellers' platform, a dark side hall through an arch), The Back Office (coin crates to hide behind, office doors either side of the vault), and The Vault (the gang blows the round steel door, men come out through the smoke, rise from behind the gold and stand behind the iron gate by the safe). Stage Clear and the results card follow the vault.
 - Every man comes in a way you can see: through an office door that swings open, out of the hall, out of the vault doorway, or up from behind cover tall enough to hide him completely. Checked by script: no route walks through a prop; every man's final spot is inside the frame; the pop-in audit finds no pop-ins, jumps or vanishes; a 60 fps recording of the whole stage shows no snaps or flicker, and nobody aims from off screen.
 - New props and surfaces from Poly Haven (CC0): chandeliers, cash registers, oil lamps, cabinets, a desk, benches, a wall clock, an iron gate, strongboxes and gold crates; marble floor, panelled walls, painted plaster, stone. The vault door is built in the game: painted steel, brass bolts, a spoked wheel and locking bolts round the rim.

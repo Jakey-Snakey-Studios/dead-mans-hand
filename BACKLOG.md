@@ -13,7 +13,7 @@ Polish means (Jacob, Dec 12 15:52): check textures for breaks and lighting; chec
 
 ## Overhaul: First-Person Light-Gun Shooter (plan: docs/overhaul-plan.md, rev 3)
 - [x] 0.19.0 UI and menu design pass on the test page — Dec 23, 2026
-- [ ] Jacob: play 0.19.0 on the test page with the light gun, then promote it. Ships with the overhaul itself. — Dec 23, 2026
+- [x] Jacob signed off 0.19.0 and it went live — Dec 23, 2026
 - [ ] Controller support for the light-gun game (menus and play): it has none yet — Dec 23, 2026
 - [x] M1 Style Frame: proto/ (one saloon area, lock-on rings, Justice Shot, hat and head shots, cover and reload, breakable bottles and lamps, kill cam, Area Clear, demo bot). Still and clip in docs/style-frame/.
 - [x] Jacob: approve the look (21 Dec 2026: approved; the shooter is now the main game, old game at classic/) (hero.jpg, the clip, or play proto/ on PC and iPad)
@@ -37,8 +37,9 @@ Polish means (Jacob, Dec 12 15:52): check textures for breaks and lighting; chec
 - [x] (0.16.1) 30 fps (Jacob, 21 Dec 2026): the 60 fps lock is removed; 120 fps measured on the RTX
 - [x] (0.16.0) Review 4 (21 Dec 2026): street doors fitted inside each building's own frame (no casing clash, bank scaled up for a full-height door); no man appears, jumps or vanishes in view (automated full-stage check); roof-leap, dynamite-from-the-doorway and run-in entrances; more cover in the saloon and street; townsfolk jog at a matched pace; Steel Badge's arcade hit spark replaces the white flash; HD textures on PC and clean street dirt
 - [x] 0.16.3: runners fixed at the root (run clips carried 2+ m of forward travel per stride); screen shake cut to a small kick on your shots and dynamite only
-- [ ] Stage 2 Bank Vault (0.17.0) is on the test page: waits on Jacob's sign-off and a name before it goes into the public game. Next stages proposed: the train robbery (needs a locomotive and cars), then the jailbreak
-- [ ] Stage 3 The 4:10 Express (0.18.0, named 0.18.1) is on the test page after the bank: waits on Jacob's sign-off. Next proposed: the jailbreak.
+- [x] Stage 2 Bank Vault: live with 0.19.0 — Dec 23, 2026
+- [ ] Name for Stage 2: Bank Vault is a working title, Jacob to pick
+- [x] Stage 3 The 4:10 Express: live with 0.19.0 — Dec 23, 2026. Next proposed: the jailbreak.
 - [ ] Townsfolk runners return: cut in 0.16.3 because the model's own run clip lurches. Needs a townsperson on a Mixamo rig with a Mixamo run, watched at real speed before it ships
 - [ ] Review 4 follow-ups: a mounted rider and a man out of the stagecoach need a rigged horse and a coach door (none in the library); the rooftop man is small on screen until he leaps; the bank's upper windows could take a window gunman like the saloon's
 - [x] proto 0.15.0: Pinkerton (bad Mixamo rig) replaced by the Heavy in every wave.
