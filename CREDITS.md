@@ -54,3 +54,6 @@ From Pixabay Music, under the Pixabay Content License (free for games, no attrib
 - Cordwood: "Log Pile (Game Ready / 2K PBR)" by Meerschaum Digital, Sketchfab, CC BY 4.0. Logs: "Log pile (game ready asset)" by apariciosilva3D, Sketchfab, CC BY 4.0.
 - Poly Haven (CC0): Namaqualand Boulder 04, Namaqualand Boulders 01, Rock 09, Shrub 03, Wooden Crate 01, Barrel 03; Gravel, Dark Wooden Planks, Brown Planks 05 textures.
 - The CC BY credits show on the title screen of the test page.
+
+## Menus (0.19.0, test page)
+- Wanted posters (`assets/ui/poster.webp`, `wanted-easy.webp`, `wanted-normal.webp`): made for the game from its own portraits in `assets/portraits`.

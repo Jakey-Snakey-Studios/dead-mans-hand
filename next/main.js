@@ -15,19 +15,21 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-const VERSION = '0.18.1';
+const VERSION = '0.19.0';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
 let ATTRACT = !DEMO && !MANUAL;
-if (ATTRACT) { document.getElementById('title').classList.add('on'); document.body.classList.add('attract'); }
+if (ATTRACT) { document.getElementById('title').classList.add('on'); document.body.classList.add('attract', 'menu'); }
 const FAMILY = Q.has('family'), TOUCH = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window && !matchMedia('(any-pointer:fine)').matches),   /* a touch-screen Windows laptop has a fine pointer too: it is a PC */ COVER = Q.has('cover');
 if (TOUCH) document.body.classList.add('touch');
 /* PC first (studio rule): desktop high tier = full draw resolution up to 2x, 4096 shadow maps, 16x anisotropy, no frame lock (0.16.1). ?pc / ?nopc force it. */
 const PC = Q.has('pc') || (!TOUCH && !Q.has('nopc'));
 if (PC) document.body.classList.add('kb');
 if (COVER) document.body.classList.add('cover');
-if (Q.has('sinden')) document.body.classList.add('sinden');
+/* 0.19.0 settings, remembered: music, sound, crosshair, light gun border (?sinden still turns the border on) */
+const store = (k, d) => { try { const v = localStorage.getItem('dmh-' + k); return v == null ? d : v === '1'; } catch (e) { return d; } };
+const SET = { music: store('music', true), sound: store('sound', true), cross: store('cross', true), border: Q.has('sinden') || store('border', false) };
 if (Q.has('post')) document.body.classList.add('post');
 { const v = document.createElement('div'); v.id = 'ver'; v.textContent = 'v' + VERSION; document.body.appendChild(v); }
 const A = '../assets/';
@@ -52,7 +54,7 @@ const MODES = {
 };
 let MODE = Q.has('easy') ? 'easy' : Q.has('normal') ? 'normal' : (localStorage.getItem('dmh-mode') || 'normal');
 function setMode(m) { MODE = MODES[m] ? m : 'normal'; const k = MODES[MODE]; T.ring = k.ring; T.maxRings = k.maxRings; T.invuln = k.invuln; try { localStorage.setItem('dmh-mode', MODE); } catch (e) {}
-  for (const el of document.querySelectorAll('#modes [data-m]')) el.classList.toggle('sel', el.dataset.m === MODE); const b = document.getElementById('modeTag'); if (b) b.textContent = MODE === 'easy' ? 'Easy' : 'Normal'; }
+}
 setMode(MODE);
 
 // ---------- renderer, scene, camera ----------
@@ -63,7 +65,7 @@ const POST = Q.has('post');
 /* ?arcade: every model converted to one look, the Model 2 way: Gouraud (Lambert) shading, one small cleaned colour texture each,
    no normal or shine maps, the same colour treatment for everything. ?arcade=flat adds faceted flat shading. */
 const ARCADE = !Q.has('classic'), ARCADE_FLAT = Q.get('arcade') === 'flat';   /* the arcade look is the default; ?classic for the old one */
-const hurtEl = document.getElementById('hurt'), justEl = document.getElementById('justice');
+const justEl = document.getElementById('justice');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !POST, powerPreference: 'high-performance', preserveDrawingBuffer: MANUAL });
 /* resolution adapts to the device: start near 1 pixel per screen point, drop if frames run long, climb back if there is room */
 const DPR_MAX = Math.min(devicePixelRatio, TOUCH ? 1.25 : PC ? 2 : 1.5);
@@ -196,7 +198,7 @@ function addDoor(cx, y0, y1, w, z, leafM, M = { cas: doorCasingM, pnl: doorPanel
 
 // ---------- audio (recorded only) ----------
 const AC = new (window.AudioContext || window.webkitAudioContext)();
-const master = AC.createGain(); master.gain.value = MUTE ? 0 : 0.9; master.connect(AC.destination);
+const master = AC.createGain(); master.gain.value = MUTE || !SET.sound ? 0 : 0.9; master.connect(AC.destination);
 const duckF = AC.createBiquadFilter(); duckF.type = 'lowpass'; duckF.frequency.value = 20000; duckF.connect(master);
 const bufs = {};
 const sfxFiles = ['bp1', 'bp2', 'bp3', 'bp4', 'rev_close1', 'rev_close2', 'rev_far1', 'rev_far2', 'rev_far3', 'cyl', 'sa_cock', 'click1', 'click2', 'ricochet1', 'ricochet2', 'ricochet3', 'whiz1', 'whiz2', 'wood', 'metal1', 'metal2', 'glass1', 'creak1', 'creak2', 'shells1', 'marlin1', 'marlin2', 'marlin3', 'lever1', 'lever_cyc', 'dynamite', 'paper'];
@@ -208,7 +210,7 @@ function sfx(n, vol = 1, rate = 1, dry = false) {
 }
 let music = null;
 function startMusic() {
-  if (MUTE || music) return; music = new Audio(`${A}music/saloon.mp3`); music.loop = true; music.volume = 0.32;
+  if (MUTE || music || !SET.music || game.paused) return; music = new Audio(`${A}music/saloon.mp3`); music.loop = true; music.volume = 0.32;
   music.play().catch(() => {});
 }
 
@@ -1217,7 +1219,8 @@ function shoot(sx, sy) {
   if (game.weapon === 'revolver' && player.rounds <= 0) { hud.reload(true); if (MODES[MODE].autoReload && !DEMO) setTimeout(reload, 450); }   /* Easy: the gun reloads itself */
 }
 /* measured: score shows as a small number in the corner (by the score), never at the enemy */
-function scorePts(base, sx, sy, label, cls = '') { const pts = base * game.combo; game.score += pts; hud.score(); const n = pops.filter(q => q.d.classList.contains('c')).length; popup(innerWidth - 24, 92 + n * 26, label ? `${label} ${pts}` : `${pts}`, 'c ' + cls); return pts; }
+function scorePts(base, sx, sy, label, cls = '') { const pts = base * game.combo; game.score += pts; hud.score(); const u = clamp(innerHeight * 0.01481, 11, 40), used = new Set(pops.map(q => q.row)); let n = 0; while (used.has(n)) n++;   /* the first free row, so two scores never print on top of each other */
+  popup(innerWidth - 1.7 * u, (7.4 + n * 2) * u, label ? `${label} ${pts}` : `${pts}`, 'c ' + cls); pops[pops.length - 1].row = n; return pts; }
 function missed() { if (game.hitsRow > 0) { game.combo = Math.max(1, game.combo - 1); game.hitsRow = 0; hud.combo(); } }
 const ZONES = [
   ['hat', 'Head', 0.25, 0.15], ['head', 'Head', 0.08, 0.13], ['gun', null, 0, 0.13], ['hand', 'RightHand', 0, 0.1],
@@ -1431,7 +1434,7 @@ const STAR = '<svg viewBox="-50 -50 100 100"><path d="M0-46L13-14 47-13 20 8 30 
 const hud = {
   lives() { $('lives').innerHTML = Array.from({ length: T.lives }, (_, i) => STAR.replace('<svg', `<svg class="${i < player.lives ? '' : 'gone'}"`)).join(''); },
   score() { $('score').textContent = game.score.toLocaleString(); },
-  combo() { $('combo').textContent = game.combo > 1 ? `x${game.combo} combo` : ''; },
+  combo() { $('combo').textContent = game.combo > 1 ? `X${game.combo} Combo` : ''; },
   cyl() {
     const el = $('cyl');
     if (game.weapon === 'rifle') { el.style.transform = 'none'; el.innerHTML = `<circle r="46" fill="#2a1d14" stroke="#D4A940" stroke-width="3"/><text y="-8" text-anchor="middle" font-family="Rye" font-size="15" fill="#D4A940">Rifle</text><text y="26" text-anchor="middle" font-family="Rye" font-size="34" fill="#EDE3CF">${game.rifle}</text>`; return; }
@@ -1446,7 +1449,7 @@ const hud = {
     const s = game.stats, acc = s.shots ? Math.round(s.hits / s.shots * 100) : 0, secs = Math.round(game.t - s.t0);
     const rank = s.civ === 0 && s.hurt === 0 && acc >= 85 ? 'S' : s.civ === 0 && s.hurt <= 1 && acc >= 70 ? 'A' : s.hurt <= 3 && acc >= 50 ? 'B' : 'C';
     const row = (k, v) => `<div class="row"><span>${k}</span><b>${v}</b></div>`;
-    r.innerHTML = `<h2>Stage Clear</h2><div class="sub">The Gilded Spur</div>${row('Shots Fired', s.shots)}${row('Hits', s.hits)}${row('Accuracy', acc + '%')}${row('Justice Shots', s.justice)}${row('Headshots', s.heads)}${row('Hits Taken', s.hurt)}${row('Time', secs + 's')}${row('Score', game.score.toLocaleString())}<div class="rank">Rank <b>${rank}</b></div><div class="again">${DEMO ? '' : (TOUCH ? 'Tap' : 'Shoot') + ' To Play Again'}</div>`;
+    r.innerHTML = `<h2>All Stages Clear</h2><div class="rw"><small>Score</small>${game.score.toLocaleString()}</div>${row('Accuracy', acc + '%')}${row('Justice Shots', s.justice)}${row('Headshots', s.heads)}${row('Hits Taken', s.hurt)}${row('Time', Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0'))}<div class="rank">Rank<b>${rank}</b></div><div class="again">${DEMO ? '' : (TOUCH ? 'Tap' : 'Shoot') + ' To Continue'}</div>`;
   },
 };
 function popup(x, y, text, cls = '') { const d = document.createElement('div'); d.className = 'pop ' + cls; d.textContent = text; d.style.left = x + 'px'; d.style.top = y + 'px'; $('hud').appendChild(d); pops.push({ d, t: 1 }); }
@@ -1482,16 +1485,17 @@ function drawRings() {
 const cross = $('cross');
 function setAim(x, y, show = true) { aim.x = x; aim.y = y; if (show) cross.style.transform = `translate(${x}px,${y}px)`; }
 /* on the title screen the crosshair is YOURS (Jacob: can't see the mouse on the menu): the demo bot behind it aims unseen, and the plaque you point at lights up */
-function menuAim(x, y) { cross.style.transform = `translate(${x}px,${y}px)`; const m = $('modes'); if (m) { const sp = m.querySelectorAll('span'); sp.forEach((s, i) => s.classList.toggle('hot', (x < innerWidth / 2) === (i === 0))); } }
+function menuAim(x, y) { cross.style.transform = `translate(${x}px,${y}px)`; }
+const inMenu = () => ATTRACT || game.paused;
 function offscreen(x, y) { return x <= 2 || y <= 2 || x >= innerWidth - 3 || y >= innerHeight - 3; }
 addEventListener('contextmenu', e => e.preventDefault());
-addEventListener('pointermove', e => { if (DEMO) return; if (ATTRACT) { menuAim(e.clientX, e.clientY); return; } setAim(e.clientX, e.clientY); aim.out = offscreen(e.clientX, e.clientY); });
+addEventListener('pointermove', e => { if (DEMO) return; if (inMenu()) { menuAim(e.clientX, e.clientY); return; } setAim(e.clientX, e.clientY); aim.out = offscreen(e.clientX, e.clientY); });
 document.addEventListener('pointerleave', () => { aim.out = true; });
 document.addEventListener('pointerenter', () => { aim.out = false; });
 addEventListener('pointerdown', e => {
   if (AC.state !== 'running') AC.resume(); startMusic();
   if (DEMO) return;
-  if (ATTRACT) { setMode(e.clientX < innerWidth / 2 ? 'easy' : 'normal'); startGame(); if (e.pointerType !== 'touch') setAim(e.clientX, e.clientY); return; }   /* shoot the Easy plaque (left) or Normal (right) */
+  if (inMenu() || (e.target.closest && e.target.closest('button,a'))) return;   /* menus answer to their own buttons; the two posters start the game */
   if (game.results) { if (game.resultsT > 1.5) goAttract(); return; }
   if (e.target === $('cover')) return;
   if (e.pointerType !== 'touch') setAim(e.clientX, e.clientY);
@@ -1501,9 +1505,10 @@ addEventListener('pointerdown', e => {
   aim.held = true; shoot(e.clientX, e.clientY);
 });
 addEventListener('pointerup', e => { aim.down = false; aim.held = false; if (e.button === 1) player.coverWant = false; });
-addEventListener('keydown', e => { if (e.repeat) return; if (e.code === 'Space' && COVER) player.coverWant = true; if (e.code === 'KeyR') reload();
-  if (e.code === 'KeyH') document.body.classList.toggle('nokeys');
-  if (ATTRACT && (e.code === 'KeyE' || e.code === 'KeyN' || e.code === 'Enter')) { if (AC.state !== 'running') AC.resume(); startMusic(); setMode(e.code === 'KeyE' ? 'easy' : e.code === 'KeyN' ? 'normal' : MODE); startGame(); }
+addEventListener('keydown', e => { if (e.repeat) return; if (e.code === 'Space' && COVER) player.coverWant = true; if (e.code === 'KeyR' && !inMenu()) reload();
+  if (e.code === 'Escape' || e.code === 'KeyP') { if (!sheet()) game.paused ? resume() : pause(); return; }
+  if (game.paused) return;
+  if (ATTRACT && (e.code === 'KeyE' || e.code === 'KeyN' || (e.code === 'Enter' && document.activeElement === document.body)) && !document.querySelector('.sheet.on')) { if (AC.state !== 'running') AC.resume(); startMusic(); setMode(e.code === 'KeyE' ? 'easy' : e.code === 'KeyN' ? 'normal' : MODE); startGame(); }
   else if (game.results && game.resultsT > 1.5 && e.code === 'Enter') goAttract(); });
 addEventListener('keyup', e => { if (e.code === 'Space') player.coverWant = false; });
 const cv = $('cover');
@@ -1579,9 +1584,25 @@ function startArea(i) {
     used.add(m); spawn(m, w);
   }
 }
-function goAttract() { ATTRACT = true; $('title').classList.add('on'); document.body.classList.add('attract'); perf.t = 0; restart(); }
+function goAttract() { ATTRACT = true; $('title').classList.add('on'); document.body.classList.add('attract', 'menu'); perf.t = 0; restart(); }
+/* 0.19.0 pause: Esc, P or the Pause button on touch; also when the window is hidden. The clock, the sounds and the music all stop */
+function pause() { if (ATTRACT || DEMO || MANUAL || game.paused || game.results) return; game.paused = true; aim.held = aim.down = false; player.coverWant = false; $('pause').classList.add('on'); document.body.classList.add('menu'); AC.suspend(); if (music) music.pause(); }
+function resume() { if (!game.paused) return; game.paused = false; $('pause').classList.remove('on'); document.body.classList.remove('menu'); AC.resume(); if (music && SET.music) music.play().catch(() => {}); last = performance.now(); }
+/* sheets open over the title or the pause screen; Back or Esc closes the one on top */
+function sheet() { const s = document.querySelector('.sheet.on'); if (!s) return false; s.classList.remove('on'); return true; }
+window.__sheet = sheet;
+function applySet() { document.body.classList.toggle('sinden', SET.border); document.body.classList.toggle('noxh', !SET.cross); master.gain.value = MUTE || !SET.sound ? 0 : 0.9; if (music && !SET.music) music.pause(); else if (music && !game.paused) music.play().catch(() => {}); for (const b of document.querySelectorAll('[data-set]')) b.textContent = SET[b.dataset.set] ? 'On' : 'Off'; }
+applySet();
+document.addEventListener('click', e => { const q = s => e.target.closest && e.target.closest(s); let b;
+  if ((b = q('.wp'))) { setMode(b.dataset.m); b.blur(); startGame(); setAim(e.clientX || innerWidth / 2, e.clientY || innerHeight / 2); }
+  else if ((b = q('[data-open]'))) { sheet(); const s = $(b.dataset.open); s.classList.add('on'); s.querySelector('.scroll').scrollTop = 0; }
+  else if (q('[data-back]')) sheet();
+  else if ((b = q('[data-set]'))) { const k = b.dataset.set; SET[k] = !SET[k]; try { localStorage.setItem('dmh-' + k, SET[k] ? '1' : '0'); } catch (x) {} applySet(); if (k === 'music' && SET.music) startMusic(); }
+  else if (q('#pRes')) resume(); else if (q('#pz')) pause(); else if (q('#pAgain')) { resume(); startGame(); } else if (q('#pQuit')) { resume(); goAttract(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+if (TOUCH) { $('nHow').textContent = 'Arcade speed. Tap the edge of the screen to reload.'; $('hAim').textContent = 'Tap to shoot. Six rounds in the cylinder.'; $('hRel').textContent = 'Tap the edge of the screen. On Easy, the gun reloads itself.'; $('rlH').textContent = 'Tap The Edge Of The Screen'; }
 function startGame() {
-  ATTRACT = false; $('title').classList.remove('on'); document.body.classList.remove('attract'); restart();
+  ATTRACT = false; $('title').classList.remove('on'); document.body.classList.remove('attract', 'menu'); restart();
   if (+(Q.get('from') || 0) > 0) { game.intro = 0; game.actioned = true; return; }   /* a ?from= link starts straight at that stop (the bank's own walk-in and card play instead of the saloon intro) */
   /* intro: the camera drops in from the balcony end of the room onto the first stop while the stage card shows */
   const A0 = AREAS[0], p1 = V(A0.pos), l1 = V(A0.look);
@@ -1719,7 +1740,7 @@ function frame(now) {
   /* 0.16.1 (Jacob, 21 Dec 2026: "30 fps??!?"): no frame lock. The 60 fps cap gave ~55 on a 165 Hz screen and fell to 30 whenever a
      frame missed its slot; the game now draws on every screen refresh (100+ fps on the RTX), with every motion timed by the real frame time */
   const dt = (now - last) / 1000; last = now;
-  if (!MANUAL) { tick(dt); render(); if (ATTRACT || DEMO) adapt(dt); }   /* resolution is settled during the title, never mid-fight */
+  if (!MANUAL) { if (!game.paused) tick(dt); render(); if (ATTRACT || DEMO) adapt(dt); }   /* resolution is settled during the title, never mid-fight */
 }
 
 // ---------- arcade conversion ----------
@@ -1798,7 +1819,7 @@ async function boot() {
   renderer.render(scene, camera);
   if (Q.has('from')) restart(); else startArea(0);
   $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 700);
-  window.__dm = { THREE, scene, streetDoors, solids, breakables, sticks, tick, render, game, player, men, enemies: men, aim, setAim, shoot, reload, camera, renderer, AREAS, restart, ready: true };
+  window.__dm = { THREE, scene, streetDoors, solids, breakables, sticks, tick, render, game, player, men, enemies: men, aim, setAim, shoot, reload, camera, renderer, AREAS, restart, startGame, hud, pause, ready: true };
   requestAnimationFrame(frame);
 }
 boot().catch(e => { $('load').innerHTML = 'Load Error<small>' + e.message + '</small>'; console.error(e); });

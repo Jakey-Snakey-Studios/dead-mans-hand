@@ -12,6 +12,9 @@ Polish means (Jacob, Dec 12 15:52): check textures for breaks and lighting; chec
 
 
 ## Overhaul: First-Person Light-Gun Shooter (plan: docs/overhaul-plan.md, rev 3)
+- [x] 0.19.0 UI and menu design pass on the test page — Dec 23, 2026
+- [ ] Jacob: play 0.19.0 on the test page with the light gun, then promote it. Ships with the overhaul itself. — Dec 23, 2026
+- [ ] Controller support for the light-gun game (menus and play): it has none yet — Dec 23, 2026
 - [x] M1 Style Frame: proto/ (one saloon area, lock-on rings, Justice Shot, hat and head shots, cover and reload, breakable bottles and lamps, kill cam, Area Clear, demo bot). Still and clip in docs/style-frame/.
 - [x] Jacob: approve the look (21 Dec 2026: approved; the shooter is now the main game, old game at classic/) (hero.jpg, the clip, or play proto/ on PC and iPad)
 - [x] (proto 0.7.0) Rebuilt to Virtua Cop 2 timings measured frame by frame (docs/reference/virtua-cop-2-measured.md): two-handed aim, white hit flash and starburst, stagger-in-place multi-hit, colour-countdown sight, fast area turns

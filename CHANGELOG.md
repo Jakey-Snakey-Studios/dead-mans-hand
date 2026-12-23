@@ -1,5 +1,16 @@
 # Dead Man's Hand Changelog
 
+## 0.19.0 — 2026-12-23 · Wanted Posters (Test Page Only)
+Design pass on every screen of the test page (/dead-mans-hand/next/). The public game is unchanged.
+- **Title.** Easy and Normal are two wanted posters: shoot the one you want. The faces are the game's own outlaw portraits, redrawn as engravings. It used to start whichever half of the screen you shot, so a stray click began a game.
+- **Clean attract mode.** The score, lives and key hints no longer show through the title.
+- **Pause.** Esc, P, or a Pause button on phones and iPads; also when you leave the window. The clock, sounds and music all stop. There was no pause before.
+- **Settings.** Music, Sound, Crosshair and Light Gun Border, remembered.
+- **HUD.** Bigger lives, score and cylinder that grow with the screen. "Reload" says how to do it. The unused red damage layer is deleted.
+- **Results.** Printed on a poster with the rank stamped on it. It reads All Stages Clear, since it comes after Stage 3.
+- How To Play, Settings, What's New and Credits each have their own screen, over the title and over the pause screen.
+- Arrow keys, Enter and Esc work in every menu (`jss-menu.js`).
+
 ## 0.18.1 — 2026-12-22 · Stage 3 Named
 Jacob named Stage 3 "The 4:10 Express". The stage card on the test page now reads Stage 3 · The 4:10 Express.
 
