@@ -16,9 +16,10 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createLook } from '../lib/jss-look.js';
 import { createRagdolls } from '../lib/jss-ragdoll.js';
+import { createFx } from '../lib/jss-fx.js';
 import { computeBoundsTree, acceleratedRaycast } from '../lib/three-mesh-bvh/three-mesh-bvh.js';
 
-const VERSION = '0.21.0';
+const VERSION = '0.21.1';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -757,6 +758,7 @@ function setAir(A, i) {
   BANKSET.visible = !A.train && i > 4; if (LIT.rim) LIT.rim.intensity = !A.train && i > 4 ? 14 : 45;
   if (!SKY.night || !SKY.night.tex) return; const dawn = A.train && (A.moving || A.brake) && !A.inside, inside = A.inside || (!A.train && (i < 2 || i > 4)), S = dawn ? SKY.dawn : SKY.night;
   scene.environment = inside ? SKY.warm : S.tex; scene.environmentIntensity = inside ? 0.7 : S.env; scene.fog.color.set(inside ? 0x1e1a1c : S.fog); scene.fog.density = inside ? 0.008 : S.den; SKY.train.material = S.m; SKY.town.visible = !A.train && i < 5; SKY.train.visible = !!A.train;   /* each dome is 148 m across: the town's one cut through the bank and stood black over the water stop */
+  fxTint(inside, dawn);
   if (LIT.hemi) { LIT.hemi.intensity = inside ? 0.9 : dawn ? 0.45 : 0.9; LIT.hemi.color.set(inside ? 0x8a84a0 : dawn ? 0xffc8a0 : 0x7f97c4); LIT.hemi.groundColor.set(inside ? 0x3a2416 : 0x2a2018); }
   if (LIT.front) LIT.front.intensity = inside ? 0.9 : dawn ? 0.5 : 0.7;
 }
@@ -783,7 +785,7 @@ function updateCut(dtReal) {
 function updateBank(dt, dtReal) {
   if (game.cardT > 0 && (game.cardT -= dtReal) <= 0) $('stagecard').classList.remove('on');
   if (game.blowAt != null && !game.cut && game.areaT >= game.blowAt) { game.blowAt = null;
-    const p = new THREE.Vector3(BX - 0.2, 1.1, BANK.zv + 0.55); explode(p, false);
+    const p = new THREE.Vector3(BX - 0.2, 1.1, BANK.zv + (FXS ? 1.7 : 0.55));   /* the new fireball is wider: in front of the door, not half inside the wall */ explode(p, false);
     for (let i = 0; i < 4; i++) smokePuff(p.clone().add(new THREE.Vector3(rnd(-0.9, 0.9), rnd(-0.2, 1.2), rnd(0, 0.7))), rnd(1.1, 1.6));
     vault.want = 1; setTimeout(() => sfx('creak1', 0.9, 0.45), 120); }
   const was = vault.open; vault.open += (vault.want - vault.open) * (1 - Math.exp(-dt * (vault.want ? 2.4 : 50)));
@@ -951,7 +953,8 @@ const TRAIN_AREAS = [
     ] }),
 ];
 /* a puff that streams back past the train (world -x is behind her) */
-function streamPuff(p, tint, s0, life, vx, vy, op, vz = 0) {
+function streamPuff(p, tint, s0, life, vx, vy, op, vz = 0, steam = false) {
+  if (FXS) { const w = steam ? 1.55 : 1.15, c = steam ? [w * FXT[0], w * FXT[1], w * 1.05 * FXT[2]] : [w * FXT[0], w * 0.86 * FXT[1], w * 0.68 * FXT[2]]; (steam && FXS.sheets.cloud.g ? FXS.sheets.cloud : FXS.sheets.smoke).add({ x: p.x, y: p.y, z: p.z, vx: -vx, vy, vz, drag: 0.15, vr: rnd(-0.4, 0.4), life, s0: s0 * 0.7, s1: s0 * 3, c, a0: op * 1.5, a1: 0, fade: 0.12, gy: steam ? -1e6 : 0 }); return; }
   const sp = sprite('smoke_04', tint, THREE.NormalBlending, 0); sp.position.copy(p); sp.material.rotation = Math.random() * 6;
   addFx(sp, life, (f, k, dt) => { sp.position.x -= vx * dt; sp.position.y += vy * dt * (1 - k * 0.5); sp.position.z += vz * dt; sp.scale.setScalar(s0 * (0.6 + k * 2.6)); sp.material.opacity = op * Math.min(1, k * 7) * (1 - k); });
 }
@@ -978,7 +981,7 @@ function updateTrain(dt) {
   const j = Math.exp(-((F.dist % 11.9) / 1.1)); F.sway.r = m * (Math.sin(t * 5.1) * 0.0055 + Math.sin(t * 8.3 + 1) * 0.0025); F.sway.x = m * Math.sin(t * 4.3 + 0.7) * 0.016; F.sway.y = m * (Math.sin(t * 7.7) * 0.006 - j * 0.012);
   for (const L of F.lamps) { const g = m * (Math.sin(t * 5.1 - 0.9 + L.ph * 0.1) * 0.13 + Math.sin(t * 3.1 + L.ph) * 0.05); L.p.rotation.x = g; L.p.position.z = L.z - 0.4 * Math.sin(g); }
   if ((F.smokeT -= dt) <= 0) {
-    if (F.v > 2) { F.smokeT = 0.09; streamPuff(F.stack.clone().add(new THREE.Vector3(rnd(-0.2, 0.2), 0.2, rnd(-0.2, 0.2))), 0x6d675f, rnd(1.0, 1.7), rnd(2.0, 2.8), F.v * 0.9, rnd(1.5, 2.3), 0.34, rnd(-0.9, -0.3)); }
+    if (F.v > 2) { F.smokeT = FXS ? 0.13 : 0.09; streamPuff(F.stack.clone().add(new THREE.Vector3(rnd(-0.2, 0.2), 0.2, rnd(-0.2, 0.2))), 0x6d675f, rnd(1.0, 1.7), rnd(2.0, 2.8), F.v * 0.9, rnd(1.5, 2.3), 0.34, rnd(-0.9, -0.3), true); }
     else { F.smokeT = rnd(0.45, 0.8); smokePuff(F.stack.clone().add(new THREE.Vector3(rnd(-0.2, 0.2), 0, rnd(-0.2, 0.2))), rnd(1.0, 1.5)); } }
   if (F.lamp) F.lamp.material.opacity = 0.85 + Math.sin(t * 17) * 0.05;
   updateHorses(dt);
@@ -1449,12 +1452,15 @@ function fireball(p, s, life, delay = 0) {
 }
 function explode(p, atUs) {
   sfx('dynamite', 1, 1, true); shake(atUs ? 0.45 : 0.3); hitStop(0.06); const q = p.clone(); if (q.y < 0.5) q.y = 0.5;
-  const f0 = new THREE.Sprite(glowMat(0xffe6b8)); f0.position.copy(q); addFx(f0, 0.14, (f, k) => { f0.scale.setScalar(2.5 + k * 3); f0.material.opacity = 1 - k; });
+  if (!FXS) { const f0 = new THREE.Sprite(glowMat(0xffe6b8)); f0.position.copy(q); addFx(f0, 0.14, (f, k) => { f0.scale.setScalar(2.5 + k * 3); f0.material.opacity = 1 - k; }); }
+  if (FXS) { fxGY = floorAt(q); FXS.explosion(q.x, q.y, q.z, 0.8, { smoke: 0.8 }); fxGY = -1e6; for (const n in FXS.sheets) for (const o of FXS.sheets[n].P) if (o.car === undefined) o.car = o.t <= 0 && !o.hold && Math.abs(o.x - q.x) < 4 && Math.abs(o.z - q.z) < 4; }
+  else {
   fireball(q, 3.4, 0.85); fireball(q.clone().add(new THREE.Vector3(rnd(-0.8, 0.8), rnd(0.1, 0.5), rnd(-0.4, 0.4))), 2.2, 0.7, 0.07); fireball(q.clone().add(new THREE.Vector3(rnd(-0.7, 0.7), rnd(0.3, 0.8), rnd(-0.4, 0.4))), 1.8, 0.65, 0.16);
   for (let i = 0; i < 9; i++) { const sp = sprite('kx_smoke', 0x2a2522, THREE.NormalBlending, 0); sp.position.copy(q); sp.material.rotation = Math.random() * 6; const v = new THREE.Vector3(rnd(-1.5, 1.5), rnd(0.7, 2.3), rnd(-1.2, 1.2)), s0 = rnd(1.0, 1.9); addFx(sp, rnd(1.6, 2.8), (f, k, dt) => { sp.position.addScaledVector(v, dt); v.multiplyScalar(1 - dt * 1.3); sp.scale.setScalar(s0 * (0.6 + k * 1.7)); sp.material.opacity = 0.62 * Math.min(1, k * 9) * (1 - k); }); }
   { const w = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: ringTex, color: 0xd8b48a, transparent: true, depthWrite: false })); w.rotation.x = -Math.PI / 2; w.position.set(q.x, Math.max(0.05, p.y - 0.4), q.z); addFx(w, 0.45, (f, k) => { w.scale.setScalar(1 + 7 * Math.sqrt(k)); w.material.opacity = 0.5 * (1 - k); }); }
+  }
   for (let i = 0; i < 26; i++) { const sp = new THREE.Sprite(glowMat(0xffa040)); sp.position.copy(q); const v = new THREE.Vector3(rnd(-6, 6), rnd(1, 8), rnd(-6, 6)), z = rnd(0.04, 0.1); addFx(sp, rnd(0.6, 1.5), (f, k, dt) => { v.y -= 9 * dt; v.multiplyScalar(1 - dt * 0.8); sp.position.addScaledVector(v, dt); sp.scale.setScalar(z * (1 - k * 0.6)); sp.material.opacity = 1 - k * k; }); }
-  dust(q, 1.6);
+  if (!FXS) dust(q, 1.6);
   const L = flashPool[flashI++ % flashPool.length]; L.position.copy(q); L.userData.t = 0.28; L.userData.k = 3;
   splinters(q, new THREE.Vector3(0, 1, 0), 26, chipM, 0.05);
   if (atUs) { if (COVER && player.cover > 0.5) { sfx('wood', 0.9); return; } if (player.invuln <= 0) hurtPlayer('Boom!'); }
@@ -1673,6 +1679,19 @@ function hitStop(s) { game.stop = Math.max(game.stop, s); }
 
 // ---------- effects ----------
 const fx = [];
+/* the studio's shared blasts, smoke, dust and flame (lib/jss-fx.js; a copy, never edited here). On for PC; phones and tablets keep the old ones until measured. ?fx=1 on, ?fx=0 off */
+let FXS = null, fxGY = -1e6; const FX_ON = Q.has('fx') ? Q.get('fx') !== '0' : FILM, FXT = [1, 1, 1], _fxRay = new THREE.Raycaster();
+/* the floor under a point: sprites fade out just above it */
+function floorAt(p) { _fxRay.set(new THREE.Vector3(p.x, p.y + 0.1, p.z), new THREE.Vector3(0, -1, 0)); _fxRay.far = 4; const h = _fxRay.intersectObjects(solids, false)[0]; return h ? h.point.y : 0; }
+/* smoke takes its shade from the air it is in */
+function fxTint(inside, dawn) { const c = inside ? [0.62, 0.5, 0.4] : dawn ? [0.8, 0.64, 0.54] : [0.42, 0.34, 0.32]; for (let i = 0; i < 3; i++) FXT[i] = c[i]; }
+function stepFx(dt) {
+  const v = trainFx.riding ? trainFx.v : 0;
+  if (v) for (const n in FXS.sheets) for (const q of FXS.sheets[n].P) if (q.car) q.x -= v * 0.9 * dt;   /* a blast beside the moving train is left behind with the desert */
+  for (const l of lampLights) { if (l.dead) { if (l.fl) { l.fl.stop(); l.fl = null; } continue; } if (!l.fl) l.fl = FXS.flame(0, 0, 0, 0.13); l.s.getWorldPosition(_lp); l.fl.move(_lp.x, _lp.y - 0.05, _lp.z); }
+  FXS.step(dt * 1.25, camera);
+}
+const _lp = new THREE.Vector3();
 function addFx(o, life, up) { scene.add(o); fx.push({ o, t: 0, life, up }); }
 function sprite(texName, color, blend = THREE.NormalBlending, op = 1) { return new THREE.Sprite(new THREE.SpriteMaterial({ map: fxTex(texName), color, blending: blend, depthWrite: false, transparent: true, opacity: op })); }
 // flash lights are a fixed pool that stays in the scene: adding a light changes the light count and recompiles every material (a 150 ms hitch)
@@ -1684,6 +1703,7 @@ function muzzleFlash(p, s) {
   const L = flashPool[flashI++ % flashPool.length]; L.position.copy(p); L.userData.t = 0.07; L.userData.k = 1;
 }
 function smokePuff(p, s, ours = false) {
+  if (FXS) { for (let i = 0; i < 2; i++) FXS.sheets.smoke.add({ x: p.x, y: p.y, z: p.z, vx: rnd(-0.2, 0.2), vy: rnd(0.2, 0.45), vz: rnd(-0.15, 0.15), drag: 0.5, vr: rnd(-0.3, 0.3), life: rnd(1.8, 2.8), s0: s * 0.7, s1: s * 2.6, c: [1.5 * FXT[0], 1.5 * FXT[1], 1.5 * FXT[2]], a0: ours ? 0.22 : 0.4, a1: 0, fade: 0.08, gy: -1e6 }); return; }
   for (let i = 0; i < (ours ? 3 : 4); i++) {
     const sp = sprite('smoke_04', 0xcfc3b4, THREE.NormalBlending, 0); sp.position.copy(p); sp.material.rotation = Math.random() * 6;
     const v = new THREE.Vector3(rnd(-0.15, 0.15), rnd(0.12, 0.3), rnd(-0.1, 0.1)); const s0 = s * rnd(0.6, 1), life = rnd(2.2, 3.6);
@@ -1691,6 +1711,7 @@ function smokePuff(p, s, ours = false) {
   }
 }
 function dust(p, s) {
+  if (FXS) { FXS.puff(p.x, p.y, p.z, s * 0.9, { c: [1.25, 1.02, 0.78], a: 0.6, life: 1.0 }); if (s > 0.5) FXS.burst(p.x, p.y, p.z, s * 0.5, { c: [1.3, 1.05, 0.8], count: 2 }); return; }
   for (let i = 0; i < 3; i++) {
     const sp = sprite('smoke_04', 0xa58a6c, THREE.NormalBlending, 0); sp.position.copy(p); const v = new THREE.Vector3(rnd(-0.4, 0.4), rnd(0.2, 0.7), rnd(-0.3, 0.3)); const life = rnd(0.8, 1.4);
     addFx(sp, life, (f, k, dt) => { sp.position.addScaledVector(v, dt); sp.scale.setScalar(s * (0.4 + k)); sp.material.opacity = 0.5 * (1 - k); });
@@ -2054,6 +2075,7 @@ function tick(dtReal) {
   { const W = trainFx.sway, on = (AREAS[game.area] || {}).train ? 1 : 0; camera.position.y += W.y * on; camera.position.z += W.x * on; look.z += W.x * on * 0.6; look.y += W.y * on * 0.5; if (on) camera.rotation.z = 0; }
   camera.lookAt(look); camera.rotateZ(ce * 0.05 + cam.roll + ((AREAS[game.area] || {}).train ? trainFx.sway.r : 0) + w1 * sh * 0.008);
   camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+  if (FXS) stepFx(dt);
   game.hurt = Math.max(0, (game.hurt || 0) - dtReal * 1.6); grade.uniforms.hurt.value = 0;
   grade.uniforms.slow.value = 1 - game.slow;
   if (!POST) { const sl = Math.max(0, 1 - game.slow); /* Jacob ruling: no red damage screen, ever */ game.justT = Math.max(0, (game.justT || 0) - dtReal); justEl.style.opacity = game.justT > 0 && ((game.justT * 6) | 0) % 2 === 0 ? '1' : '0';  }
@@ -2159,6 +2181,7 @@ async function boot() {
   scene.updateMatrixWorld(true);   // everything placed, so rays see it before the first frame renders
   // warm-up: one of every effect, and every man drawn once (textures only reach the GPU the first time something is drawn,
   // and every shader compiles on first use: either is a 150 ms stall mid-fight)
+  if (FX_ON) { const lite = !FILM, f = createFx({ S: scene, base: A + 'fxs/', lite, ground: () => fxGY, use: lite ? undefined : ['boom_a', 'boom_b', 'burst', 'smoke', 'cloud', 'fire', 'flame'], tint: FXT, renderer }); await f.ready; FXS = f; }
   { const p = new THREE.Vector3(0, 1.2, -5), n = new THREE.Vector3(0, 0, 1);
     muzzleFlash(p, 0.5); impactHit(p); smokePuff(p, 0.3); dust(p, 0.3); splinters(p, n, 2); splinters(p, n, 2, glassM, 0.03); splinters(p, n, 2, bloodM, 0.02); splinters(p, n, 2, paneShardM, 0.03); sparks(p, 2); blood(p, n, 1);
     fireball(p, 1, 1); for (const t of ['kx_fire', 'kx_smoke', 'scorch_01', 'explflip']) { const s = sprite(t, 0xffffff); s.position.copy(p); addFx(s, 1, () => {}); }
@@ -2166,6 +2189,7 @@ async function boot() {
   men.forEach((e, i) => { e.g.visible = true; e.g.position.set(-3 + i * 0.8, 0, -5); }); for (const h of trainFx.horses) { h.g.visible = true; h.g.position.set(0, 0, -8); } for (const o of trainFx.world) o.p.visible = true;
   camera.position.copy(view.pos); camera.lookAt(view.look); camera.updateMatrixWorld();
   /* draw EVERYTHING once, street included: textures reach the GPU on first draw, and an unseen street prop would otherwise upload mid-stage (a 137 ms hitch) */
+  if (FXS) FXS.warm();
   const culled = []; scene.traverse(o => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
   /* timber, plaster and paint: uneven tone but no bare-metal chips, which showed as little square flecks */
   if (FILM) scene.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial) { m.defines = m.defines || {}; m.defines.JSS_SOFT = ''; m.needsUpdate = true; } });
@@ -2175,14 +2199,14 @@ async function boot() {
   { const bb = new THREE.Box3(), cc = new THREE.Vector3(), own = new Set([...men.map(e => e.g), ...trainFx.horses.map(h => h.g), SKY.town, SKY.train]);
     for (const o of [...scene.children]) { if (o.isLight || o.isCamera || own.has(o) || !(o.isMesh || o.isGroup || o.isSprite) || o.target) continue; bb.setFromObject(o); if (bb.isEmpty()) continue; bb.getCenter(cc); if (Math.abs(cc.x - BX) < 11 && cc.z > -26 && cc.z < 8) BANKSET.add(o); }
     scene.add(BANKSET); placeMoon(game.area); }
-  for (const f of fx) scene.remove(f.o); fx.length = 0;
+  for (const f of fx) scene.remove(f.o); fx.length = 0; if (FXS) FXS.clear();
   men.forEach(e => { e.g.visible = false; }); resetTrain();
   renderer.shadowMap.needsUpdate = true;   /* draw the room's shadows once, now that it is all placed */
   /* ...and do it NOW, behind the loading screen: on the first frame of the fight it compiled 4 shadow shaders and cost a 35 ms stutter */
   drawAll(0);
   if (Q.has('from')) restart(); else startArea(0);
   $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 700);
-  window.__dm = { get RAG() { return RAG; }, seats, trainFx, LOOK, LIT, THREE, scene, streetDoors, solids, breakables, sticks, tick, render, game, player, men, enemies: men, aim, setAim, shoot, reload, camera, renderer, AREAS, restart, startGame, hud, pause, ready: true };
+  window.__dm = { get FXS() { return FXS; }, explode, smokePuff, dust, get RAG() { return RAG; }, seats, trainFx, LOOK, LIT, THREE, scene, streetDoors, solids, breakables, sticks, tick, render, game, player, men, enemies: men, aim, setAim, shoot, reload, camera, renderer, AREAS, restart, startGame, hud, pause, ready: true };
   requestAnimationFrame(frame);
 }
 boot().catch(e => { $('load').innerHTML = 'Load Error<small>' + e.message + '</small>'; console.error(e); });

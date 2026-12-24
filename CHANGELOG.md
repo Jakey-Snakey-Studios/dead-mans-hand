@@ -1,5 +1,11 @@
 # Dead Man's Hand Changelog
 
+## 0.21.1 — 2026-12-24 · New Blasts (Test Page)
+- **The studio's shared effects on PC** (`lib/jss-fx.js` 0.2.0): dynamite, gun smoke, dust, hoof dust, engine smoke and small flames in the lamps. Old blast and smoke pictures come out while it is on. Blasts beside the moving train are left behind with the desert.
+- Cost at 1080p with three blasts in half a second: worst 5% of frames 0.5 to 1.0 ms for the effects, whole frame 7.9 to 8.7 ms typical, worst 5% 8.5 to 10.4 ms (the old effects: 9.1 to 11.4 ms).
+- Phones and tablets keep the old effects until they are measured there. `?fx=1` and `?fx=0` switch them.
+- Muzzle flashes are unchanged.
+
 ## 0.21.0 — 2026-12-23 · Dead Weight (Test Page)
 Working title. The first step of the road to 1.0.
 - **Ragdolls on PC** (`lib/jss-ragdoll.js`, on Rapier). A shot man plays a beat of his recorded fall, then his own weight takes over. Riders drop from the saddle and are carried off with the ground. Shoot a falling man again and he jerks. Phones and tablets keep the recorded falls; `?noragdoll` turns it off.

@@ -110,6 +110,7 @@ body.touch.cover #cover{display:flex} body.touch #cross{display:none}
   <i style="--i:url(../assets/ui/cowboy-holster.svg)"></i><div><b>Pickups</b><span>Shoot the glowing gun to take it: Winchester, Coach Gun or Dynamite. The green bottle is a life.</span></div>
 </div></div></div><button class="btn" data-back data-first>Back</button></div>
 <div id="news" class="scr sheet"><div class="pp"><h2>What's New</h2><div class="scroll">
+  <h4>0.21.1</h4><p>New explosions, smoke, dust and steam on PC: dynamite now goes up in rolling fire that breaks into smoke.</p>
   <h4>0.21.0 Dead Weight</h4><p>Bodies fall by real physics on PC: shot men crumple where they stand, riders drop from the saddle and roll away behind the train.</p><p>Dynamite throws men through the air.</p><p>Shooting no longer stutters.</p><p>The last stop starts at once, with two men on you as the train halts.</p>
   <h4>0.20.0 Full Steam</h4><p>The 4:10 Express runs: she pulls out with you aboard, rocks down the line and brakes hard at the end.</p><p>Riders on horseback chase the train while you fight on the roof.</p><p>New lighting on PC: moonlight, real shadows on every man, and full detail on wood, leather and iron.</p><p>Two new guns to find: the Coach Gun, a wide blast, and Dynamite, thrown where you aim. Pickups float, turn and glint so you can spot them.</p><p>Every bottle, mug, jug and vase is its own target. Break them quickly for a bigger score.</p><p>Bodies melt into the ground. A man you disarm runs for it.</p><p>Each stage has its own music.</p>
   <h4>0.19.0 Wanted Posters</h4><p>Easy and Normal are two wanted posters: shoot the one you want.</p><p>A pause screen: Esc or P, or the Pause button on a phone or iPad.</p><p>How To Play, Settings and Credits have their own screens.</p><p>Music, sound, crosshair and the light gun border can be switched in Settings.</p><p>Results are printed on a poster, with your rank stamped on it.</p><p>Bigger lives, score and cylinder that grow with your screen.</p>
@@ -119,6 +120,7 @@ body.touch.cover #cover{display:flex} body.touch #cross{display:none}
   <h4>The Horses</h4><p>"Midnight" by Hoodbooger420, from Sketchfab, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, cut down and recoloured for the game</p>
   <h4>Train And Horse Sounds</h4><p>The Red Library (USC Cinema and Sunset Editorial), Internet Archive, CC0</p>
   <h4>The Train</h4><p>"Liberty Express No. 14" by Brian Trepanier, "Railway Carriage" by Vitaliy Kovalchuk, "Log Pile" by Meerschaum Digital and "Log pile" by apariciosilva3D, from Sketchfab, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, adapted for the game</p>
+  <h4>Explosions And Smoke</h4><p>Unity Labs VFX flipbooks, public domain (CC0).</p>
   <h4>Physics</h4><p>Rapier by Dimforge, <a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noopener">Apache 2.0</a>, and three-mesh-bvh by Garrett Johnson, MIT licence.</p>
   <h4>Icons</h4><p>game-icons.net, Lorc, Delapouite and contributors, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a></p>
   <h4>Guns And Bar Things</h4><p>"Double Barrel Coach Gun" by cillianxcorr, "Dynamite bundle" by DJMaesen, "Beer mug" by Dokazvo and "Whiskey and Wine Low-Poly Bottles" by Helyeouka, from Sketchfab, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, cut down for the game</p>
@@ -232,5 +234,5 @@ body.touch.cover #cover{display:flex} body.touch #cross{display:none}
 })();
 </script>
 <script>/* proto/ sits one folder down, so the Showcase links above point two levels up. The chip gets its own pointer (the game hides it) and keeps its press from firing a shot. */(function(){var s=document.createElement('style');s.textContent='#jssBack{cursor:pointer}';document.head.appendChild(s);var t=setInterval(function(){var a=document.getElementById('jssBack');if(!a)return;clearInterval(t);a.addEventListener('pointerdown',function(e){e.stopPropagation()})},200)})();</script>
-<script type="module" src="main.js?v=0.21.0"></script>
+<script type="module" src="main.js?v=0.21.1"></script>
 </body></html>

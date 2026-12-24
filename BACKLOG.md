@@ -14,6 +14,8 @@ Polish means (Jacob, Dec 12 15:52): check textures for breaks and lighting; chec
 ## Overhaul: First-Person Light-Gun Shooter (plan: docs/overhaul-plan.md, rev 3)
 - [ ] 0.20.0 Full Steam on the test page: moving train, riders, film look, two guns, single breakables, new pickups (Dec 23, 2026). Next steps to 1.0 are in docs/finish-line.md
 - [x] 0.21.0 Ragdolls, dynamite throws men, no stall on a shot, last stop starts at once (test page, Dec 23, 2026)
+- [x] 0.21.1 Shared studio effects (jss-fx 0.2.0) on PC (test page, Dec 24, 2026)
+- [ ] Measure jss-fx on phones and tablets, then turn it on there
 - [ ] Hats that fly off as real props. Tried 24 Dec on branch claude/flying-hats: the hats fly well, but the models have no head under the hat and a made-up one looks like a swimming cap. Needs real hair for all six men, modelled in Blender. Not on the test page.
 - [ ] 0.22 Dead Eye (automatic)
 - [ ] 0.23 A boss per stage and the closing duel
