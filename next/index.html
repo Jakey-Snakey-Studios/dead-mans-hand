@@ -118,6 +118,7 @@ body.touch.cover #cover{display:flex} body.touch #cross{display:none}
   <i style="--i:url(../assets/ui/cowboy-holster.svg)"></i><div><b>Pickups</b><span>Shoot the glowing gun to take it: Winchester, Coach Gun or Dynamite. The green bottle is a life.</span></div>
 </div></div></div><button class="btn" data-back data-first>Back</button></div>
 <div id="news" class="scr sheet"><div class="pp"><h2>What's New</h2><div class="scroll">
+  <h4>0.25.1</h4><p>Men who throw dynamite now stand their ground and hold it lit in their hand first, so you can see it coming.</p><p>The duel, the saloon and the express car bring you closer to the men.</p><p>Fixes: nobody walks through an open door, doors wait for bodies, dropped guns lie flat, and the boss's coat is cloth again.</p>
   <h4>0.25.0 Steady Hands</h4><p>Every gunman holds his pistol properly, in both hands, with straight wrists. That goes for the boss too.</p><p>Men walk around tables, posts and walls instead of through them.</p><p>Shot men tense, buckle and put their hands out before they go limp.</p><p>New bottles and tin mugs: old cloudy glass you can see into, one bottle per shot.</p>
   <h4>0.24.0</h4><p>Ground mist, blown dust and wind outdoors, a haze of smoke indoors.</p><p>Fixes: close blasts no longer white out the screen, real wooden splinters, the vault door's hinges, and Reload no longer covers the men.</p>
   <h4>0.23.0 The Boss</h4><p>One man is behind it all. Beat him at the bank and in the vault, and he gets away. Shoot his gun hand while he draws to stop his shot.</p><p>Then face him in a duel beside the train. Wait for the word. Too soon costs you a star.</p>
@@ -249,5 +250,5 @@ body.touch.cover #cover{display:flex} body.touch #cross{display:none}
 })();
 </script>
 <script>/* proto/ sits one folder down, so the Showcase links above point two levels up. The chip gets its own pointer (the game hides it) and keeps its press from firing a shot. */(function(){var s=document.createElement('style');s.textContent='#jssBack{cursor:pointer}';document.head.appendChild(s);var t=setInterval(function(){var a=document.getElementById('jssBack');if(!a)return;clearInterval(t);a.addEventListener('pointerdown',function(e){e.stopPropagation()})},200)})();</script>
-<script type="module" src="main.js?v=0.25.0"></script>
+<script type="module" src="main.js?v=0.25.1"></script>
 </body></html>

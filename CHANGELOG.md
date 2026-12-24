@@ -1,5 +1,13 @@
 # Dead Man's Hand Changelog
 
+## 0.25.1 — 2026-12-24 · Review 6 Fixes (Test Page)
+Faults found by watching ten bursts frame by frame for Visual Editor Review 6.
+- **Dynamite throw.** The clip was a goalkeeper's throw with a 3.5 m run-up: the man slid out of cover toward us, then jumped back. Hips and legs now stay planted and only the upper body throws. He holds the lit bundle first, and the thrown one is the same model as on the crates (it was a plain red tube).
+- **Doors.** An open door waits while anyone stands or lies in its swing. Men who turn toward the hinge go round the end of the open door, not through it.
+- **Closer, bigger men.** The Duel's camera is lower and 3.4 m from the boss. Saloon men come right up to the bar. The Express Car's camera stands 1.3 m further in. The men on the roof in The Riders stop where their heads stay in the picture.
+- **Dropped guns** lie on their side, and beside the moving train they stay with the ground (one hovered along with us).
+- **Coats and light.** The boss, the Pinkertons and the old gunslinger wear matte cloth, not plastic. The blue patch on the bank counter is gone.
+
 ## 0.25.0 — 2026-12-24 · Steady Hands (Test Page)
 Working name. From Jacob's notes on 0.24.0.
 - **Arms, hands and wrists** (`lib/jss-pose.js`). The old aim turned the arms bone by bone, which wrung the elbows and bent the wrists. Men now stand in a pistol stance recorded on their own skeleton: fingers closed, gun fixed in the palm, left hand supporting. The aim turns the back first and the shoulder last. Every gunman, the boss included.
