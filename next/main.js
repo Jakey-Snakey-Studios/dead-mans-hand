@@ -18,7 +18,7 @@ import { createLook } from '../lib/jss-look.js';
 import { createRagdolls } from '../lib/jss-ragdoll.js';
 import { createFx } from '../lib/jss-fx.js';
 import { createStill, keepWear, skipDarkLights } from '../lib/still.js';
-import { createPoser } from '../lib/jss-pose.js';
+import { createPoser, tidySleeves } from '../lib/jss-pose.js';
 import { createNav } from '../lib/jss-nav.js';
 import { computeBoundsTree, acceleratedRaycast } from '../lib/three-mesh-bvh/three-mesh-bvh.js';
 
@@ -253,7 +253,7 @@ function addDoor(cx, y0, y1, w, z, leafM, M = { cas: doorCasingM, pnl: doorPanel
     const pnl = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, 0.012), M.pnl); pnl.position.set(px, py, 0.026); leaf.add(pnl); }
   const knob = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), M.knob); knob.position.set(lw * 0.4, -0.05, 0.05); leaf.add(knob);
   piv.add(leaf); piv.userData.doorPart = 'leaf'; scene.add(piv);
-  streetDoors.push({ piv, cx, z, y: y0, open: 0 });
+  streetDoors.push({ piv, cx, z, y: y0, w, open: 0 });
 }
 
 // ---------- audio (recorded only) ----------
@@ -1070,6 +1070,7 @@ const CAST = { deputy: 'Deputy', pinkerton: 'Pinkerton', sheriff: 'Sheriff', sha
 /* two men have no pistol set of their own: they borrow one from a man on the same 26-bone rig, hips scaled to their own height so they neither sink nor float */
 /* 0.14: every man now has his own Mixamo rig and clips; nobody borrows another's set */
 /* he plays another man's clips: whose, and his leg length against theirs (tools/rig/rerig.py prints it) */
+const TORN = new Set(['outlaw', 'old_gunslinger']);   /* coat and poncho tore at the arm; the others are fine as they are */
 const POSE = createPoser({ THREE, side: 0.07 });   /* 0.25.0: how they hold and point a pistol */
 const ANIM_FROM = { crime_boss: ['outlaw', 1.0372] };
 async function makeMan(file) {
@@ -1129,13 +1130,13 @@ async function makeMan(file) {
   gun.position.sub(new THREE.Vector3(bb.max.x - GRIP * LEN, c.y, c.z));
   const pivot = new THREE.Group(); pivot.add(gun);
   const muzzle = new THREE.Object3D(); muzzle.position.set(-(1 - GRIP) * LEN, 0.03, 0); pivot.add(muzzle);
-  const hand = bones.RightHand; const poseP = POSE.setup({ g, bones }); g.updateMatrixWorld(true); const ws = new THREE.Vector3(); hand.getWorldScale(ws);
+  const hand = bones.RightHand; if (TORN.has(file)) g.traverse(o => { if (o.isSkinnedMesh) tidySleeves(THREE, o, bones); }); const poseP = POSE.setup({ g, bones }); g.updateMatrixWorld(true); const ws = new THREE.Vector3(); hand.getWorldScale(ws);
   const holder = new THREE.Group(); holder.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z); holder.add(pivot); hand.add(holder);
   // his hidden key light lives in the scene, not inside him: hiding a light changes the light count and recompiles every material
   const key = new THREE.Mesh(blobGeo, blobMat); key.renderOrder = 1; key.visible = false; scene.add(key);
-  g.visible = false; scene.add(g);
+  g.visible = false; const slot = new THREE.Group(); slot.add(g); scene.add(slot);
   const P = poseP;
-  const m = { key, g, bones, P, grip, foot, mixer, act, gun: pivot, holder, muzzle, cur: null, name: CAST[file] || 'Lawman', file, state: 'off', alive: false, area: -1 };
+  const m = { key, g, slot, bones, P, grip, foot, mixer, act, gun: pivot, holder, muzzle, cur: null, name: CAST[file] || 'Lawman', file, state: 'off', alive: false, area: -1 };
   men.push(m); return m;
 }
 function play(e, name, { fade = 0.25, once = false, speed = 1 } = {}) {
@@ -1307,6 +1308,14 @@ function inView(e) { const w = e.bones.Spine02.getWorldPosition(new THREE.Vector
 function ringsActive() { return men.filter(e => e.alive && e.state === 'aim').length; }
 function startAim(e) { e.state = 'aim'; e.t = 0; e.ring = 0; e.ringTime = e.w.boss ? T.ring * 0.85 : e.w.quick && !e.fired ? T.ring * 0.75 : T.ring; play(e, 'P Pistol Aim Neutral', { fade: 0.2 }); sfx('sa_cock', 0.55); }
 /* 0.20.0 (Jacob, 23 Dec: bodies melt into the ground in every game): he sinks and dissolves from the edges in, over 1.8 s */
+/* 0.25.0: the dark doorways are flat panels. A man on his way in or out was cut by the panel (his coat tail hung in the air), so inside the last half metre his depth is
+   pressed flat toward it and he darkens: from the front he walks into the dark in one piece. The game itself never sees it, his own position doesn't change */
+function doorDepth(e) {
+  const S = e.slot, off = () => { if (S.scale.z !== 1) { S.scale.z = 1; S.position.z = 0; } if (e.flashU) e.flashU.value = 0; };
+  if (!e.g.visible || e.rag || !e.w || e.w.enter !== 'doors' || e.horse || e.state === 'dead') return off();
+  const p = e.g.position, d = streetDoors.find(q => Math.abs(p.x - q.cx) < q.w / 2 + 0.1 && p.z - q.z < 0.55 && p.z - q.z > -1.8 && Math.abs((e.gy || 0) - q.y) < 0.7); if (!d) return off();
+  const v = p.z - d.z, a = 0.05 + 0.5 * Math.exp((v - 0.55) / 0.5), k = a / 0.55; S.scale.z = k; S.position.z = d.z + a - k * p.z; if (e.flashU) e.flashU.value = -0.97 * clamp((0.3 - v) / 0.6, 0, 1); S.updateMatrixWorld(true);
+}
 function vanish(e, k) { const u = k / 1.8; if (u >= 1) { e.g.visible = false; e.state = 'off'; e.meltU.value = 0; if (e.rag) RAG.free(e); return; } e.meltU.value = u; e.g.position.y = (e.gy || 0) - 0.32 * u * u; }   /* slower blink-out that quickens at the end (Jacob: not so fast, for effect) */
 function updateEnemy(e, dt) {
   if (e.state === 'off') return;
@@ -1571,7 +1580,7 @@ function explode(p, atUs) {
   }
   for (let i = 0; i < 26; i++) { const sp = new THREE.Sprite(glowMat(0xffa040)); sp.position.copy(q); const v = new THREE.Vector3(rnd(-6, 6), rnd(1, 8), rnd(-6, 6)), z = rnd(0.04, 0.1); addFx(sp, rnd(0.6, 1.5), (f, k, dt) => { v.y -= 9 * dt; v.multiplyScalar(1 - dt * 0.8); sp.position.addScaledVector(v, dt); sp.scale.setScalar(z * (1 - k * 0.6)); sp.material.opacity = 1 - k * k; }); }
   if (!FXS) dust(q, 1.6);
-  const L = flashPool[flashI++ % flashPool.length]; L.position.copy(q); L.userData.t = 0.28; L.userData.k = 3; L.decay = 2;
+  const L = flashPool[flashI++ % flashPool.length]; L.position.copy(q).addScaledVector(camera.position.clone().sub(q).setY(0).normalize(), 0.8); L.position.y += 0.9; L.userData.t = 0.28; L.userData.k = 0.9; L.decay = 1; /* above and in front of the blast, falling off slowly: inside it, it burned the man beside it pure white */
   splinters(q, new THREE.Vector3(0, 1, 0), 26, chipM, 0.05);
   if (atUs) { if (COVER && player.cover > 0.5) { sfx('wood', 0.9); return; } if (player.invuln <= 0) hurtPlayer('Boom!'); }
 }
@@ -1876,7 +1885,8 @@ function dust(p, s) {
   }
 }
 /* 0.24.0 splinters: long, pointed at both ends, in real timber (they were plain boxes) */
-const chipGeo = new THREE.CylinderGeometry(0.06, 0.5, 1, 4, 1).rotateX(Math.PI / 2), chipM = new THREE.MeshStandardMaterial({ color: 0xb08a66, roughness: 0.85, map: (() => { const t = texL.load(`${A}tex/planks_col.webp`); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.25, 0.5); return t; })() });
+/* a torn strip of board: slanted, uneven ends (it was a cone, and read as orange spikes) */
+const chipGeo = (() => { const g = new THREE.BoxGeometry(0.8, 0.8, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); p.setXYZ(i, x * (z > 0 ? 0.55 : 0.9) + (z > 0 ? 0.12 : 0), y * (z > 0 ? 0.5 : 1), z + (z > 0 ? (x > 0 ? 0.18 : -0.22) : (x > 0 ? 0.2 : -0.06))); } g.computeVertexNormals(); return g; })(), chipM = new THREE.MeshStandardMaterial({ color: 0xb08a66, roughness: 0.85, map: (() => { const t = texL.load(`${A}tex/planks_col.webp`); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.25, 0.5); return t; })() });
 /* thin three-cornered flakes for glass and clay (the wood chips are splinter-shaped boxes) */
 const flakeGeo = (() => { const g = new THREE.CylinderGeometry(0.5, 0.5, 0.12, 3, 1); g.rotateX(Math.PI / 2); return g; })();
 function splinters(p, n, count, mat = chipM, size = 0.03) {
@@ -2187,7 +2197,7 @@ function tick(dtReal) {
   }
   player.invuln = Math.max(0, player.invuln - dt);
   if (RAG) RAG.step(dt, trainFx.v);
-  for (const e of men) updateEnemy(e, dt);
+  for (const e of men) { if (e.state === 'dead' && e.slot.scale.z !== 1) { const p = e.g.position; p.z = e.slot.position.z + e.slot.scale.z * p.z + 0.4; doorDepth(e); }   /* shot in a doorway: he falls out of it, not into the panel */ updateEnemy(e, dt); doorDepth(e); }
   updateSticks(dt); updateTossed(dt); updateBank(dt, dtReal); updateTrain(dt);
   for (const d of streetDoors) { let want = 0; for (const e of men) { const w = e.w; if (!w || w.enter !== 'doors' || e.area !== game.area || Math.abs(w.from[0] - d.cx) > 0.8 || Math.abs(w.from[1] - d.z) > 0.8 || Math.abs((w.y || 0) - d.y) > 1.2) continue;
       if ((e.state === 'wait' && game.areaT > w.at - 0.35) || (e.state === 'walk' && e.t < 1.2) || (e.state === 'flee' && Math.hypot(e.g.position.x - w.from[0], e.g.position.z - w.from[1]) < 1.7)) want = 1; }
@@ -2342,7 +2352,7 @@ async function boot() {
     scene.traverse(o => { if (o.isHemisphereLight) o.intensity *= 2.4; else if (o.isDirectionalLight) o.intensity *= 2.0; });
     renderer.toneMappingExposure = 1.75; if (scene.fog) scene.fog.density *= 0.5; }
   /* each man gets his own materials with a flash uniform, so the white hit flash lights only him and never recompiles a shader mid-fight */
-  for (const e of men) { e.flashU = { value: 0 }; e.meltU = { value: 0 }; e.g.traverse(o => { if (!o.isMesh || !o.material) return; const one = m => { const n = m.clone(); n.onBeforeCompile = sh => { sh.uniforms.uFlash = e.flashU; sh.uniforms.uMelt = e.meltU; sh.fragmentShader = MELT_PARS + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + MELT_FRAG).replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0), uFlash);'); }; n.customProgramCacheKey = () => 'flash2'; return n; }; o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); }); }
+  for (const e of men) { e.flashU = { value: 0 }; e.meltU = { value: 0 }; e.g.traverse(o => { if (!o.isMesh || !o.material) return; const one = m => { const n = m.clone(); n.onBeforeCompile = sh => { sh.uniforms.uFlash = e.flashU; sh.uniforms.uMelt = e.meltU; sh.fragmentShader = MELT_PARS + sh.fragmentShader.replace('#include <normal_fragment_begin>', () => THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')) /* cloth that folds over when an arm comes up showed its back face, lit the wrong way round: black shards on the coats */.replace('#include <map_fragment>', '#include <map_fragment>\n' + MELT_FRAG).replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.rgb *= 1.0 + uFlash;'); }; n.customProgramCacheKey = () => 'flash2'; return n; }; o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); }); }
   scene.updateMatrixWorld(true); try { planWalks(); } catch (err) { NAV = null; console.warn('walks not planned:', err.message); }
   if (FILM && !Q.has('noragdoll')) { const moving = new Set(); for (const o of trainFx.world) o.p.traverse(q => moving.add(q)); if (vault.piv) vault.piv.traverse(q => moving.add(q)); scene.updateMatrixWorld(true); RAG = await createRagdolls({ THREE, solids, skip: m => moving.has(m) }); }
   /* bullets and lines of sight find their triangle through a tree (three-mesh-bvh, MIT): testing all of them stalled a shot by up to 33 ms */

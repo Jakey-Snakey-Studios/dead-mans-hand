@@ -22,7 +22,7 @@ Polish means (Jacob, Dec 12 15:52): check textures for breaks and lighting; chec
 - [x] 0.24.0 Weather (test page, Dec 24, 2026). Working name
 - [x] 0.24.1 Speed fix: still scenery drawn in batches (test page, Dec 24, 2026)
 - [x] 0.25.0 Jacob's 0.24.0 notes: arms, wrists and boss hand, walks round scenery, ragdoll with muscles, new breakables (test page, Dec 24, 2026). Working name
-- [ ] One outlaw's coat sleeve tears a little with his arms down
+- [ ] Outlaw: a small dark patch shows through the back of his coat when he runs. Heavy pinkerton: his bullet belt stretches under the left arm. Needs a mesh fix in Blender
 - [ ] Check frame time in steady play, once the laptop is quiet
 - [ ] Light shafts, wind in cloth and a storm over the train (left out of 0.24.0)
 - [x] 0.19.0 UI and menu design pass on the test page — Dec 23, 2026
