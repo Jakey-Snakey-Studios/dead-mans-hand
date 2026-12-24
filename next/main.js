@@ -18,7 +18,7 @@ import { createLook } from '../lib/jss-look.js';
 import { createRagdolls } from '../lib/jss-ragdoll.js';
 import { computeBoundsTree, acceleratedRaycast } from '../lib/three-mesh-bvh/three-mesh-bvh.js';
 
-const VERSION = '0.21.0';
+const VERSION = '0.21.1';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -1180,6 +1180,7 @@ const AREAS = [
 ];
 AREAS.push(...BANK_AREAS, ...TRAIN_AREAS);   /* 0.17.0 (next): Stage 2, the Bank Vault, follows the street */
 function spawn(e, w) {
+  if (e.hatOff) { wear(e, true); e.hatOff = false; }
   if (e.rag) RAG.free(e); e.ragIn = null; e.push = null;
   if (e.meltU) e.meltU.value = 0; e.route = null; e.waitT = 0; e.w = w; e.state = 'wait'; e.t = 0; e.ring = 0; e.alive = true; e.armed = w.enter !== 'run'; e.hostile = w.enter !== 'run'; e.hits = 0; e.g.visible = false;
   e.gy = w.y || 0; e.pi = 0; e.lp = null; e.to = null; e.losAt = -9; e.vt = 0; e.juggle = 0; e.fl = null; e.vy = 0; e.lift = 0; e.hatGone = false; e.gaveUp = false; e.threw = false; e.fired = false; e.area = game.area;
@@ -1659,6 +1660,7 @@ function hitEnemy(e, zone, p, sx, sy, blast) {
   e.ragIn = RAG ? { dir: dir.clone(), point: p.clone(), force: (GUNS[game.weapon] && game.weapon === 'shotgun' ? 2.1 : game.weapon === 'rifle' ? 1.35 : 1) * (head ? 0.85 : 1), blast } : null;
   if (blast && !RAG) { e.vy = 4.2; e.push = dir.clone().setY(0).normalize().multiplyScalar(3); }   /* no physics on phones: thrown up and back on his recorded fall */
   blood(p, dir, head ? 1.2 : 1); sfx('wood', 0.25, 0.7);
+  if (head || blast) flyHat(e, dir, blast ? 1.7 : 1);
   scorePts(SCORE[zone], sx, sy, head ? 'Headshot' : '', head ? 'j' : '');
   hitStop(0.06); if (e.armed) dropGun(e);
   checkClear();
@@ -1764,9 +1766,43 @@ function flyGun(e, dir) {
 function dropGun(e) {
   const g = e.gun, floorY = (e.gy || 0) + 0.04; setTimeout(() => { if (g.parent === scene || e.alive || !e.g.visible) return; scene.attach(g); const v = new THREE.Vector3(rnd(-0.5, 0.5), 0.5, rnd(-0.3, 0.3)); addFx(g, 3, (f, k, dt) => { if (g.position.y > floorY) { v.y -= 9.8 * dt; g.position.addScaledVector(v, dt); g.rotation.z += 6 * dt; } else g.position.y = floorY; }); fx[fx.length - 1].keep = true; }, 350);
 }
-function flyHat(e, dir) {
-  // the hats are part of the character mesh, so a hat comes off as a puff of felt and dust; a real hat prop comes with the art pass
-  const p = e.bones.Head.getWorldPosition(new THREE.Vector3()); p.y += 0.25; dust(p, 0.3); splinters(p, dir, 8, new THREE.MeshStandardMaterial({ color: 0x3b2a1c }), 0.03);
+/* 0.21.1 real hats (they are baked into each man's mesh): the hat's own triangles are lifted out as a prop, and on the man they are
+   pulled in to a head of hair the hat's own colour. [lowest point of the brim, foot of the crown, brow line] in metres, measured on each model. */
+const HATS = { deputy: [1.64, 1.695, 1.668], sheriff: [1.605, 1.70, 1.655], outlaw: [1.595, 1.70, 1.655], young_outlaw: [1.625, 1.70, 1.66], old_gunslinger: [1.615, 1.70, 1.655], pinkerton_heavy: [1.79, 1.845, 1.806] }, hatKit = {};
+function hatFor(e) {
+  if (hatKit[e.file] !== undefined) return hatKit[e.file]; const H = HATS[e.file]; let m = null; e.g.traverse(o => { if (o.isSkinnedMesh && !m) m = o; }); if (!H || !m) return hatKit[e.file] = null;
+  const g = m.geometry, P = g.attributes.position, J = g.attributes.skinIndex, W = g.attributes.skinWeight, N = P.count, hi = m.skeleton.bones.findIndex(b => b.name === 'Head'), v = new THREE.Vector3(), [lo, yb, brow] = H, head = new Uint8Array(N), hat = new Uint8Array(N);
+  let x0 = 9, x1 = -9, z0 = 9, z1 = -9; for (let i = 0; i < N; i++) { let w = 0; for (let k = 0; k < 4; k++) if (J.getComponent(i, k) === hi) w += W.getComponent(i, k); if (w < 0.5) continue; head[i] = 1; v.fromBufferAttribute(P, i); if (v.y > lo - 0.06 && v.y < lo - 0.012) { x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); z0 = Math.min(z0, v.z); z1 = Math.max(z1, v.z); } }
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, rx = Math.min(0.088, (x1 - x0) / 2), rz = Math.min(0.108, (z1 - z0) / 2), cy = yb - 0.05, ry = 0.112;
+  for (let i = 0; i < N; i++) if (head[i]) { v.fromBufferAttribute(P, i); if (v.y > yb || v.y > lo && Math.hypot((v.x - cx) / rx, (v.z - cz) / rz) > 1.14) hat[i] = 1; }
+  /* the head under the hat: everything above the brow line goes, and a forehead in his own skin and a crown in his own hair close the top.
+     Each takes its colour from one small clean patch of his texture: a cheek, and the hair at the back of his head. */
+  const NN = g.attributes.normal, UV = g.attributes.uv, idx = g.index, back = a => { const q = 0.5 - 0.5 * Math.cos(a); return q * q * (3 - 2 * q); }, low = a => lerp(brow, lo - 0.004, back(a));
+  const img = [].concat(m.material)[0].map.image, cv = document.createElement('canvas'); cv.width = cv.height = 256; const cxt = cv.getContext('2d', { willReadFrequently: true }); cxt.drawImage(img, 0, 0, 256, 256); const px = cxt.getImageData(0, 0, 256, 256).data;
+  const patch = (ok, skin) => { let L = []; for (let i = 0; i < N; i++) { if (!head[i] || hat[i]) continue; v.fromBufferAttribute(P, i); if (!ok(v.x - cx, v.y - lo, v.z - cz)) continue; const o = ((Math.floor(UV.getY(i) * 256) & 255) * 256 + (Math.floor(UV.getX(i) * 256) & 255)) * 4, R = px[o], G = px[o + 1], B = px[o + 2]; if (skin && !(R > G * 1.12 && G > B && R > 95)) continue; L.push([R + G + B, i]); } if (!L.length) return null; L.sort((a, b) => a[0] - b[0]); return L[Math.floor(L.length * (skin ? 0.55 : 0.18))][1]; };
+  const hair = patch((x, y, z) => z < -rz * 0.45 && y < -0.018 && y > -0.075) ?? 0, skin = patch((x, y, z) => z > rz * 0.35 && y < 0.02 && y > -0.035, true) ?? hair;
+  const SG = 32, RG = 11, SK = 4, X = (SG + 1) * (RG + 2), T = N + X, bp = new Float32Array(T * 3), bn = new Float32Array(T * 3), bu = new Float32Array(T * 2), sj = new Uint16Array(T * 4), sw = new Float32Array(T * 4), gone = new Uint8Array(N);
+  for (let i = 0; i < N; i++) { v.fromBufferAttribute(P, i); if (head[i] && (hat[i] || v.y > low(Math.atan2(v.x - cx, v.z - cz)) + 0.022 * (1 - back(Math.atan2(v.x - cx, v.z - cz))) + 0.003)) { gone[i] = 1; v.set((v.x - cx) / rx, (v.y - cy) / ry, (v.z - cz) / rz).normalize(); v.set(cx + v.x * rx * 0.95, cy + v.y * ry * 0.95, cz + v.z * rz * 0.93); } v.toArray(bp, i * 3); v.fromBufferAttribute(NN, i).toArray(bn, i * 3); bu[i * 2] = UV.getX(i); bu[i * 2 + 1] = UV.getY(i); for (let k = 0; k < 4; k++) { sj[i * 4 + k] = J.getComponent(i, k); sw[i * 4 + k] = W.getComponent(i, k); } }
+  /* rings: SK of forehead, then the hairline twice (skin edge, hair edge), then hair to the top; round the sides and back the forehead rings shut to nothing */
+  for (let r = 0, i = N; r < RG + 2; r++) for (let q = 0; q <= SG; q++, i++) { const a = q / SG * Math.PI * 2, front = clamp(1.5 - 1.9 * back(a) * 2, 0, 1), y0 = low(a) - 0.009, y1 = y0 + 0.004 + (0.04 + 0.004 * Math.sin(a * 13)) * front, top = cy + ry; const isHair = r > SK, u = isHair ? (r - SK - 1) / (RG - SK) : r / SK; const e0 = Math.asin(clamp((y0 - cy) / ry, -0.96, 0.96)), e1 = Math.asin(clamp((y1 - cy) / ry, -0.96, 0.96)), el = isHair ? lerp(e1, Math.PI / 2, u) : lerp(e0, e1, u), c = Math.cos(el);
+    const b = isHair ? 1.03 + 0.012 * Math.sin(a * 7 + r) * c - (u === 0 ? 0.015 : 0) : lerp(0.985, 0.86, Math.pow(1 - u, 1.5)); v.set(Math.sin(a) * c, Math.sin(el), Math.cos(a) * c); bp[i * 3] = cx + v.x * rx * b; bp[i * 3 + 1] = cy + v.y * ry * b; bp[i * 3 + 2] = cz + v.z * rz * b;
+    const A = isHair ? hair : skin; bu[i * 2] = UV.getX(A) + ((q % 2) - 0.5) * 0.0008; bu[i * 2 + 1] = UV.getY(A) + ((r % 2) - 0.5) * 0.0008; v.set(v.x / rx, v.y / ry, v.z / rz).normalize().toArray(bn, i * 3); sj[i * 4] = hi; sw[i * 4] = 1; }
+  const bi = []; for (let t = 0; t < idx.count; t += 3) { const a = idx.getX(t), b = idx.getX(t + 1), c = idx.getX(t + 2); if (!(gone[a] && gone[b] && gone[c])) bi.push(a, b, c); } for (let r = 0; r < RG + 1; r++) { if (r === SK) continue; for (let q = 0; q < SG; q++) { const a = N + r * (SG + 1) + q, b = a + 1, c = a + SG + 1, d = c + 1; bi.push(a, b, d, a, d, c); } }
+  const bald = new THREE.BufferGeometry(); for (const [n, a, k] of [['position', bp, 3], ['normal', bn, 3], ['uv', bu, 2], ['skinIndex', sj, 4], ['skinWeight', sw, 4]]) bald.setAttribute(n, new THREE.BufferAttribute(a, k)); bald.setIndex(bi); bald.boundingSphere = g.boundingSphere; bald.boundingBox = g.boundingBox;
+  const ix = g.index, map = new Map(), hp = [], hn = [], hu = [], hI = [], U = g.attributes.uv; for (let t = 0; t < ix.count; t += 3) { const q = [ix.getX(t), ix.getX(t + 1), ix.getX(t + 2)]; if (!q.every(i => hat[i])) continue; for (const i of q) { let k = map.get(i); if (k === undefined) { k = hp.length / 3; map.set(i, k); hp.push(P.getX(i) - cx, P.getY(i) - yb, P.getZ(i) - cz); hn.push(NN.getX(i), NN.getY(i), NN.getZ(i)); hu.push(U.getX(i), U.getY(i)); } hI.push(k); } }
+  const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(hp, 3)); hg.setAttribute('normal', new THREE.Float32BufferAttribute(hn, 3)); hg.setAttribute('uv', new THREE.Float32BufferAttribute(hu, 2)); hg.setIndex(hI);
+  const M = [].concat(m.material)[0]; return hatKit[e.file] = { worn: g, bald, hi, off: new THREE.Matrix4().makeTranslation(cx, yb, cz), geo: hg, mat: new THREE.MeshStandardMaterial({ map: M.map, roughness: 0.92, metalness: 0, side: THREE.DoubleSide, envMapIntensity: 0.4 }) };
+}
+function wear(e, on) { const K = hatFor(e); if (!K) return; e.g.traverse(o => { if (o.isSkinnedMesh && (o.geometry === K.worn || o.geometry === K.bald)) o.geometry = on ? K.worn : K.bald; }); }
+/* the hat leaves his head along the shot, turning over, drops, slides and lies there a while before it sinks away */
+function flyHat(e, dir, hard = 1) {
+  const K = hatFor(e), p = e.bones.Head.getWorldPosition(new THREE.Vector3()); p.y += 0.2; dust(p, 0.2); if (!K || e.hatOff) return; e.hatOff = true; let sk = null; e.g.traverse(o => { if (o.isSkinnedMesh && o.geometry === K.worn) sk = o; }); if (!sk) return;
+  const h = new THREE.Mesh(K.geo, K.mat), M = e.bones.Head.matrixWorld.clone().multiply(sk.skeleton.boneInverses[K.hi]).multiply(sk.bindMatrix).multiply(K.off); M.decompose(h.position, h.quaternion, h.scale); h.castShadow = FILM; wear(e, false);
+  const v = dir.clone().setY(0).normalize().multiplyScalar(rnd(1.5, 2.4) * hard); v.y = rnd(2.4, 3.2) * (hard > 1 ? 1.4 : 1); v.x += rnd(-0.6, 0.6); const w = new THREE.Vector3(rnd(-1, 1), 0, rnd(-1, 1)).normalize().multiplyScalar(rnd(4, 7)); w.y = rnd(-9, 9); const q = new THREE.Quaternion(), flat = new THREE.Quaternion(); let floor = null, down = 0;
+  addFx(h, 4.6, (f, k, dt) => { if (dt <= 0) return; if (floor === null || v.y < 0 && !down) { seatRay.set(h.position.clone().setY(h.position.y + 0.1), new THREE.Vector3(0, -1, 0)); seatRay.far = 8; const t = nearestSolid(seatRay); floor = Math.max(0, t ? t.point.y : 0) + 0.035; }
+    const run = trainFx.v > 1 && floor < 0.4 && down ? trainFx.v : 0; h.position.x -= run * dt;
+    if (!down) { v.y -= 7.5 * dt; v.multiplyScalar(1 - dt * 0.7); h.position.addScaledVector(v, dt); const L = w.length(); h.quaternion.premultiply(q.setFromAxisAngle(_v.copy(w).divideScalar(L), L * dt)); if (h.position.y <= floor) { h.position.y = floor; if (v.y < -1.2) { v.y *= -0.28; v.x *= 0.5; v.z *= 0.5; w.multiplyScalar(0.35); } else { down = 1; const up = new THREE.Vector3(0, 1, 0).applyQuaternion(h.quaternion); flat.setFromUnitVectors(up, new THREE.Vector3(0, up.y > -0.25 ? 1 : -1, 0)).multiply(h.quaternion); if (up.y <= -0.25) floor += 0.06; } } }
+    else { h.quaternion.slerp(flat, Math.min(1, dt * 9)); h.position.y = floor - Math.max(0, k - 0.8) * 0.9; } });
 }
 
 // ---------- HUD ----------
@@ -2160,6 +2196,7 @@ async function boot() {
   // warm-up: one of every effect, and every man drawn once (textures only reach the GPU the first time something is drawn,
   // and every shader compiles on first use: either is a 150 ms stall mid-fight)
   { const p = new THREE.Vector3(0, 1.2, -5), n = new THREE.Vector3(0, 0, 1);
+    for (const e of men) { const K = hatFor(e); if (K && !K.warm) { K.warm = true; const h = new THREE.Mesh(K.geo, K.mat); h.position.copy(p); h.castShadow = FILM; addFx(h, 1, () => {}); const b = new THREE.Mesh(K.bald, K.mat); b.position.set(0, 0, -5); addFx(b, 1, () => {}); } }   /* both shapes reach the card now, not on the first hat */
     muzzleFlash(p, 0.5); impactHit(p); smokePuff(p, 0.3); dust(p, 0.3); splinters(p, n, 2); splinters(p, n, 2, glassM, 0.03); splinters(p, n, 2, bloodM, 0.02); splinters(p, n, 2, paneShardM, 0.03); sparks(p, 2); blood(p, n, 1);
     fireball(p, 1, 1); for (const t of ['kx_fire', 'kx_smoke', 'scorch_01', 'explflip']) { const s = sprite(t, 0xffffff); s.position.copy(p); addFx(s, 1, () => {}); }
     const st = new THREE.Mesh(stickGeo, stickM); st.position.copy(p); addFx(st, 1, () => {}); }
@@ -2182,7 +2219,7 @@ async function boot() {
   drawAll(0);
   if (Q.has('from')) restart(); else startArea(0);
   $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 700);
-  window.__dm = { get RAG() { return RAG; }, seats, trainFx, LOOK, LIT, THREE, scene, streetDoors, solids, breakables, sticks, tick, render, game, player, men, enemies: men, aim, setAim, shoot, reload, camera, renderer, AREAS, restart, startGame, hud, pause, ready: true };
+  window.__dm = { flyHat, fxTick: dt => { for (let i = fx.length - 1; i >= 0; i--) { const f = fx[i]; f.t += dt; const k = Math.min(1, f.t / f.life); f.up(f, k, dt); if (k >= 1 && !f.keep) { scene.remove(f.o); fx.splice(i, 1); } } }, get RAG() { return RAG; }, seats, trainFx, LOOK, LIT, THREE, scene, streetDoors, solids, breakables, sticks, tick, render, game, player, men, enemies: men, aim, setAim, shoot, reload, camera, renderer, AREAS, restart, startGame, hud, pause, ready: true };
   requestAnimationFrame(frame);
 }
 boot().catch(e => { $('load').innerHTML = 'Load Error<small>' + e.message + '</small>'; console.error(e); });
