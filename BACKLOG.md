@@ -12,6 +12,11 @@ Polish means (Jacob, Dec 12 15:52): check textures for breaks and lighting; chec
 
 
 ## Overhaul: First-Person Light-Gun Shooter (plan: docs/overhaul-plan.md, rev 3)
+- [ ] 0.20.0 Full Steam on the test page: moving train, riders, film look, two guns, single breakables, new pickups (Dec 23, 2026). Next steps to 1.0 are in docs/finish-line.md
+- [ ] 0.21 Bodies: Rapier ragdolls, hats that fly off
+- [ ] 0.22 Dead Eye (automatic)
+- [ ] 0.23 A boss per stage and the closing duel
+- [ ] 0.24 Atmosphere
 - [x] 0.19.0 UI and menu design pass on the test page — Dec 23, 2026
 - [x] Jacob signed off 0.19.0 and it went live — Dec 23, 2026
 - [ ] Controller support for the light-gun game (menus and play): it has none yet — Dec 23, 2026

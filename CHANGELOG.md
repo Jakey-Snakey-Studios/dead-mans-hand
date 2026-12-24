@@ -1,5 +1,17 @@
 # Dead Man's Hand Changelog
 
+## 0.20.0 — 2026-12-23 · Full Steam (Test Page)
+Jacob: "Is it the best we can do? Train, clipping, etc." The assessment, scores and road to 1.0 are in `docs/finish-line.md`.
+- **The train moves.** She pulls out with you aboard, the desert and rails run past, and she brakes to a stop for the last fight. Recorded steam-train sounds.
+- **Riders.** A new roof stop: men on horseback chase the train at dawn. Stop name is a working title.
+- **Film look on PC.** Full surface detail, real shadows from every man, moonlight outside, dawn on the train, photographed skies, the studio's shared picture finish (`lib/jss-look.js` 0.6.2). `?arcade` shows the old look; phones and tablets keep it.
+- **Two more guns** (Jacob: "other weapons other than the winchester?"): the Coach Gun, a wide blast with 8 shells, and Dynamite, 3 sticks thrown where you aim. Still one trigger.
+- **Single targets** (Jacob: "individual bottles and items not groups of them"): every bottle, mug, jug, candle, brass and vase is its own model with its own break, and a quick run of them scores more.
+- **Pickups** (Jacob: "make the powerup look better"): the real item floats, turns and glints in a warm pool of light, and swings to your hand when shot.
+- **Clipping.** Men steer round each other, wait for a spot to clear before using it, and run off when disarmed.
+- **Bodies melt** into the ground.
+- A layered dynamite blast, and a music track per stage.
+
 ## 0.19.0 — 2026-12-23 · Wanted Posters (Live)
 Design pass on every screen. 0.17.0 to 0.19.0 went live together on 23 Dec 2026, with Stage 2 and Stage 3.
 - **Title.** Easy and Normal are two wanted posters: shoot the one you want. The faces are the game's own outlaw portraits, redrawn as engravings. It used to start whichever half of the screen you shot, so a stray click began a game.

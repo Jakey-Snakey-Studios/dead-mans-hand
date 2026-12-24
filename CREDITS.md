@@ -11,6 +11,7 @@ Assets are added here as they are picked (CC0 or CC BY only).
 
 ## Vertical Slice 0.1.0
 - Sound effects: Sonniss GDC Game Audio Bundle (royalty-free, no attribution required) — Pole Position (Desert Eagle .44), Dramatic Cat (SVD Dragunov, Saiga-12), Justsoundeffects (Steampunk Gadgets ricochets), DavidDumais (Explosion SFX Pack), UberDuo (Horsin' Around), Rescopic Sound (Distinct Whooshes), Mechanical Wave (Cardboard and Paper, Glass).
+- Dynamite fireball: the studio's own explosion flipbook, simulated and rendered in Blender for Dead Aim.
 - Particle textures: Kenney Particle Pack (CC0), see assets/fx/KENNEY-LICENSE.txt.
 - Animations: Meshy animation library on Jacob's account.
 
@@ -57,3 +58,12 @@ From Pixabay Music, under the Pixabay Content License (free for games, no attrib
 
 ## Menus (0.19.0, test page)
 - Wanted posters (`assets/ui/poster.webp`, `wanted-easy.webp`, `wanted-normal.webp`): made for the game from its own portraits in `assets/portraits`.
+
+## 0.20.0 (test page): Full Steam
+- Horses: "Title Midnight - Rigged & Animated Western Horse" by Hoodbooger420, Sketchfab, CC BY 4.0 (https://sketchfab.com/3d-models/title-midnight-rigged-animated-western-horse-3802d005903c4a4d8d0d689367f77b15). Cut down, recompressed and recoloured.
+- Train and horse sounds: The Red Library (USC Cinema and Sunset Editorial collections), Internet Archive, CC0: "Constant Steam Train", "Inside A Train", "Steam Train Start and Away", "Locomotive Stops Hard with Steam", "Train Cars Coupling", "Horse Gallop", "Small Horse Whinnies", "Scared Neighs".
+- Coach gun: "Double Barrel Coach Gun" by cillianxcorr, Sketchfab, CC BY 4.0 (uid b0c8f56ec31a4102845b1c95f64809d0). Simplified and recompressed.
+- Dynamite: "Dynamite bundle" by DJMaesen, Sketchfab, CC BY 4.0 (uid 6d333be39e454b458d48ad86f8a78df4).
+- Beer mugs: "Beer mug - lowpoly, gameready" by Dokazvo, Sketchfab, CC BY 4.0 (uid 9352c200537048eca281f2f48a8d25cf).
+- Whiskey: "Whiskey and Wine Low-Poly Bottles" by Helyeouka, Sketchfab, CC BY 4.0 (uid 99999f032f624e8cb05651f041dbf8eb).
+- Poly Haven (CC0): Wine Bottles 01 cut into four single bottles, Jug 01, Metal Jug, Wooden Candlestick, Brass Vase 03, Ceramic Vase 02, Planter Pot Clay; skies Qwantani Moonrise and Wasteland Clouds (Pure Sky); ground Sandy Gravel 02 and Gravelly Sand.
