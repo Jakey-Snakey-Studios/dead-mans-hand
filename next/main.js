@@ -196,7 +196,7 @@ function seat(p, name) {
    see into, a dark line where the drink stops, a bright rim where the glass turns away, and a shadow on the counter */
 const glassC = {}, GLASS = { whiskey: [2.7, 0.5], wine0: [2.3, 0.35], wine1: [2.2, 0.3], wine2: [2.5, 0.1], wine3: [2.2, -0.1], flask: [2.8, 0.25], tonic: [2.2, 0.3], demijohn: [2.2, 0.15] };
 function oldGlass(m, n) {
-  if (glassC[n]) return glassC[n]; const [k, fill] = GLASS[n] || [2, 0], g = glassC[n] = m.clone(); g.color.setScalar(k); g.transparent = true; g.depthWrite = true; g.side = THREE.FrontSide; g.metalness = 0; g.roughness = 0.62; g.userData.glass = 1;
+  if (glassC[n]) return glassC[n]; const [k, fill] = GLASS[n] || [2, 0], g = glassC[n] = m.clone(); g.color.setScalar(FILM ? k : k * 0.45); g.transparent = true; g.depthWrite = true; g.side = THREE.FrontSide; g.metalness = 0; g.roughness = 0.62; g.userData.glass = 1;
   g.onBeforeCompile = sh => { sh.uniforms.uFill = { value: fill };
     sh.vertexShader = 'varying float vH;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvH = position.y;');
     sh.fragmentShader = 'uniform float uFill;varying float vH;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `float rimG = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.5), full = smoothstep(0.012, -0.012, vH - uFill);
