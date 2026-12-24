@@ -18,6 +18,8 @@ import { createLook } from '../lib/jss-look.js';
 import { createRagdolls } from '../lib/jss-ragdoll.js';
 import { createFx } from '../lib/jss-fx.js';
 import { createStill, keepWear, skipDarkLights } from '../lib/still.js';
+import { createPoser } from '../lib/jss-pose.js';
+import { createNav } from '../lib/jss-nav.js';
 import { computeBoundsTree, acceleratedRaycast } from '../lib/three-mesh-bvh/three-mesh-bvh.js';
 
 const VERSION = '0.24.1';
@@ -1060,6 +1062,7 @@ const CAST = { deputy: 'Deputy', pinkerton: 'Pinkerton', sheriff: 'Sheriff', sha
 /* two men have no pistol set of their own: they borrow one from a man on the same 26-bone rig, hips scaled to their own height so they neither sink nor float */
 /* 0.14: every man now has his own Mixamo rig and clips; nobody borrows another's set */
 /* he plays another man's clips: whose, and his leg length against theirs (tools/rig/rerig.py prints it) */
+const POSE = createPoser({ THREE, side: 0.07 });   /* 0.25.0: how they hold and point a pistol */
 const ANIM_FROM = { crime_boss: ['outlaw', 1.0372] };
 async function makeMan(file) {
   const gltf = await loadGLB(file); const g = skClone(gltf.scene); prep(g, true);
@@ -1077,6 +1080,10 @@ async function makeMan(file) {
     for (const c of clips) if (/Walk|Run|Idle|Aim|Kneeling/.test(c.name)) for (const t of c.tracks) if (t.name === 'Hips.position') { const v = t.values; for (let k = 0; k < v.length; k += 3) for (let i = 0; i < 3; i++) if (i !== up) v[k + i] = v[i]; } }
   const mixer = new THREE.AnimationMixer(g); const act = {};
   for (const c of clips) act[c.name] = mixer.clipAction(c);
+  /* 0.25.0 (Jacob, 24 Dec: oddly wired arms, bent hands): they stand in the pistol stance recorded on their own skeleton. The old idle, aim and shoot clips were
+     adapted from another library, and the arms were then pointed bone by bone, which wrung the elbows and left the wrists bent */
+  if (act['R Pistol Idle'] && bones.RightHandIndex1) for (const n of ['P Pistol Idle', 'P Pistol Aim Neutral', 'P Pistol Shoot']) act[n] = act['R Pistol Idle'];
+  { const s = clips.find(c => c.name === 'R Death From The Front'); if (s) { const c = s.clone(); c.name = 'Stand'; for (const t of c.tracks) { const n = t.values.length / t.times.length; t.times = new Float32Array([0, 1]); const v = Array.from(t.values.slice(0, n)); t.values = new Float32Array([...v, ...v]); } c.duration = 1; act.Stand = mixer.clipAction(c); } }
   /* Review 3 (Jacob: still running fast in place): how fast each walk or run clip's planted foot slides back, in m/s,
      so the walk state can play the clip at the speed the man really covers ground (no skating) */
   const foot = {};
@@ -1114,18 +1121,20 @@ async function makeMan(file) {
   gun.position.sub(new THREE.Vector3(bb.max.x - GRIP * LEN, c.y, c.z));
   const pivot = new THREE.Group(); pivot.add(gun);
   const muzzle = new THREE.Object3D(); muzzle.position.set(-(1 - GRIP) * LEN, 0.03, 0); pivot.add(muzzle);
-  const hand = bones.RightHand; g.updateMatrixWorld(true); const ws = new THREE.Vector3(); hand.getWorldScale(ws);
+  const hand = bones.RightHand; const poseP = POSE.setup({ g, bones }); g.updateMatrixWorld(true); const ws = new THREE.Vector3(); hand.getWorldScale(ws);
   const holder = new THREE.Group(); holder.scale.set(1 / ws.x, 1 / ws.y, 1 / ws.z); holder.add(pivot); hand.add(holder);
   // his hidden key light lives in the scene, not inside him: hiding a light changes the light count and recompiles every material
   const key = new THREE.Mesh(blobGeo, blobMat); key.renderOrder = 1; key.visible = false; scene.add(key);
   g.visible = false; scene.add(g);
-  const m = { key, g, bones, grip, foot, mixer, act, gun: pivot, holder, muzzle, cur: null, name: CAST[file] || 'Lawman', file, state: 'off', alive: false, area: -1 };
+  const P = poseP;
+  const m = { key, g, bones, P, grip, foot, mixer, act, gun: pivot, holder, muzzle, cur: null, name: CAST[file] || 'Lawman', file, state: 'off', alive: false, area: -1 };
   men.push(m); return m;
 }
 function play(e, name, { fade = 0.25, once = false, speed = 1 } = {}) {
   const a = e.act[name]; if (!a) return null; if (e.cur === a && !once) return a;
   a.reset(); a.enabled = true; a.setEffectiveTimeScale(speed); a.setEffectiveWeight(1);
   a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = once;
+  if (a.getClip().name === 'R Pistol Idle') a.time = Math.random() * a.getClip().duration;   /* no two men breathe in step */
   if (e.cur && e.cur !== a) e.cur.crossFadeTo(a, fade, false); a.play(); e.cur = a; return a;
 }
 
@@ -1200,7 +1209,7 @@ const AREAS = [
 AREAS.push(...BANK_AREAS, ...TRAIN_AREAS);   /* 0.17.0 (next): Stage 2, the Bank Vault, follows the street */
 function spawn(e, w) {
   if (e.rag) RAG.free(e); e.ragIn = null; e.push = null;
-  if (e.meltU) e.meltU.value = 0; e.route = null; e.waitT = 0; e.w = w; e.state = 'wait'; e.t = 0; e.ring = 0; e.alive = true; e.armed = w.enter !== 'run'; e.hostile = w.enter !== 'run'; e.hits = 0; e.g.visible = false;
+  if (e.meltU) e.meltU.value = 0; e.route = null; e.trail = null; e.waitT = 0; e.w = w; e.state = 'wait'; e.t = 0; e.ring = 0; e.alive = true; e.armed = w.enter !== 'run'; e.hostile = w.enter !== 'run'; e.hits = 0; e.g.visible = false;
   e.gy = w.y || 0; e.pi = 0; e.lp = null; e.to = null; e.losAt = -9; e.vt = 0; e.juggle = 0; e.fl = null; e.vy = 0; e.lift = 0; e.hatGone = false; e.gaveUp = false; e.dash = e.dodge = e.said = false; e.bossAt = 0; e.round = 0; e.low = 0; e.threw = false; e.fired = false; e.area = game.area;
   if (e.gun.parent !== e.holder) e.holder.add(e.gun);
   e.g.rotation.x = 0; e.gun.position.set(0, 0.07, 0.02); e.gun.rotation.set(0, Math.PI, 0); e.gun.visible = e.armed;
@@ -1220,7 +1229,8 @@ function pointBone(b, child, tgt, w) {
   _q.setFromUnitVectors(d0, d1).multiply(b.getWorldQuaternion(_q2));
   b.quaternion.slerp(b.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(_q), w); b.updateMatrixWorld(true);
 }
-function aimGun(e, w) {
+function aimGun(e, w, dt = 0) {
+  if (e.P) { if (!e.armed || !e.gun.visible || e.gun.parent !== e.holder || !e.g.visible) return; e.kick = Math.max(0, (e.kick || 0) - dt * 5); POSE.hold(e); POSE.lower(e, e.low || 0); POSE.aim(e, _tg.copy(camera.position).setY(camera.position.y - 0.3), w * (1 - (e.low || 0)), e.horse ? 0 : 1, e.kick); return; }
   const B = e.bones; if (!B.RightArm || !B.RightForeArm || !B.RightHand) return;
   e.g.updateMatrixWorld(true);
   if (w > 0.001 && e.armed) {
@@ -1242,7 +1252,7 @@ function aimGun(e, w) {
     for (const [s, k] of [['Right', -1], ['Left', 1]]) { const at = b => b.getWorldPosition(new THREE.Vector3()); pointBone(B[s + 'Arm'], B[s + 'ForeArm'], at(B[s + 'Arm']).add(new THREE.Vector3(0, -1, 0)).addScaledVector(R, k * 0.26).addScaledVector(F, -0.04), e.low); pointBone(B[s + 'ForeArm'], B[s + 'Hand'], at(B[s + 'ForeArm']).add(new THREE.Vector3(0, -1, 0)).addScaledVector(R, k * 0.1).addScaledVector(F, 0.2), e.low); } }
   gripGun(e);
 }
-const _dr = new THREE.Vector3();
+const _dr = new THREE.Vector3(), _tg = new THREE.Vector3();
 /* where the grip sits from the wrist, along the forearm line and up, on hands with real fingers (tuned by eye) */
 const GRIP_AT = [0, 0.035];
 function gripGun(e) {
@@ -1304,7 +1314,7 @@ function updateEnemy(e, dt) {
         if (w.boss) { e.bossAt = game.areaT; bossUp(e); }
       }
       if (game.areaT >= w.at) {
-        if (w.duel) { e.g.visible = true; e.low = 1; clearLane(e); nextDraw(e); play(e, 'P Pistol Idle', { fade: 0 }); break; }
+        if (w.duel) { e.g.visible = true; e.low = 1; clearLane(e); nextDraw(e); play(e, e.act.Stand ? 'Stand' : 'P Pistol Idle', { fade: 0 }); break; }
         /* 0.20.0: his spot is still taken (a man giving up, a body): wait for it to clear, 4 s at most */
         if (e.waitT < 4 && men.some(o => o !== e && o.g.visible && o.state !== 'off' && Math.hypot(o.g.position.x - w.from[0], o.g.position.z - w.from[1]) < 0.75 && Math.abs((o.gy || 0) - (w.y || 0)) < 1.2)) { e.waitT += dt; break; }
         e.g.visible = true; e.t = 0;
@@ -1328,16 +1338,16 @@ function updateEnemy(e, dt) {
       /* 0.16.0: a walk can follow waypoints ([x, z] or [x, z, y] for roof slopes) before its last stop, and end in a leap off a roof.
          Townsfolk jog at a pace that reads (Jacob, Review 4: runners ran too fast): their clip plays at the speed they cover ground. */
       const sp = e.dash ? 3.4 : e.to ? 1.4 : w.enter === 'doors' ? 2.1 : w.enter === 'run' ? 2.5 : w.roof ? 2.0 : 3.4;
-      const P = w.path && e.pi < w.path.length ? w.path[e.pi] : null, last = !P;
+      const T1 = e.trail && e.trail.length ? e.trail[0] : null, P = T1 || (w.path && e.pi < w.path.length ? w.path[e.pi] : null), last = !P;
       const to = P ? new THREE.Vector3(P[0], P[2] ?? e.gy, P[1]) : e.to ? new THREE.Vector3(e.to[0], e.gy, e.to[1]) : w.to ? new THREE.Vector3(w.to[0], e.gy, w.to[1]) : e.g.position.clone();
       const d = to.clone().sub(e.g.position), dy = d.y; d.y = 0; const L = d.length();
       if (L < 0.05) {
-        e.g.position.y = to.y; e.gy = to.y;
-        if (!last) { e.pi++; break; }
+        if (!w.ground) { e.g.position.y = to.y; e.gy = to.y; }
+        if (T1) { e.trail.shift(); break; } if (!last) { e.pi++; break; }
         if (w.leap && !e.to) { e.state = 'leap'; e.t = 0; e.lp = { a: e.g.position.clone(), b: new THREE.Vector3(w.leap[0], 0, w.leap[1]) }; play(e, 'P Crouch Idle', { fade: 0.12 }); sfx('whiz1', 0.25, 0.6); break; }
         if (w.enter === 'run') { e.state = 'off'; e.g.visible = false; e.alive = false; break; }
         e.dash = false; e.state = 'settle'; e.t = 0; play(e, 'P Pistol Idle', { fade: 0.3 }); break; }
-      const st = Math.min(L, sp * dt); e.g.position.addScaledVector(d.normalize(), st); e.g.position.y += dy * st / L; e.gy = e.g.position.y;
+      const st = Math.min(L, sp * dt); e.g.position.addScaledVector(d.normalize(), st); e.g.position.y += dy * st / L; onGround(e, dt); e.gy = e.g.position.y;
       { const fs = e.cur && e.foot[e.cur.getClip().name]; if (fs) e.cur.timeScale = clamp(sp / fs, 0.6, 1.4); }   /* feet match the ground he covers */
       const want = Math.atan2(d.x, d.z); let dd = want - e.g.rotation.y; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); e.g.rotation.y += dd * Math.min(1, dt * 8);
       break; }
@@ -1401,7 +1411,7 @@ function updateEnemy(e, dt) {
       const q = e.route[0], gy = q ? (q[2] ?? e.gy) : e.gy; if (!q) { e.g.visible = false; e.state = 'off'; break; }
       const dx = q[0] - e.g.position.x, dz = q[1] - e.g.position.z, L = Math.hypot(dx, dz), sp = e.g.position.y > 0.6 ? 2.2 : 3.6;
       if (L < 0.12) { e.route.shift(); break; }
-      const st = Math.min(L, sp * dt); e.g.position.x += dx / L * st; e.g.position.z += dz / L * st; e.g.position.y += (gy - e.g.position.y) * st / L; e.gy = e.g.position.y;
+      const st = Math.min(L, sp * dt); e.g.position.x += dx / L * st; e.g.position.z += dz / L * st; e.g.position.y += (gy - e.g.position.y) * st / L; onGround(e, dt); e.gy = e.g.position.y;
       { const fs = e.cur && e.foot[e.cur.getClip().name]; if (fs) e.cur.timeScale = clamp(sp / fs, 0.6, 1.4); }
       let dd = Math.atan2(dx, dz) - e.g.rotation.y; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); e.g.rotation.y += dd * Math.min(1, dt * 9);
       if (e.t > 9) { e.g.visible = false; e.state = 'off'; }
@@ -1425,7 +1435,7 @@ function updateEnemy(e, dt) {
   e.key.position.set(e.g.position.x, (e.gy || 0) + 0.015, e.g.position.z); e.key.visible = e.g.visible && !FILM && !e.horse;
   const aimW = e.state === 'aim' ? 1 : e.state === 'recover' || e.state === 'settle' ? 0.6 : 0;
   e.low = lerp(e.low || 0, e.state === 'duelwait' ? 1 : 0, Math.min(1, dt * (e.state === 'aim' ? 9 : 5)));
-  e.aimW = lerp(e.aimW || 0, aimW, Math.min(1, dt * 10)); aimGun(e, e.aimW);
+  e.aimW = lerp(e.aimW || 0, aimW, Math.min(1, dt * 10)); aimGun(e, e.aimW, dt);
 }
 /* 0.23.0 The Boss (working name). He ends the first two stages and the game. Body shots chip him, head shots count double, and his gun hand
    is the weak point: hit it while he draws and the shot is stopped. Every few hits he runs to a new spot. Beaten, he gets away, until the duel. */
@@ -1435,7 +1445,7 @@ function bossUp(e) { const w = e.w; e.hp = e.hpMax = w.boss || w.duel; e.since =
 function clearLane(e) { for (const o of men) if (o !== e && o.g.visible) { if (o.rag) RAG.free(o); o.state = 'off'; o.alive = false; o.g.visible = false; if (o.gun.parent === scene) o.gun.visible = false; }
   const F = trainFx, a = V(AREAS[game.area].pos), b = e.g.position, c = new THREE.Vector3(), bb = new THREE.Box3(), L = new THREE.Line3(a.clone().setY(0), b.clone().setY(0)), q = new THREE.Vector3(); F.sunk = F.sunk || [];
   for (const o of F.world) { if (!o.p.visible) continue; bb.setFromObject(o.p); if (bb.isEmpty() || bb.max.x - bb.min.x > 7) continue; bb.getCenter(c).setY(0); L.closestPointToPoint(c, true, q); if (q.distanceTo(c) < 1.3 + (bb.max.x - bb.min.x) / 2) { o.p.position.y -= 60; o.p.updateMatrixWorld(true); F.sunk.push(o.p); } } }
-function bossDash(e) { const S = e.w.spots; e.dodge = false; if (!S) return; e.to = S[e.spot++ % S.length]; e.dash = true; e.state = 'walk'; e.t = 0; e.ring = 0; play(e, 'R Pistol Run', { fade: 0.15 }); }
+function bossDash(e) { const S = e.w.spots; e.dodge = false; if (!S) return; e.to = S[e.spot++ % S.length]; e.trail = trailTo(e, e.to); e.dash = true; e.state = 'walk'; e.t = 0; e.ring = 0; play(e, 'R Pistol Run', { fade: 0.15 }); }
 /* true while he is still standing */
 function bossHit(e, zone, p, dir, sx, sy, blast) {
   const drawing = e.state === 'aim', weak = zone === 'gun', dmg = blast ? 3 : weak ? drawing ? 3 : 2 : zone === 'head' || zone === 'hat' ? 2 : 1;
@@ -1452,34 +1462,56 @@ function bossHit(e, zone, p, dir, sx, sy, blast) {
   else if (go && /aim|settle|recover/.test(e.state)) bossDash(e);
 }
 /* the duel: a new round, his gun back down by his side, and a wait nobody can count */
-function nextDraw(e) { e.round = e.round || 0; e.state = 'duelwait'; e.t = 0; e.ring = 0; e.said = false; e.drawAt = rnd(1.7, 4.2); player.rounds = T.rounds; hud.cyl(); hud.reload(false); play(e, 'P Pistol Idle', { fade: 0.35 }); }
+function nextDraw(e) { e.round = e.round || 0; e.state = 'duelwait'; e.t = 0; e.ring = 0; e.said = false; e.drawAt = rnd(1.7, 4.2); player.rounds = T.rounds; hud.cyl(); hud.reload(false); play(e, e.act.Stand ? 'Stand' : 'P Pistol Idle', { fade: 0.35 }); }
 function duelHit(e, p, dir, sx, sy) {   /* true: that was the last round, he falls */
   if (e.state !== 'aim') return false; const took = e.t; e.round++; e.hp--; hud.boss(e); popup(innerWidth / 2, innerHeight * 0.3, took.toFixed(2) + ' Seconds', 'j');
   if (e.hp <= 0) { hud.stamp(false); setTimeout(() => hud.boss(null), 900); return true; }
   game.stats.hits++; blood(p, dir, 0.7); sfx('wood', 0.3, 0.7); hitStop(0.1); scorePts(1500, sx, sy, 'Round ' + e.round, 'j'); hud.stamp(false);
   e.state = 'react'; e.t = 0; e.ring = 0; play(e, 'R Standing React Large From Front', { fade: 0.06, once: true }); return false;
 }
+/* 0.25.0 (Jacob, 24 Dec: men clip through scenery and buildings): every walk is planned at load on a floor map made from the scenery itself (lib/jss-nav.js).
+   A straight walk with room for his shoulders stays as it was; any other goes round. Roof walks and riders keep their own routes */
+let NAV = null; const BODY = 0.3;
+/* porches and steps: his feet follow the floor map */
+function onGround(e, dt) { if (!NAV || !e.w.ground) return; const y = e.g.position.y, f = NAV.floor(e.g.position.x, e.g.position.z); e.g.position.y = y + clamp(f - y, -2.4 * dt, 2.4 * dt); }
+function planWalks() {
+  const flat = w => w.enter !== 'ride' && !w.roof, pts = w => [w.from, ...(w.path || []), ...(w.to ? [w.to] : []), ...(w.spots || [])], moving = new Set(); for (const o of trainFx.world) o.p.traverse(q => moving.add(q));
+  NAV = createNav({ THREE, solids, skip: m => moving.has(m), near: AREAS.flatMap(A => A.wave.filter(flat).flatMap(pts)), decks: streetDoors.filter(d => d.cx < 40 && d.z < ROOM.z0 - 2 && d.y > 0.1).map(d => ({ x: d.cx, z: d.z + 0.3, y: d.y })), open: [...streetDoors.map(d => ({ x: d.cx, z: d.z, r: 0.55 })), { x: 0, z: ROOM.z0, r: 0.7 }] });
+  const rep = NAV.report = [], room = (p, max) => NAV.gap(p[0], p[1]) >= 0.34 ? p : (q => q ? [q[0], q[1], ...p.slice(2)] : p)(NAV.near(p[0], p[1], 0.36, max));
+  for (const A of AREAS) for (const w of A.wave) { if (!flat(w)) continue; if (w.spots) w.spots = w.spots.map(s => room(s, 0.6)); if (w.to) w.to = room(w.to, 0.9); else if (w.enter === 'rise' || w.enter === 'throw') w.from = room(w.from, 0.35);
+    if (w.enter === 'step') w.from = room(w.from, 1);
+    const P = [w.from, ...(w.path || []), ...(w.to ? [w.to] : [])]; if (P.length < 2) { if (w.from[0] < 40) { w.ground = true; w.y = NAV.floor(w.from[0], w.from[1]); } continue; } const out = []; let was = 9;
+    for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], up = Math.abs(b[2] || 0) > 0.3 || Math.abs(a[2] || 0) > 0.3, g = up ? 9 : NAV.line(a, b); was = Math.min(was, g); const r = g < BODY ? NAV.route(a, b) : null; if (r) for (const q of r.slice(0, -1)) out.push(q); if (r && b[2] === undefined) out.push([r[r.length - 1][0], r[r.length - 1][1]]); else out.push(b); }
+    if (w.from[0] < 40 && !(w.path || []).some(q => q[2])) { w.ground = true; w.y = NAV.floor(w.from[0], w.from[1]); const dr = w.enter === 'doors' && streetDoors.find(d => Math.abs(d.cx - w.from[0]) < 0.8 && Math.abs(d.z - w.from[1]) < 0.8 && d.y < 1); if (dr) w.y = dr.y; }   /* he stands on the porch, not in it */
+    if (was < BODY) { rep.push([A.name, w.file, +was.toFixed(2), out.length - P.length + 1]); if (w.to) w.to = out.pop(); w.path = out; } }
+}
+/* on the fly: the way from where he stands to a spot, as a trail for the walk state */
+function trailTo(e, to) { if (!NAV || (e.gy || 0) > 0.6) return null; const p = [e.g.position.x, e.g.position.z]; if (NAV.line(p, to) >= BODY) return null; const r = NAV.route(p, to); return r ? r.slice(0, -1) : null; }
 function flee(e) {
   const w = e.w; e.t = 0;
   if (w.leap) { e.state = 'duck'; e.cower = true; play(e, 'P Crouch Idle', { fade: 0.4 }); return; }   /* off a roof: there is no way back up, so he stays down, hands low, until we have moved on */
   if (w.enter === 'rise' || w.enter === 'throw' || w.enter === 'window') { if (!e.to) { e.state = 'duck'; e.cower = false; play(e, 'P Crouch Idle', { fade: 0.35 }); return; } e.route = [w.from]; }
   else e.route = [...(w.path || []).slice().reverse(), [w.from[0], w.from[1], w.y || 0]];
+  { const t = e.route.length && trailTo(e, e.route[0]); if (t) e.route.unshift(...t); }
   e.state = 'flee'; play(e, 'R Pistol Run', { fade: 0.35 });
 }
 /* 0.20.0 personal space: a walking or running man slides round anyone in his way (he used to walk straight through them) */
 function giveRoom(e, dt) {
-  if (e.state !== 'walk' && e.state !== 'flee') return; const p = e.g.position;
+  if (e.state !== 'walk' && e.state !== 'flee') return; const p = e.g.position, x0 = p.x, z0 = p.z, room = NAV && p.y < 0.3 ? NAV.gap(x0, z0) : 9;
   for (const o of men) { if (o === e || !o.g.visible || o.state === 'off' || o.w && o.w.enter === 'ride') continue; const r = o.state === 'dead' ? 0.55 : 0.72;
     let dx = p.x - o.g.position.x, dz = p.z - o.g.position.z; const L = Math.hypot(dx, dz); if (L >= r || Math.abs(p.y - o.g.position.y) > 1.2) continue;
     if (L < 0.02) { dx = Math.cos(e.g.rotation.y); dz = -Math.sin(e.g.rotation.y); } else { dx /= L; dz /= L; }
     const fx = Math.sin(e.g.rotation.y), fz = Math.cos(e.g.rotation.y), side = (fx * dz - fz * dx) >= 0 ? 1 : -1, k = (r - L) * Math.min(1, dt * 10);
-    p.x += (dx * 0.5 + -fz * side * 0.9) * k; p.z += (dz * 0.5 + fx * side * 0.9) * k; } }
+    p.x += (dx * 0.5 + -fz * side * 0.9) * k; p.z += (dz * 0.5 + fx * side * 0.9) * k; }
+  if (room < 9) { const g = NAV.gap(p.x, p.z); if (g < 0.24 && g < room) { p.x = x0; p.z = z0; } } }   /* never into a wall to let someone by */
 /* a man with no clear shot steps 1.3 m sideways, across the camera's view, toward the middle of the screen */
 function sidestep(e) { const c = e.g.position.clone().project(camera), r = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0); r.y = 0; r.normalize().multiplyScalar(c.x > 0 ? -1.3 : 1.3);
-  e.to = [e.g.position.x + r.x, e.g.position.z + r.z]; e.state = 'walk'; e.t = 0; play(e, 'R Pistol Walk', { fade: 0.2 }); }
+  const at = k => [e.g.position.x + r.x * k, e.g.position.z + r.z * k]; e.to = at(1);
+  if (NAV && (e.gy || 0) < 0.3) { const p = [e.g.position.x, e.g.position.z], ok = [1, 0.75, 1.4, -1, -0.75, -1.4, 0.5, -0.5].find(k => NAV.gap(...at(k)) >= 0.34 && NAV.line(p, at(k)) >= Math.min(0.24, NAV.gap(...p))); if (ok) e.to = at(ok); }
+  e.trail = null; e.state = 'walk'; e.t = 0; play(e, 'R Pistol Walk', { fade: 0.2 }); }
 function fireAtUs(e) {
   e.state = 'recover'; e.t = 0; e.wait = rnd(...T.recover); e.ring = 0; e.fired = true;
-  play(e, 'P Pistol Shoot', { fade: 0.05, once: true });
+  if (e.P) e.kick = 1; else play(e, 'P Pistol Shoot', { fade: 0.05, once: true });
   setTimeout(() => { if (e.alive && e.state === 'recover') play(e, 'P Pistol Aim Neutral', { fade: 0.3 }); }, 500);
   const mp = e.muzzle.getWorldPosition(new THREE.Vector3());
   muzzleFlash(mp, 0.7, camera.position.clone().sub(mp).normalize()); smokePuff(mp, 0.5);
@@ -2303,6 +2335,7 @@ async function boot() {
     renderer.toneMappingExposure = 1.75; if (scene.fog) scene.fog.density *= 0.5; }
   /* each man gets his own materials with a flash uniform, so the white hit flash lights only him and never recompiles a shader mid-fight */
   for (const e of men) { e.flashU = { value: 0 }; e.meltU = { value: 0 }; e.g.traverse(o => { if (!o.isMesh || !o.material) return; const one = m => { const n = m.clone(); n.onBeforeCompile = sh => { sh.uniforms.uFlash = e.flashU; sh.uniforms.uMelt = e.meltU; sh.fragmentShader = MELT_PARS + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + MELT_FRAG).replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0), uFlash);'); }; n.customProgramCacheKey = () => 'flash2'; return n; }; o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); }); }
+  scene.updateMatrixWorld(true); try { planWalks(); } catch (err) { NAV = null; console.warn('walks not planned:', err.message); }
   if (FILM && !Q.has('noragdoll')) { const moving = new Set(); for (const o of trainFx.world) o.p.traverse(q => moving.add(q)); if (vault.piv) vault.piv.traverse(q => moving.add(q)); scene.updateMatrixWorld(true); RAG = await createRagdolls({ THREE, solids, skip: m => moving.has(m) }); }
   /* bullets and lines of sight find their triangle through a tree (three-mesh-bvh, MIT): testing all of them stalled a shot by up to 33 ms */
   for (const m of solids) if (m.isMesh && !m.isInstancedMesh && !m.isSkinnedMesh) { const g = m.geometry, n = g.index ? g.index.count : g.attributes.position.count; if (n < 900) continue; try { if (!g.boundsTree) computeBoundsTree.call(g, { indirect: true }); m.raycast = acceleratedRaycast; } catch (err) { console.info('no tree:', err.message); } }
@@ -2338,7 +2371,7 @@ async function boot() {
   drawAll(0);
   if (Q.has('from')) restart(); else startArea(0);
   $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 700);
-  window.__dm = { startEye, dealCard, muzzleFlash, eyeMen, get FXS() { return FXS; }, get STILL() { return STILL; }, explode, smokePuff, dust, get RAG() { return RAG; }, seats, trainFx, LOOK, LIT, THREE, scene, streetDoors, solids, breakables, sticks, tick, render, game, player, men, enemies: men, aim, setAim, shoot, reload, camera, renderer, AREAS, restart, startGame, hud, pause, ready: true };
+  window.__dm = { startEye, dealCard, muzzleFlash, eyeMen, get FXS() { return FXS; }, get STILL() { return STILL; }, explode, smokePuff, dust, get RAG() { return RAG; }, get NAV() { return NAV; }, seats, trainFx, LOOK, LIT, THREE, scene, streetDoors, solids, breakables, sticks, tick, render, game, player, men, enemies: men, aim, setAim, shoot, reload, camera, renderer, AREAS, restart, startGame, hud, pause, ready: true };
   requestAnimationFrame(frame);
 }
 boot().catch(e => { $('load').innerHTML = 'Load Error<small>' + e.message + '</small>'; console.error(e); });
