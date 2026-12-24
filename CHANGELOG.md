@@ -2,7 +2,7 @@
 
 ## 0.25.0 — 2026-12-24 · Steady Hands (Test Page)
 Working name. From Jacob's notes on 0.24.0.
-- **Arms, hands and wrists** (`lib/jss-pose.js`). The old aim turned the arms bone by bone, which wrung the elbows and bent the wrists. Men now stand in a pistol stance recorded on their own skeleton: fingers closed, gun fixed in the palm, left hand supporting. The aim turns the back first and the shoulder last. All eight gunmen and the boss.
+- **Arms, hands and wrists** (`lib/jss-pose.js`). The old aim turned the arms bone by bone, which wrung the elbows and bent the wrists. Men now stand in a pistol stance recorded on their own skeleton: fingers closed, gun fixed in the palm, left hand supporting. The aim turns the back first and the shoulder last. Every gunman, the boss included.
 - **Walks planned around the scenery** (`lib/jss-nav.js`). A floor map is built from what really stands in each place. 17 of 80 men used to touch something on the way; now none do. The boss's dashes and the sidesteps use the same map, and men stand on porches instead of in them.
 - **Bodies with muscles** (`lib/jss-ragdoll.js`, still on Rapier, open source). 15 parts, hands and feet included. A shot man holds, folds, then goes limp, and puts his arms out when he falls on his face. His limbs no longer pass through each other. Dense props are thinned for the physics at load: three men falling at once cost about 2 ms on a typical frame and 5 ms at worst in our processor test (one prop used to stall a frame by over 300 ms).
 - **Bodies in the express car** stay where they fall. They used to slide off down the car as if they lay on the ground outside.
@@ -10,6 +10,7 @@ Working name. From Jacob's notes on 0.24.0.
 - **Doorways.** The dark behind a door is a flat panel, and it cut men in half on the way through. They now walk into the dark in one piece.
 - **Blasts** no longer burn the man beside them pure white, and the flying wood is torn strips of board, not spikes.
 - **Breakables** (`assets/models/hd/bar_set.glb`). "Whiskey" was three low-poly bottles in one, the mugs were twice real size, and the glass looked like black plastic. Now: eight single old bottles with see-through glass and a drink line, tin and enamel mugs near real size, and shadows on the counter. The glow on pickups is softer.
+- **Checked** by a full bot run of all 13 stops: no errors, nobody through scenery or each other, no body through a floor. **Not checked:** frame time on the graphics card, because the laptop was in use.
 
 ## 0.24.1 — 2026-12-24 · Lighter Scenery (Test Page)
 - **Still scenery is drawn in batches on PC** (`lib/still.js`): up to 40% fewer draws at the stops measured (608 to 371 in The Lobby). A small gain, up to about 0.4 ms a frame. A piece that gets shot or moves goes back to being drawn on its own. `?nostill` turns it off.
