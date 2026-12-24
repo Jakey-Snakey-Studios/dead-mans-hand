@@ -66,6 +66,6 @@ From Pixabay Music, under the Pixabay Content License (free for games, no attrib
 - Train and horse sounds: The Red Library (USC Cinema and Sunset Editorial collections), Internet Archive, CC0: "Constant Steam Train", "Inside A Train", "Steam Train Start and Away", "Locomotive Stops Hard with Steam", "Train Cars Coupling", "Horse Gallop", "Small Horse Whinnies", "Scared Neighs".
 - Coach gun: "Double Barrel Coach Gun" by cillianxcorr, Sketchfab, CC BY 4.0 (uid b0c8f56ec31a4102845b1c95f64809d0). Simplified and recompressed.
 - Dynamite: "Dynamite bundle" by DJMaesen, Sketchfab, CC BY 4.0 (uid 6d333be39e454b458d48ad86f8a78df4).
-- Beer mugs: "Beer mug - lowpoly, gameready" by Dokazvo, Sketchfab, CC BY 4.0 (uid 9352c200537048eca281f2f48a8d25cf).
-- Whiskey: "Whiskey and Wine Low-Poly Bottles" by Helyeouka, Sketchfab, CC BY 4.0 (uid 99999f032f624e8cb05651f041dbf8eb).
-- Poly Haven (CC0): Wine Bottles 01 cut into four single bottles, Jug 01, Metal Jug, Wooden Candlestick, Brass Vase 03, Ceramic Vase 02, Planter Pot Clay; skies Qwantani Moonrise and Wasteland Clouds (Pure Sky); ground Sandy Gravel 02 and Gravelly Sand.
+- Bottles (0.25.0): "Glass Bottles" by FrodoUndead, Sketchfab, CC BY 4.0 (https://sketchfab.com/3d-models/glass-bottles-334377879cb4475d9a4720a2f7c4cf55). Eight single bottles, resized and recompressed.
+- Tin and enamel mugs (0.25.0): "An old metal cup" by Netiks, Sketchfab, CC BY 4.0 (https://sketchfab.com/3d-models/an-old-metal-cup-880d9ae0c16b4b59a3af97c93e0627a2). Resized and recompressed.
+- Poly Haven (CC0): Jug 01, Metal Jug, Wooden Candlestick, Brass Vase 03, Ceramic Vase 02, Planter Pot Clay; skies Qwantani Moonrise and Wasteland Clouds (Pure Sky); ground Sandy Gravel 02 and Gravelly Sand.

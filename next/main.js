@@ -22,7 +22,7 @@ import { createPoser } from '../lib/jss-pose.js';
 import { createNav } from '../lib/jss-nav.js';
 import { computeBoundsTree, acceleratedRaycast } from '../lib/three-mesh-bvh/three-mesh-bvh.js';
 
-const VERSION = '0.24.1';
+const VERSION = '0.25.0';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -153,7 +153,7 @@ const retry = (fn, tries = 4) => fn().catch(e => tries > 1 ? new Promise(r => se
 /* 0.16.0 asset pass: on PC the town's buildings and street props load from models/hd/ (same meshes, 1024 px textures instead of 512),
    so signs, planks and brickwork stay sharp at 1080p */
 const HD = new Set(['bank', 'barrels', 'cactus', 'covered_wagon', 'crates', 'general_store', 'hay_bales', 'hitching_post', 'horse', 'lantern', 'outhouse', 'poker_table', 'saloon', 'sheriff_office', 'stagecoach', 'telegraph_pole', 'wanted_board', 'water_tower', 'water_trough', 'chandelier', 'cash_register', 'iron_gate', 'gothic_cabinet', 'drawer_cabinet', 'bank_desk', 'bench', 'wall_clock', 'oil_lamp', 'strongbox', 'gold_crate', 'vintage_cabinet', 'locomotive', 'boxcar', 'boulder', 'boulders', 'log_pile', 'logs', 'shrub', 'wood_crate', 'barrel', 'midnight']);
-const HDONLY = new Set(['midnight', 'saloon_set', 'coach_gun', 'dynamite']);
+const HDONLY = new Set(['midnight', 'bar_set', 'coach_gun', 'dynamite']);
 /* crates_old_west: the crates without the year 1926 stencilled on them */
 const loadGLB = n => (gcache[n] ||= retry(() => gl.loadAsync(`${A}models/${HDONLY.has(n) || PC && HD.has(n) ? 'hd/' : LO.has(n) ? 'lo/' : ''}${n === 'crates' ? 'crates_old_west' : n}.glb`)));
 const texL = new THREE.TextureLoader();
@@ -175,7 +175,7 @@ function prep(root, char) {
 }
 /* 0.20.0 (Jacob, 23 Dec: individual bottles and items, not groups of them): every bottle, mug and jug is its own target.
    items([[x, name], ...], z, y): one of each along a shelf, turned and nudged a little so no two sit alike */
-const KIND = { wine0: 'glass', wine1: 'glass', wine2: 'glass', wine3: 'glass', whiskey: 'glass', mug: 'knock', jug: 'clay', milkjug: 'knock', candle: 'knock', brass: 'knock', vase: 'clay', flowerpot: 'clay' };
+const KIND = { wine0: 'glass', wine1: 'glass', wine2: 'glass', wine3: 'glass', whiskey: 'glass', flask: 'glass', tonic: 'glass', demijohn: 'glass', mug: 'knock', mug2: 'knock', jug: 'clay', milkjug: 'knock', candle: 'knock', brass: 'knock', vase: 'clay', flowerpot: 'clay' };
 let itemSeed = 5; const iR = () => (itemSeed = (itemSeed * 16807) % 2147483647) / 2147483647;
 const items = (list, z, y, o = {}) => list.map(([x, n, dz = 0]) => ['set:' + n, { x: x + (iR() - 0.5) * 0.05, z: z + dz + (iR() - 0.5) * 0.05, y, ry: iR() * 6.28, brk: KIND[n], item: n, ...o }]);
 // place a model by height (h) or by its longest side (size), optionally stretched along x (len) or z (depth)
@@ -192,23 +192,31 @@ function seat(p, name) {
   if (h - hit.distance < -0.32) seats.push([name, 'fell', +(h - hit.distance).toFixed(2), +X.toFixed(2), +y.toFixed(2), +Z.toFixed(2)]);
   p.position.y = hit.point.y + 0.002; p.updateMatrixWorld(true);
 }
-/* the bottle set arrives with see-through glass as pale paint: brown and green glass, tarnished foil, and labels gone the colour of old paper */
-const GLASS = { wine0: 0x8a7a42, wine1: 0x4a2c16, wine2: 0x6a7a58, wine3: 0x2f4a26 };
-function oldBottle(g, n) {
-  if (n === 'whiskey') { g.traverse(o => { if (o.isMesh) o.material.color.set(o.material.transparent ? 0xb87a34 : 0xffffff); }); return; }
-  if (n === 'jug') { g.traverse(o => { if (o.isMesh) o.material.color.setScalar(0.55); }); return; }   /* white china glared next to a lamp */
-  if (!GLASS[n]) return; let gm = null; g.traverse(o => { if (o.isMesh && o.material.transmission > 0 && o.material.map) gm = o.material.map.source; });
-  g.traverse(o => { if (!o.isMesh) return; const m = o.material; if (m.transmission > 0 && m.map) { m.color.set(GLASS[n]); m.userData.op = 0.85; } else if (m.map) m.color.set(m.map.source === gm ? 0x8c7450 : 0xcdb88c); });
+/* 0.25.0 (Jacob, 24 Dec: the breakables felt off from the rest of the scene): one real bottle per target instead of three stuck together, cloudy old glass you can
+   see into, a dark line where the drink stops, a bright rim where the glass turns away, and a shadow on the counter */
+const glassC = {}, GLASS = { whiskey: [2.7, 0.5], wine0: [2.3, 0.35], wine1: [2.2, 0.3], wine2: [2.5, 0.1], wine3: [2.2, -0.1], flask: [2.8, 0.25], tonic: [2.2, 0.3], demijohn: [2.2, 0.15] };
+function oldGlass(m, n) {
+  if (glassC[n]) return glassC[n]; const [k, fill] = GLASS[n] || [2, 0], g = glassC[n] = m.clone(); g.color.setScalar(k); g.transparent = true; g.depthWrite = true; g.side = THREE.FrontSide; g.metalness = 0; g.roughness = 0.62; g.userData.glass = 1;
+  g.onBeforeCompile = sh => { sh.uniforms.uFill = { value: fill };
+    sh.vertexShader = 'varying float vH;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvH = position.y;');
+    sh.fragmentShader = 'uniform float uFill;varying float vH;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `float rimG = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.5), full = smoothstep(0.012, -0.012, vH - uFill);
+      outgoingLight *= mix(1.0, 0.62, full); outgoingLight += reflectedLight.indirectDiffuse * rimG * 0.8;
+      diffuseColor.a = clamp(mix(0.5, 0.86, full) + rimG * 0.5 + dot(totalSpecular, vec3(0.6)), 0.0, 1.0);
+      #include <opaque_fragment>`); };
+  g.customProgramCacheKey = () => 'oldglass'; return g;
+}
+function oldThing(g, n) {
+  g.traverse(o => { if (!o.isMesh) return; const m = o.material; if (/Glass/.test(m.name)) o.material = oldGlass(m, n); else if (n === 'jug') m.color.setScalar(0.55); });   /* white china glared next to a lamp */
 }
 async function place(name, o) {
-  let g; if (name.startsWith('set:')) { const q = (await loadGLB('saloon_set')).scene.getObjectByName(name.slice(4)).clone(true); oldBottle(q, name.slice(4)); g = new THREE.Group(); g.add(q); } else g = (await loadGLB(name)).scene.clone(true); prep(g);
+  let g; if (name.startsWith('set:')) { const q = (await loadGLB('bar_set')).scene.getObjectByName(name.slice(4)).clone(true); oldThing(q, name.slice(4)); g = new THREE.Group(); g.add(q); } else g = (await loadGLB(name)).scene.clone(true); prep(g);
   const b = new THREE.Box3().setFromObject(g), s = b.getSize(new THREE.Vector3());
   const k = o.size ? o.size / Math.max(s.x, s.y, s.z) : o.h ? o.h / s.y : 1; g.scale.setScalar(k); if (o.len) g.scale.x = o.len / s.x;
   if (o.depth) g.scale.z = o.depth / s.z;
   const c = b.getCenter(new THREE.Vector3());
   const piv = new THREE.Group(); g.position.set(-c.x * g.scale.x, -b.min.y * k, -c.z * g.scale.z); piv.add(g);
   piv.position.set(o.x, o.y || 0, o.z); piv.rotation.set(o.rx || 0, o.ry || 0, o.rz || 0); scene.add(piv); piv.updateMatrixWorld(true);
-  if (o.item) piv.traverse(m => { m.castShadow = false; });   /* small things: the contact shadow under them is enough */
+  if (o.item) piv.traverse(m => { m.castShadow = FILM; });   /* phones: the contact shadow under them is enough */
   if (o.brk && !o.hold && (o.item || GUNS[o.brk] || o.brk === 'life')) seat(piv, name);
   return piv;
 }
@@ -411,14 +419,14 @@ async function dressRoom() {
     ['lantern', { h: 0.36, x: -1.9, z: -13.8, y: 4.05, lamp: 0xff9a40, floorY: 3.02 }], ['lantern', { h: 0.36, x: 2.8, z: -13.8, y: 4.05, lamp: 0xff9a40, floorY: 3.02 }], ['crates', { h: 1.4, x: 6.0, z: -12.2, ry: 0.15 }],
     ['grandfather_clock', { h: 2.3, x: -6.55, z: -3.0, ry: Math.PI / 2 }],
     /* the bar top, the tables, the balcony crates */
-    ...items([[-3.1, 'wine1'], [-2.55, 'whiskey'], [-2.0, 'mug'], [-1.55, 'wine3'], [-1.1, 'wine0'], [-0.6, 'mug'], [0.55, 'whiskey'], [1.0, 'wine2'], [1.4, 'mug'], [1.85, 'wine3'], [2.4, 'jug'], [2.95, 'wine1']], -0.72, 1.12, { hold: true }),
-    ...items([[2.65, 'whiskey'], [2.35, 'mug', -0.35], [2.0, 'mug', 0.22], [2.55, 'wine0', -0.18]], -4.75, 0.92),
-    ...items([[-2.75, 'wine3'], [-2.5, 'mug', -0.3], [-2.2, 'whiskey', 0.12]], -5.85, 0.8),
-    ...items([[4.2, 'wine2'], [4.15, 'mug', -0.35], [4.45, 'whiskey', 0.12]], -8.8, 0.8),
-    ...items([[-1.45, 'wine0'], [-1.0, 'candle', 0.2], [-1.55, 'mug', -0.25]], -9.8, 0.8),
+    ...items([[-3.1, 'wine1'], [-2.55, 'whiskey'], [-2.0, 'mug'], [-1.55, 'wine3'], [-1.1, 'flask'], [-0.6, 'mug2'], [0.55, 'whiskey'], [1.0, 'wine2'], [1.4, 'tonic'], [1.85, 'wine3'], [2.4, 'jug'], [2.95, 'wine1']], -0.72, 1.12, { hold: true }),
+    ...items([[2.48, 'whiskey', 0.11], [2.35, 'mug', -0.35], [1.85, 'mug2', -0.55], [2.55, 'wine0', -0.18]], -4.75, 0.92),
+    ...items([[-2.75, 'flask'], [-2.5, 'mug2', -0.3], [-2.2, 'whiskey', 0.12]], -5.85, 0.8),
+    ...items([[4.2, 'demijohn'], [4.15, 'mug', -0.35], [4.45, 'whiskey', 0.12]], -8.8, 0.8),
+    ...items([[-1.45, 'wine0'], [-1.0, 'candle', 0.2], [-1.55, 'mug2', -0.25]], -9.8, 0.8),
     ...items([[5.85, 'jug'], [6.25, 'wine1']], -13.3, 3.92), ...items([[-6.4, 'vase']], -13.4, 3.72),
     /* Main Street: a row on the hay, jugs on the crates and barrels, flowerpots along the bank porch */
-    ...items([[2.62, 'wine3'], [2.9, 'whiskey'], [3.2, 'wine1'], [3.45, 'wine0']], -22.0, 1.0, { out: 0.45 }),
+    ...items([[2.62, 'tonic'], [2.9, 'whiskey'], [3.2, 'wine1'], [3.45, 'wine0']], -22.0, 1.0, { out: 0.45 }),
     ...items([[-2.75, 'milkjug'], [-2.4, 'jug']], -25.2, 1.35, { out: 0.45 }), ...items([[6.05, 'milkjug'], [6.4, 'wine2']], -25.8, 1.4, { out: 0.45 }), ...items([[-3.4, 'jug']], -27.2, 1.1, { out: 0.45 }),
     ...items([[-1.75, 'flowerpot'], [2.95, 'flowerpot'], [-2.2, 'vase'], [3.4, 'vase']], -28.6, 0.2, { out: 0.45 }), ...items([[12.4, 'jug']], -28.4, 1.1, { out: 0.45 }), ...items([[-12.6, 'milkjug']], -27.2, 0, { out: 0.45 }),
     ['lantern', { h: 0.4, x: 1.85, z: -5.25, y: 0.92, lamp: 0xffa24a, brk: 'lamp' }],
@@ -489,9 +497,9 @@ function pickup(b) {
   const life = b.kind === 'life', col = life ? 0x7dffb0 : 0xffc65a, c = b.box.getCenter(new THREE.Vector3()), sz = b.box.getSize(new THREE.Vector3()), y0 = b.box.min.y;
   const spin = new THREE.Group(), g = b.g, uT = { value: 0 }; spin.position.copy(c); scene.add(spin); spin.attach(g); g.updateMatrixWorld(true);
   if (GUNS[b.kind] && b.kind !== 'dynamite') spin.rotation.z = 0.32;
-  g.traverse(o => { if (!o.isMesh) return; o.castShadow = false; o.material = o.material.clone(); const C = new THREE.Color(col); o.material.onBeforeCompile = sh => { sh.uniforms.uT = uT; sh.uniforms.uC = { value: C }; sh.fragmentShader = 'uniform float uT;uniform vec3 uC;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'float pf = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.2); outgoingLight = outgoingLight * 1.35 + uC * (pf * (0.9 + 0.35 * sin(uT * 3.0)) + 0.05);\n#include <opaque_fragment>'); }; o.material.customProgramCacheKey = () => 'pickup'; });
+  g.traverse(o => { if (!o.isMesh) return; o.castShadow = false; o.material = o.material.clone(); const C = new THREE.Color(col); o.material.onBeforeCompile = sh => { sh.uniforms.uT = uT; sh.uniforms.uC = { value: C }; sh.fragmentShader = 'uniform float uT;uniform vec3 uC;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', 'float pf = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.2); outgoingLight = outgoingLight * 1.2 + uC * (pf * (0.42 + 0.16 * sin(uT * 3.0)) + 0.02);\n#include <opaque_fragment>'); }; o.material.customProgramCacheKey = () => 'pickup'; });
   const flat = (map, op, k) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map, color: col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.rotation.x = -Math.PI / 2; m.position.set(c.x, y0 + 0.02, c.z); m.scale.setScalar(k); scene.add(m); return m; };
-  const R = Math.max(0.55, Math.min(1.1, Math.max(sz.x, sz.z) * 1.05)), pool = flat(poolTex, 0.5, R * 1.7), ring = flat(ringTex, 0.7, R), glint = new THREE.Sprite(new THREE.SpriteMaterial({ map: fxTex('spark_05'), color: 0xfff2d0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, fog: false })); scene.add(glint);
+  const R = Math.max(0.55, Math.min(1.1, Math.max(sz.x, sz.z) * 1.05)), pool = flat(poolTex, 0.3, R * 1.7), ring = flat(ringTex, 0.42, R), glint = new THREE.Sprite(new THREE.SpriteMaterial({ map: fxTex('spark_05'), color: 0xfff2d0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, fog: false })); scene.add(glint);
   const motes = [0, 1, 2, 3, 4].map(i => { const m = new THREE.Sprite(glowMat(col)); m.scale.setScalar(0.035); scene.add(m); return { m, p: i / 5, a: i * 2.4 }; });
   b.box.expandByScalar(0.1); b.box.max.y += 0.18; const parts = [pool, ring, glint, ...motes.map(q => q.m)];
   const P = { b, spin, uT, c, R, pool, ring, glint, motes, long: Math.max(sz.x, sz.z), y0, rot: spin.rotation.z }; pickups.push(P);
@@ -500,7 +508,7 @@ function pickup(b) {
 function updatePickups(t) {
   for (const P of pickups) { if (P.on && P.b.st && trainFx.dist > 1) P.b.spark.visible = false; if (!P.on || !P.b.alive || P.spin.position.distanceToSquared(camera.position) > 900) continue;
     P.uT.value = t; P.spin.rotation.set(0, t * 0.9 + P.R, 0); P.spin.rotateZ(P.rot); P.spin.position.y = P.c.y + 0.14 + Math.sin(t * 2.1 + P.R * 9) * 0.025;
-    const k = (t * 0.45 + P.R) % 1; P.ring.scale.setScalar(P.R * (0.75 + k * 0.5)); P.ring.material.opacity = 0.75 * Math.sin(Math.PI * k); P.pool.material.opacity = 0.42 + 0.1 * Math.sin(t * 3);
+    const k = (t * 0.45 + P.R) % 1; P.ring.scale.setScalar(P.R * (0.75 + k * 0.5)); P.ring.material.opacity = 0.42 * Math.sin(Math.PI * k); P.pool.material.opacity = 0.26 + 0.06 * Math.sin(t * 3);
     const g = (t + P.R * 7) % 2.3, gl = Math.max(0, 1 - Math.abs(g - 0.25) / 0.25); P.glint.material.opacity = gl; P.glint.scale.setScalar(0.1 + 0.32 * gl); P.glint.material.rotation = g; P.glint.position.set(P.spin.position.x + Math.cos(P.spin.rotation.y) * P.long * 0.32, P.spin.position.y + 0.06, P.spin.position.z - Math.sin(P.spin.rotation.y) * P.long * 0.32);
     for (const q of P.motes) { const u = (t * 0.35 + q.p) % 1; q.m.position.set(P.c.x + Math.cos(q.a + t * 0.4) * P.R * 0.38, P.y0 + 0.05 + u * 0.75, P.c.z + Math.sin(q.a + t * 0.4) * P.R * 0.38); q.m.material.opacity = Math.sin(Math.PI * u) * 0.9; } }
 }
@@ -1917,7 +1925,7 @@ function breakIt(b, p, sx, sy, silent) {
 }
 /* 0.20.0 how each item goes: glass bursts in its own colour and throws its drink, clay breaks into thick pieces, tin and brass get knocked spinning */
 const shardM = {}; const shard = (c, clear) => shardM[c] ||= new THREE.MeshStandardMaterial({ userData: { flake: true }, side: THREE.DoubleSide, color: c, roughness: clear ? 0.08 : 0.8, metalness: 0, transparent: !!clear, opacity: clear ? 0.72 : 1 });
-const DRINK = { wine0: [0xc9b24a, 0xe0c878], wine1: [0x9a5a20, 0x7a1420], wine2: [0xd8c8c0, 0xb04a50], wine3: [0x3f6a3a, 0x5a1018], whiskey: [0xc98a3a, 0xb8691e] };
+const DRINK = { wine0: [0x7a5522, 0x6a2418], wine1: [0x3a5f40, 0x7a1420], wine2: [0x7a5522, 0xa8702a], wine3: [0x3a5f40, 0x5a1018], whiskey: [0x8a5f24, 0xb8691e], flask: [0x8a5f24, 0xb8691e], tonic: [0x3a5f40, 0x9a8a5a], demijohn: [0x7a5522, 0x8a3a20] };
 function smash(b, c, p) {
   const n = new THREE.Vector3(0, 0.5, 0).add(camera.position.clone().sub(c).setY(0).normalize().multiplyScalar(-0.5)), D = DRINK[b.item];
   if (D) { splinters(c, n, 22, shard(D[0], true), 0.022); splinters(c.clone().setY(b.box.min.y + 0.04), n, 5, shard(D[0], true), 0.04); sfx('glass1', 0.75, rnd(0.95, 1.3));
