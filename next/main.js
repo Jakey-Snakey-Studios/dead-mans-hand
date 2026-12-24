@@ -15,8 +15,10 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createLook } from '../lib/jss-look.js';
+import { createRagdolls } from '../lib/jss-ragdoll.js';
+import { computeBoundsTree, acceleratedRaycast } from '../lib/three-mesh-bvh/three-mesh-bvh.js';
 
-const VERSION = '0.20.0';
+const VERSION = '0.21.0';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -147,7 +149,8 @@ const retry = (fn, tries = 4) => fn().catch(e => tries > 1 ? new Promise(r => se
    so signs, planks and brickwork stay sharp at 1080p */
 const HD = new Set(['bank', 'barrels', 'cactus', 'covered_wagon', 'crates', 'general_store', 'hay_bales', 'hitching_post', 'horse', 'lantern', 'outhouse', 'poker_table', 'saloon', 'sheriff_office', 'stagecoach', 'telegraph_pole', 'wanted_board', 'water_tower', 'water_trough', 'chandelier', 'cash_register', 'iron_gate', 'gothic_cabinet', 'drawer_cabinet', 'bank_desk', 'bench', 'wall_clock', 'oil_lamp', 'strongbox', 'gold_crate', 'vintage_cabinet', 'locomotive', 'boxcar', 'boulder', 'boulders', 'log_pile', 'logs', 'shrub', 'wood_crate', 'barrel', 'midnight']);
 const HDONLY = new Set(['midnight', 'saloon_set', 'coach_gun', 'dynamite']);
-const loadGLB = n => (gcache[n] ||= retry(() => gl.loadAsync(`${A}models/${HDONLY.has(n) || PC && HD.has(n) ? 'hd/' : LO.has(n) ? 'lo/' : ''}${n}.glb`)));
+/* crates_old_west: the crates without the year 1926 stencilled on them */
+const loadGLB = n => (gcache[n] ||= retry(() => gl.loadAsync(`${A}models/${HDONLY.has(n) || PC && HD.has(n) ? 'hd/' : LO.has(n) ? 'lo/' : ''}${n === 'crates' ? 'crates_old_west' : n}.glb`)));
 const texL = new THREE.TextureLoader();
 function tex(n, srgb = true, rep = [1, 1]) {
   const t = texL.load(`${A}tex/${n}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep);
@@ -188,6 +191,7 @@ function seat(p, name) {
 const GLASS = { wine0: 0x8a7a42, wine1: 0x4a2c16, wine2: 0x6a7a58, wine3: 0x2f4a26 };
 function oldBottle(g, n) {
   if (n === 'whiskey') { g.traverse(o => { if (o.isMesh) o.material.color.set(o.material.transparent ? 0xb87a34 : 0xffffff); }); return; }
+  if (n === 'jug') { g.traverse(o => { if (o.isMesh) o.material.color.setScalar(0.55); }); return; }   /* white china glared next to a lamp */
   if (!GLASS[n]) return; let gm = null; g.traverse(o => { if (o.isMesh && o.material.transmission > 0 && o.material.map) gm = o.material.map.source; });
   g.traverse(o => { if (!o.isMesh) return; const m = o.material; if (m.transmission > 0 && m.map) { m.color.set(GLASS[n]); m.userData.op = 0.85; } else if (m.map) m.color.set(m.map.source === gm ? 0x8c7450 : 0xcdb88c); });
 }
@@ -937,13 +941,13 @@ const TRAIN_AREAS = [
     rail: [[8.6, TR - 0.6, -7.8], [7.2, TR + 1.2, -8.6], [5.6, TR + 1.5, -9.0]], lookRail: [[-2, 3.2, -6], [-5, 2.9, -7.6], [-6.5, 2.7, -8.6]], railTime: 1.8,
     key: [-3, 8.5, -5], fillAt: [3.5, TR + 2.5, -8], fillI: 3, keyI: 70, keyD: 30, rim: [[-8, 6, -17], [-5, 1.5, -7]],
     wave: [
-      { file: 'outlaw', at: 1.0, enter: 'step', roof: true, y: 0, from: [3.0, -11.6], path: [[0.8, -11.4, 0], [-0.2, -10.4, 1.46], [-0.6, -9.3, 1.46]] },   /* climbs into the tender from the far side */
-      { file: 'deputy', at: 4.2, enter: 'step', from: [-6, 6], path: [[-7, -1.5]], to: [-5.6, -5.0] },   /* on the ground, our side */
-      { file: 'pinkerton', at: 5.2, enter: 'step', from: [-6, -26], path: [[-7, -17]], to: [-4.6, -14.4] },   /* in from the dark on the far side */
-      { file: 'sheriff', at: 6.2, enter: 'step', from: [-12, -28], path: [[-13, -17]], to: [-9.5, -14.2] },
-      { file: 'old_gunslinger', at: 7.4, enter: 'step', from: [-5, 4], path: [[-4.8, -1], [-4.6, -4.4]], to: [-3.4, -5.6], throwAfter: true },   /* our side, beside the tender */
-      { file: 'pinkerton_heavy', at: 8.6, enter: 'step', from: [-14, -34], path: [[-15, -18]], to: [-11, -14.6] },
-      { file: 'young_outlaw', at: 9.6, enter: 'step', roof: true, y: 0, from: [3.2, -6.4], path: [[0.8, -6.6, 0], [-0.2, -7.6, 1.46], [-1.0, -8.6, 1.46]] },   /* climbs into the tender from our side */
+      { file: 'outlaw', at: 0, enter: 'step', roof: true, y: 0, from: [0.8, -11.4], path: [ [-0.2, -10.4, 1.46], [-0.6, -9.3, 1.46]] },   /* climbs into the tender from the far side */
+      { file: 'deputy', at: 0.5, enter: 'step', from: [-5.4, 1.5], path: [[-6, -1.5]], to: [-5.6, -5.0] },   /* on the ground, our side */
+      { file: 'pinkerton', at: 2.6, enter: 'step', from: [-6, -26], path: [[-7, -17]], to: [-4.6, -14.4] },   /* in from the dark on the far side */
+      { file: 'sheriff', at: 4.4, enter: 'step', from: [-12, -28], path: [[-13, -17]], to: [-9.5, -14.2] },
+      { file: 'old_gunslinger', at: 5.8, enter: 'step', from: [-5, 4], path: [[-4.8, -1], [-4.6, -4.4]], to: [-3.4, -5.6], throwAfter: true },   /* our side, beside the tender */
+      { file: 'pinkerton_heavy', at: 7.2, enter: 'step', from: [-14, -34], path: [[-15, -18]], to: [-11, -14.6] },
+      { file: 'young_outlaw', at: 8.4, enter: 'step', roof: true, y: 0, from: [3.2, -6.4], path: [[0.8, -6.6, 0], [-0.2, -7.6, 1.46], [-1.0, -8.6, 1.46]] },   /* climbs into the tender from our side */
     ] }),
 ];
 /* a puff that streams back past the train (world -x is behind her) */
@@ -1176,6 +1180,7 @@ const AREAS = [
 ];
 AREAS.push(...BANK_AREAS, ...TRAIN_AREAS);   /* 0.17.0 (next): Stage 2, the Bank Vault, follows the street */
 function spawn(e, w) {
+  if (e.rag) RAG.free(e); e.ragIn = null; e.push = null;
   if (e.meltU) e.meltU.value = 0; e.route = null; e.waitT = 0; e.w = w; e.state = 'wait'; e.t = 0; e.ring = 0; e.alive = true; e.armed = w.enter !== 'run'; e.hostile = w.enter !== 'run'; e.hits = 0; e.g.visible = false;
   e.gy = w.y || 0; e.pi = 0; e.lp = null; e.to = null; e.losAt = -9; e.vt = 0; e.juggle = 0; e.fl = null; e.vy = 0; e.lift = 0; e.hatGone = false; e.gaveUp = false; e.threw = false; e.fired = false; e.area = game.area;
   if (e.gun.parent !== e.holder) e.holder.add(e.gun);
@@ -1261,7 +1266,7 @@ function inView(e) { const w = e.bones.Spine02.getWorldPosition(new THREE.Vector
 function ringsActive() { return men.filter(e => e.alive && e.state === 'aim').length; }
 function startAim(e) { e.state = 'aim'; e.t = 0; e.ring = 0; e.ringTime = e.w.quick && !e.fired ? T.ring * 0.75 : T.ring; play(e, 'P Pistol Aim Neutral', { fade: 0.2 }); sfx('sa_cock', 0.55); }
 /* 0.20.0 (Jacob, 23 Dec: bodies melt into the ground in every game): he sinks and dissolves from the edges in, over 1.8 s */
-function vanish(e, k) { const u = k / 1.8; if (u >= 1) { e.g.visible = false; e.state = 'off'; e.meltU.value = 0; return; } e.meltU.value = u; e.g.position.y = (e.gy || 0) - 0.32 * u * u; }   /* slower blink-out that quickens at the end (Jacob: not so fast, for effect) */
+function vanish(e, k) { const u = k / 1.8; if (u >= 1) { e.g.visible = false; e.state = 'off'; e.meltU.value = 0; if (e.rag) RAG.free(e); return; } e.meltU.value = u; e.g.position.y = (e.gy || 0) - 0.32 * u * u; }   /* slower blink-out that quickens at the end (Jacob: not so fast, for effect) */
 function updateEnemy(e, dt) {
   if (e.state === 'off') return;
   e.t += dt;
@@ -1369,9 +1374,13 @@ function updateEnemy(e, dt) {
     case 'dead':
       /* like the arcade: the body lies a moment, blinks, and is gone */
       /* the blink-out waits until he is down: a man shot again while falling restarts his death clip */
-      if (w.enter !== 'ride' && e.t > 3.0 && (!e.cur || e.cur.paused || e.t > 6)) { e.vt = (e.vt || 0) + dt; vanish(e, e.vt); }
+      if (e.rag ? e.rag.done && (e.t > 3.0 || trainFx.v > 1 && e.rag.low) : w.enter !== 'ride' && e.t > 3.0 && (!e.cur || e.cur.paused || e.t > 6)) { e.vt = (e.vt || 0) + dt; vanish(e, e.vt); }
       break;
   }
+  /* his recorded fall plays for a beat so the hit reads, then his own weight takes over (a blast throws him at once) */
+  if (e.ragIn && !e.rag && e.state === 'dead') { if (e.ragIn.blast || e.t > 0.13) { if (e.horse) e.horse.loose = e.horse.loose || 0.001; RAG.start(e, e.ragIn); e.ragIn = null; e.horse = null; } else RAG.track(e, dt); }
+  if (e.rag) { RAG.pose(e); if (e.rag.done && e.rag.low && trainFx.v > 1) e.g.position.x -= trainFx.v * dt; e.key.visible = false; if (e.ringDead > 0) e.ringDead -= dt; return; }
+  if (e.push) { e.g.position.addScaledVector(e.push, dt); e.push.multiplyScalar(Math.max(0, 1 - dt * 2.2)); }
   giveRoom(e, dt); e.mixer.update(dt); applyFlinch(e, dt); if (e.horse) rideMan(e, dt);
   if (e.ringDead > 0) e.ringDead -= dt;
   if (e.vy || e.lift) { e.lift = (e.lift || 0) + (e.vy || 0) * dt; e.vy = (e.vy || 0) - 9.8 * dt; if (e.lift <= 0) { e.lift = 0; e.vy = 0; } e.g.position.y = (e.gy || 0) + e.lift; if (e.state === 'dead' && e.lift > 0.05) e.t = Math.min(e.t, 1.0); }
@@ -1536,7 +1545,7 @@ function tossStick(sx, sy) {
 function updateTossed(dt) {
   for (let i = tossed.length - 1; i >= 0; i--) { const s = tossed[i]; s.t += dt; const k = Math.min(1, s.t / s.T); s.g.position.lerpVectors(s.from, s.to, k); s.g.position.y += Math.sin(Math.PI * k) * 0.7; s.g.rotation.x += dt * 14; s.g.rotation.z += dt * 6;
     if (k < 1) continue; tossed.splice(i, 1); scene.remove(s.g); explode(s.to, false); let n = 0;
-    for (const e of men) if (e.alive && e.hostile && e.g.visible && e.state !== 'wait') { const c = e.bones.Spine02.getWorldPosition(new THREE.Vector3()); if (c.distanceTo(s.to) < 3) { const [x, y] = toScreen(c); hitEnemy(e, 'chest', c, x, y); n++; } }
+    for (const e of men) if (e.alive && e.hostile && e.g.visible && e.state !== 'wait') { const c = e.bones.Spine02.getWorldPosition(new THREE.Vector3()); if (c.distanceTo(s.to) < 3) { const [x, y] = toScreen(c); hitEnemy(e, 'chest', c, x, y, s.to); n++; } }
     for (const b of breakables) if (b.alive && !GUNS[b.kind] && b.kind !== 'life' && !(b.st && trainFx.dist > 1) && b.box.distanceToPoint(s.to) < 2.5) breakIt(b, null, s.sx, s.sy, true);
     if (n > 1) popup(s.sx, s.sy - 40, n + ' In One!', 'j'); if (!n) missed(); }
 }
@@ -1613,11 +1622,13 @@ function juggleHit(e, zone, p, sx, sy) {
   const dir = p.clone().sub(camera.position).normalize();
   e.juggle = (e.juggle || 0) + 1; e.t = Math.min(e.t, 0.9);   /* each hit keeps him in the air a moment longer */
   game.stats.hits++; game.hitsRow++; if (game.hitsRow % 2 === 0) game.combo = Math.min(8, game.combo + 1); hud.combo();
-  flinch(e, dir, 0.6); impactHit(p, zone === 'head' || zone === 'hat', dir); e.ringDead = 0.3;   /* staggers in place (measured): no lift, no slide */
+  flinch(e, dir, 0.6); if (e.rag) RAG.hit(e, p, dir, 0.9); impactHit(p, zone === 'head' || zone === 'hat', dir); e.ringDead = 0.3;   /* staggers in place (measured): no lift, no slide */
   blood(p, dir, 0.7); sfx('wood', 0.2, 0.9); hitStop(0.03);
   scorePts(100 * e.juggle, sx, sy, e.juggle > 1 ? `x${e.juggle}` : 'Bonus', e.juggle >= 3 ? 'j' : '');
 }
-function hitEnemy(e, zone, p, sx, sy) {
+/* 0.21.0 bodies: shot men fall by physics (lib/jss-ragdoll.js); null on phones and tablets, which keep the recorded falls */
+let RAG = null;
+function hitEnemy(e, zone, p, sx, sy, blast) {
   const dir = p.clone().sub(camera.position).normalize();
   if (e.hostile) flinch(e, dir, zone === 'head' ? 0.55 : zone === 'gun' ? 0.2 : 0.4);
   impactHit(zone === 'gun' ? e.gun.getWorldPosition(new THREE.Vector3()) : p, zone === 'head' || zone === 'hat', dir); if (e.hostile) e.ringDead = 0.3;
@@ -1645,6 +1656,8 @@ function hitEnemy(e, zone, p, sx, sy) {
   e.alive = false; e.state = 'dead'; e.ring = 0;
   const head = zone === 'head' || zone === 'hat'; if (head) game.stats.heads++;
   play(e, head ? pick(['R Death From Front Headshot', 'R Standing React Death Backward']) : pick(['R Death From The Front', 'R Standing React Death Backward', 'R Standing React Death Left', 'R Standing React Death Right']), { fade: 0.06, once: true });
+  e.ragIn = RAG ? { dir: dir.clone(), point: p.clone(), force: (GUNS[game.weapon] && game.weapon === 'shotgun' ? 2.1 : game.weapon === 'rifle' ? 1.35 : 1) * (head ? 0.85 : 1), blast } : null;
+  if (blast && !RAG) { e.vy = 4.2; e.push = dir.clone().setY(0).normalize().multiplyScalar(3); }   /* no physics on phones: thrown up and back on his recorded fall */
   blood(p, dir, head ? 1.2 : 1); sfx('wood', 0.25, 0.7);
   scorePts(SCORE[zone], sx, sy, head ? 'Headshot' : '', head ? 'j' : '');
   hitStop(0.06); if (e.armed) dropGun(e);
@@ -1984,6 +1997,7 @@ function tick(dtReal) {
     if (was >= 0.5 && player.cover < 0.5) duckF.frequency.setTargetAtTime(20000, AC.currentTime, 0.05);
   }
   player.invuln = Math.max(0, player.invuln - dt);
+  if (RAG) RAG.step(dt, trainFx.v);
   for (const e of men) updateEnemy(e, dt);
   updateSticks(dt); updateTossed(dt); updateBank(dt, dtReal); updateTrain(dt);
   for (const d of streetDoors) { let want = 0; for (const e of men) { const w = e.w; if (!w || w.enter !== 'doors' || e.area !== game.area || Math.abs(w.from[0] - d.cx) > 0.8 || Math.abs(w.from[1] - d.z) > 0.8 || Math.abs((w.y || 0) - d.y) > 1.2) continue;
@@ -2139,6 +2153,9 @@ async function boot() {
     renderer.toneMappingExposure = 1.75; if (scene.fog) scene.fog.density *= 0.5; }
   /* each man gets his own materials with a flash uniform, so the white hit flash lights only him and never recompiles a shader mid-fight */
   for (const e of men) { e.flashU = { value: 0 }; e.meltU = { value: 0 }; e.g.traverse(o => { if (!o.isMesh || !o.material) return; const one = m => { const n = m.clone(); n.onBeforeCompile = sh => { sh.uniforms.uFlash = e.flashU; sh.uniforms.uMelt = e.meltU; sh.fragmentShader = MELT_PARS + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + MELT_FRAG).replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0), uFlash);'); }; n.customProgramCacheKey = () => 'flash2'; return n; }; o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); }); }
+  if (FILM && !Q.has('noragdoll')) { const moving = new Set(); for (const o of trainFx.world) o.p.traverse(q => moving.add(q)); if (vault.piv) vault.piv.traverse(q => moving.add(q)); scene.updateMatrixWorld(true); RAG = await createRagdolls({ THREE, solids, skip: m => moving.has(m) }); }
+  /* bullets and lines of sight find their triangle through a tree (three-mesh-bvh, MIT): testing all of them stalled a shot by up to 33 ms */
+  for (const m of solids) if (m.isMesh && !m.isInstancedMesh && !m.isSkinnedMesh) { const g = m.geometry, n = g.index ? g.index.count : g.attributes.position.count; if (n < 900) continue; try { if (!g.boundsTree) computeBoundsTree.call(g, { indirect: true }); m.raycast = acceleratedRaycast; } catch (err) { console.info('no tree:', err.message); } }
   scene.updateMatrixWorld(true);   // everything placed, so rays see it before the first frame renders
   // warm-up: one of every effect, and every man drawn once (textures only reach the GPU the first time something is drawn,
   // and every shader compiles on first use: either is a 150 ms stall mid-fight)
@@ -2165,7 +2182,7 @@ async function boot() {
   drawAll(0);
   if (Q.has('from')) restart(); else startArea(0);
   $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 700);
-  window.__dm = { seats, trainFx, LOOK, LIT, THREE, scene, streetDoors, solids, breakables, sticks, tick, render, game, player, men, enemies: men, aim, setAim, shoot, reload, camera, renderer, AREAS, restart, startGame, hud, pause, ready: true };
+  window.__dm = { get RAG() { return RAG; }, seats, trainFx, LOOK, LIT, THREE, scene, streetDoors, solids, breakables, sticks, tick, render, game, player, men, enemies: men, aim, setAim, shoot, reload, camera, renderer, AREAS, restart, startGame, hud, pause, ready: true };
   requestAnimationFrame(frame);
 }
 boot().catch(e => { $('load').innerHTML = 'Load Error<small>' + e.message + '</small>'; console.error(e); });

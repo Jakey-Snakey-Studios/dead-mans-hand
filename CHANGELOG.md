@@ -1,5 +1,13 @@
 # Dead Man's Hand Changelog
 
+## 0.21.0 — 2026-12-23 · Dead Weight (Test Page)
+Working title. The first step of the road to 1.0.
+- **Ragdolls on PC** (`lib/jss-ragdoll.js`, on Rapier). A shot man plays a beat of his recorded fall, then his own weight takes over. Riders drop from the saddle and are carried off with the ground. Shoot a falling man again and he jerks. Phones and tablets keep the recorded falls; `?noragdoll` turns it off.
+- **Dynamite throws men** up and over, arms and legs loose, instead of a stagger.
+- **No more stall when you shoot.** A shot near the train could freeze the game for 25 to 33 ms while every triangle was tested. Now no game step in a full bot run takes over 12 ms (three-mesh-bvh).
+- The last stop opens with two men on you instead of 2.5 empty seconds.
+- The crates no longer say 1926. The white jugs no longer glare beside a lamp.
+
 ## 0.20.0 — 2026-12-23 · Full Steam (Test Page)
 Jacob: "Is it the best we can do? Train, clipping, etc." The assessment, scores and road to 1.0 are in `docs/finish-line.md`.
 - **The train moves.** She pulls out with you aboard, the desert and rails run past, and she brakes to a stop for the last fight. Recorded steam-train sounds.

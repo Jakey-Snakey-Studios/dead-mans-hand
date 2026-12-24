@@ -47,13 +47,13 @@ A bot played all 12 stops from start to finish, on the RTX 4060, muted.
 
 Faults found and fixed on the way: a gun pickup that hid the last man in the Express Car and stalled the bot there, sky showing through the bank wall, a black hill at the Water Stop, white cash registers, blocky flecks on steel and planks, horses running through each other, riders hanging upright when shot, bottles floating.
 
-Not judged yet: how it feels with a mouse or a light gun, the sound mix by ear, and phones or tablets. The crates still carry 1926 stencils, which is wrong for the period.
+Not judged yet: how it feels with a mouse or a light gun, the sound mix by ear, and phones or tablets.
 
 ## Road To 1.0
 
 Each step ships to the test page, gets watched in motion, then waits for Jacob's word before it goes live.
 
-1. **0.21 Bodies.** Physics ragdoll on death with Rapier (Apache 2.0, bundled), blended from the recorded death; wounds that stay on the body; hats as real props that fly off.
+1. **0.21 Bodies.** (Ragdolls done in 0.21.0; hats next.) Physics ragdoll on death with Rapier (Apache 2.0, bundled), blended from the recorded death; wounds that stay on the body; hats as real props that fly off.
 2. **0.22 Dead Eye.** Automatic, no extra button: a run of head shots and disarms fills it, time slows, every man is marked, the shots land.
 3. **0.23 Bosses And The Duel.** One boss per stage with a weak point, and a one-trigger quick-draw duel to end the game.
 4. **0.24 Atmosphere.** Fog banks, light shafts, dust and coal smoke lit by the lamps, wind in cloth, a distant storm over the train.

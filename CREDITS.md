@@ -11,6 +11,7 @@ Assets are added here as they are picked (CC0 or CC BY only).
 
 ## Vertical Slice 0.1.0
 - Sound effects: Sonniss GDC Game Audio Bundle (royalty-free, no attribution required) — Pole Position (Desert Eagle .44), Dramatic Cat (SVD Dragunov, Saiga-12), Justsoundeffects (Steampunk Gadgets ricochets), DavidDumais (Explosion SFX Pack), UberDuo (Horsin' Around), Rescopic Sound (Distinct Whooshes), Mechanical Wave (Cardboard and Paper, Glass).
+- Physics: Rapier 3D 0.21.0 by Dimforge (Apache 2.0, licence in lib/rapier). Fast ray tests: three-mesh-bvh 0.8.3 by Garrett Johnson (MIT, licence in lib/three-mesh-bvh).
 - Dynamite fireball: the studio's own explosion flipbook, simulated and rendered in Blender for Dead Aim.
 - Particle textures: Kenney Particle Pack (CC0), see assets/fx/KENNEY-LICENSE.txt.
 - Animations: Meshy animation library on Jacob's account.
