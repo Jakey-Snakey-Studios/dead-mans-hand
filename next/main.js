@@ -1316,6 +1316,8 @@ function doorDepth(e) {
   const p = e.g.position, d = streetDoors.find(q => Math.abs(p.x - q.cx) < q.w / 2 + 0.1 && p.z - q.z < 0.55 && p.z - q.z > -1.8 && Math.abs((e.gy || 0) - q.y) < 0.7); if (!d) return off();
   const v = p.z - d.z, a = 0.05 + 0.5 * Math.exp((v - 0.55) / 0.5), k = a / 0.55; S.scale.z = k; S.position.z = d.z + a - k * p.z; if (e.flashU) e.flashU.value = -0.97 * clamp((0.3 - v) / 0.6, 0, 1); S.updateMatrixWorld(true);
 }
+/* how fast the ground runs past under a fallen man: none inside the express car, whose floor rides with him (bodies used to slide out along it) */
+const groundV = () => AREAS[game.area] && AREAS[game.area].inside ? 0 : trainFx.v;
 function vanish(e, k) { const u = k / 1.8; if (u >= 1) { e.g.visible = false; e.state = 'off'; e.meltU.value = 0; if (e.rag) RAG.free(e); return; } e.meltU.value = u; e.g.position.y = (e.gy || 0) - 0.32 * u * u; }   /* slower blink-out that quickens at the end (Jacob: not so fast, for effect) */
 function updateEnemy(e, dt) {
   if (e.state === 'off') return;
@@ -1439,12 +1441,12 @@ function updateEnemy(e, dt) {
     case 'dead':
       /* like the arcade: the body lies a moment, blinks, and is gone */
       /* the blink-out waits until he is down: a man shot again while falling restarts his death clip */
-      if (e.rag ? e.rag.done && (e.t > 3.0 || trainFx.v > 1 && e.rag.low) : w.enter !== 'ride' && e.t > 3.0 && (!e.cur || e.cur.paused || e.t > 6)) { e.vt = (e.vt || 0) + dt; vanish(e, e.vt); }
+      if (e.rag ? e.rag.done && (e.t > 3.0 || groundV() > 1 && e.rag.low) : w.enter !== 'ride' && e.t > 3.0 && (!e.cur || e.cur.paused || e.t > 6)) { e.vt = (e.vt || 0) + dt; vanish(e, e.vt); }
       break;
   }
   /* his recorded fall plays for a beat so the hit reads, then his own weight takes over (a blast throws him at once) */
   if (e.ragIn && !e.rag && e.state === 'dead') { if (e.ragIn.blast || e.t > 0.13) { if (e.horse) e.horse.loose = e.horse.loose || 0.001; RAG.start(e, e.ragIn); e.ragIn = null; e.horse = null; } else RAG.track(e, dt); }
-  if (e.rag) { RAG.pose(e); if (e.rag.done && e.rag.low && trainFx.v > 1) e.g.position.x -= trainFx.v * dt; e.key.visible = false; if (e.ringDead > 0) e.ringDead -= dt; return; }
+  if (e.rag) { RAG.pose(e); if (e.rag.done && e.rag.low && groundV() > 1) e.g.position.x -= groundV() * dt; e.key.visible = false; if (e.ringDead > 0) e.ringDead -= dt; return; }
   if (e.push) { e.g.position.addScaledVector(e.push, dt); e.push.multiplyScalar(Math.max(0, 1 - dt * 2.2)); }
   giveRoom(e, dt); e.mixer.update(dt); applyFlinch(e, dt); if (e.horse) rideMan(e, dt);
   if (e.ringDead > 0) e.ringDead -= dt;
@@ -2196,7 +2198,7 @@ function tick(dtReal) {
     if (was >= 0.5 && player.cover < 0.5) duckF.frequency.setTargetAtTime(20000, AC.currentTime, 0.05);
   }
   player.invuln = Math.max(0, player.invuln - dt);
-  if (RAG) RAG.step(dt, trainFx.v);
+  if (RAG) RAG.step(dt, groundV());
   for (const e of men) { if (e.state === 'dead' && e.slot.scale.z !== 1) { const p = e.g.position; p.z = e.slot.position.z + e.slot.scale.z * p.z + 0.4; doorDepth(e); }   /* shot in a doorway: he falls out of it, not into the panel */ updateEnemy(e, dt); doorDepth(e); }
   updateSticks(dt); updateTossed(dt); updateBank(dt, dtReal); updateTrain(dt);
   for (const d of streetDoors) { let want = 0; for (const e of men) { const w = e.w; if (!w || w.enter !== 'doors' || e.area !== game.area || Math.abs(w.from[0] - d.cx) > 0.8 || Math.abs(w.from[1] - d.z) > 0.8 || Math.abs((w.y || 0) - d.y) > 1.2) continue;
