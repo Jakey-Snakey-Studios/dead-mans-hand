@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -22,7 +23,7 @@ import { createPoser, tidySleeves } from '../lib/jss-pose.js';
 import { createNav } from '../lib/jss-nav.js';
 import { computeBoundsTree, acceleratedRaycast } from '../lib/three-mesh-bvh/three-mesh-bvh.js';
 
-const VERSION = '0.25.1';
+const VERSION = '0.26.0';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -153,7 +154,7 @@ const retry = (fn, tries = 4) => fn().catch(e => tries > 1 ? new Promise(r => se
 /* 0.16.0 asset pass: on PC the town's buildings and street props load from models/hd/ (same meshes, 1024 px textures instead of 512),
    so signs, planks and brickwork stay sharp at 1080p */
 const HD = new Set(['bank', 'barrels', 'cactus', 'covered_wagon', 'crates', 'general_store', 'hay_bales', 'hitching_post', 'horse', 'lantern', 'outhouse', 'poker_table', 'saloon', 'sheriff_office', 'stagecoach', 'telegraph_pole', 'wanted_board', 'water_tower', 'water_trough', 'chandelier', 'cash_register', 'iron_gate', 'gothic_cabinet', 'drawer_cabinet', 'bank_desk', 'bench', 'wall_clock', 'oil_lamp', 'strongbox', 'gold_crate', 'vintage_cabinet', 'locomotive', 'boxcar', 'boulder', 'boulders', 'log_pile', 'logs', 'shrub', 'wood_crate', 'barrel', 'midnight']);
-const HDONLY = new Set(['midnight', 'bar_set', 'coach_gun', 'dynamite']);
+const HDONLY = new Set(['midnight', 'bar_set', 'coach_gun', 'dynamite', 'wall_set']);
 /* crates_old_west: the crates without the year 1926 stencilled on them */
 const loadGLB = n => (gcache[n] ||= retry(() => gl.loadAsync(`${A}models/${HDONLY.has(n) || PC && HD.has(n) ? 'hd/' : LO.has(n) ? 'lo/' : ''}${n === 'crates' ? 'crates_old_west' : n}.glb`)));
 const texL = new THREE.TextureLoader();
@@ -209,7 +210,7 @@ function oldThing(g, n) {
   g.traverse(o => { if (!o.isMesh) return; const m = o.material; if (/Glass/.test(m.name)) o.material = oldGlass(m, n); else if (n === 'jug') m.color.setScalar(0.55); });   /* white china glared next to a lamp */
 }
 async function place(name, o) {
-  let g; if (name.startsWith('set:')) { const q = (await loadGLB('bar_set')).scene.getObjectByName(name.slice(4)).clone(true); oldThing(q, name.slice(4)); g = new THREE.Group(); g.add(q); } else g = (await loadGLB(name)).scene.clone(true); prep(g);
+  let g; if (name.startsWith('set:')) { const q = (await loadGLB('bar_set')).scene.getObjectByName(name.slice(4)).clone(true); oldThing(q, name.slice(4)); g = new THREE.Group(); g.add(q); } else if (name.startsWith('wall:')) { g = new THREE.Group(); g.add((await loadGLB('wall_set')).scene.getObjectByName(name.slice(5)).clone(true)); } else g = (await loadGLB(name)).scene.clone(true); prep(g);
   const b = new THREE.Box3().setFromObject(g), s = b.getSize(new THREE.Vector3());
   const k = o.size ? o.size / Math.max(s.x, s.y, s.z) : o.h ? o.h / s.y : 1; g.scale.setScalar(k); if (o.len) g.scale.x = o.len / s.x;
   if (o.depth) g.scale.z = o.depth / s.z;
@@ -287,14 +288,17 @@ function buildRoom() {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), floorM); floor.rotation.x = -Math.PI / 2; floor.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2); floor.receiveShadow = true; scene.add(floor); solids.push(floor);
   const wallM = rep => new THREE.MeshStandardMaterial({ map: tex('sal_wall_col', true, rep), normalMap: tex('sal_wall_nrm', false, rep), color: 0x9c8a7a, roughness: 0.92 });
   const panelM = rep => new THREE.MeshStandardMaterial({ map: tex('sal_panel_col', true, rep), normalMap: tex('sal_panel_nrm', false, rep), color: 0x9a7356, roughness: 0.8 });
+  const wallW = wallM([1, 1]), panelW = panelM([1, 1]); wallW.userData.tiled = panelW.userData.tiled = true;
   const trimM = new THREE.MeshStandardMaterial({ color: 0x3a2314, roughness: 0.55 });
   const plankM = rep => new THREE.MeshStandardMaterial({ map: tex('planks_col', true, rep), normalMap: tex('planks_nrm', false, rep), roughnessMap: tex('planks_rgh', false, rep), color: 0x8a6a4e });
   const box = (w, hh, d, m, x, y, z, shadow = true) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), m); b.position.set(x, y, z); b.castShadow = shadow; b.receiveShadow = true; scene.add(b); solids.push(b); return b; };
   function wall(len, openings, place) {
     const g = new THREE.Group(); const WT = 0.25, DADO = 1.05; let s = 0;
+    /* boards run on unbroken from one piece of wall to the next */
+    const slab = (a, b, y0, y1, S) => { const G = new THREE.BoxGeometry(b - a, y1 - y0, WT), uv = G.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (a + uv.getX(i) * (b - a)) / S, (y0 + uv.getY(i) * (y1 - y0)) / S); return G; };
     const seg = (a, b, y0, y1) => { if (b - a < 0.01 || y1 - y0 < 0.01) return;
-      if (y0 < DADO) { const yy = Math.min(y1, DADO); const m = new THREE.Mesh(new THREE.BoxGeometry(b - a, yy - y0, WT), panelM([(b - a) / 1.4, (yy - y0) / 1.4])); m.position.set((a + b) / 2, (y0 + yy) / 2, 0); g.add(m); }
-      if (y1 > DADO) { const yy = Math.max(y0, DADO); const m = new THREE.Mesh(new THREE.BoxGeometry(b - a, y1 - yy, WT), wallM([(b - a) / 2.2, (y1 - yy) / 2.2])); m.position.set((a + b) / 2, (yy + y1) / 2, 0); g.add(m); }
+      if (y0 < DADO) { const yy = Math.min(y1, DADO); const m = new THREE.Mesh(slab(a, b, y0, yy, 1.4), panelW); m.position.set((a + b) / 2, (y0 + yy) / 2, 0); g.add(m); }
+      if (y1 > DADO) { const yy = Math.max(y0, DADO); const m = new THREE.Mesh(slab(a, b, yy, y1, 2.2), wallW); m.position.set((a + b) / 2, (yy + y1) / 2, 0); g.add(m); }
       if (y0 < DADO && y1 > DADO) { const m = new THREE.Mesh(new THREE.BoxGeometry(b - a, 0.09, WT + 0.06), trimM); m.position.set((a + b) / 2, DADO, 0); g.add(m); }
     };
     for (const o of [...openings, { a: len, b: len, top: 0, sill: 0 }]) { seg(s, o.a, 0, h); if (o.b > o.a) { seg(o.a, o.b, o.top, h); if (o.sill) seg(o.a, o.b, 0, o.sill); } s = o.b; }
@@ -314,11 +318,18 @@ function buildRoom() {
     bars.position.copy(pane.position); scene.add(bars);
     const brk = { g: pane, extra: bars, kind: 'pane', alive: true, box: new THREE.Box3().setFromObject(pane).expandByScalar(0.03) }; breakables.push(brk); panes.push(brk);
   }
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, D), plankM([W / 2, D / 2])); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, h, (z0 + z1) / 2); scene.add(ceil);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, D), plankM([W / 2, D / 2])); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, h, (z0 + z1) / 2); ceil.castShadow = true; scene.add(ceil);   /* it casts: the moon used to slip in over the front wall and streak the beams */
   const beamM = new THREE.MeshStandardMaterial({ map: tex('planks_col', true, [0.3, 3]), color: 0x4a2e1c, roughness: 0.7 });
   for (let z = z0 + 1.6; z < z1; z += 2.6) box(W, 0.28, 0.24, beamM, 0, h - 0.14, z, false);
   for (const x of [-3.6, 3.6]) for (const z of [-9.4]) {   // (the mid-room posts came out: they stood in the rail's line of fire)
  box(0.26, h, 0.26, beamM, x, h / 2, z); }
+  { const L = [], zm = (z0 + z1) / 2;
+    for (let x = x0 + 0.5; x < x1; x += 0.8) L.push([D, 0.13, 0.09, x, h - 0.065, zm, 'z']);   /* joists under the boards */
+    for (const sx of [-1, 1]) { const X = sx * (x1 - 0.17); L.push([D, 0.2, 0.09, X, h - 0.38, zm, 'z'], [D, 0.07, 0.06, X, 2.72 + 0.62, zm, 'z'], [D, 0.16, 0.05, sx * (x1 - 0.145), 0.08, zm, 'z']);   /* a plate under the ceiling, a picture rail, a skirting board */
+      for (let z = z0 + 1.6; z < z1; z += 2.6) { if (sx < 0 ? Math.abs(z + 7.2) < 0.2 : Math.abs(z + 9.8) < 0.2) continue; L.push([h, 0.15, 0.2, sx * (x1 - 0.19), h / 2, z, 'y'], [1.15, 0.12, 0.12, sx * (x1 - 0.62), h - 0.66, z, 'x', -sx * 0.79]); } }   /* a post under each beam with a brace; none across the side window or door */
+    /* frames round the side window and the side door, and the window's bars */
+    for (const [sx, a, b, lo, hi] of [[-1, -7.8, -6.2, 1.1, 3.0], [1, -10, -8.6, 0, 2.6]]) { const X = sx * (x1 - 0.145), m = (a + b) / 2, H = hi - lo; L.push([H, 0.06, 0.13, X, lo + H / 2, a - 0.06, 'y'], [H, 0.06, 0.13, X, lo + H / 2, b + 0.06, 'y'], [b - a + 0.42, 0.17, 0.09, X, hi + 0.08, m, 'z']); if (lo) L.push([b - a + 0.36, 0.07, 0.16, X - sx * 0.02, lo - 0.03, m, 'z'], [b - a, 0.05, 0.05, sx * x1, lo + H / 2, m, 'z'], [H, 0.05, 0.05, sx * x1, lo + H / 2, m, 'y']); }
+    timbers(L, timberM(0x7a5236, 0.95)); }
   // the balcony along the far wall
   const bal = plankM([W / 2, 0.6]);
   box(W, 0.14, 1.6, bal, 0, 2.95, z0 + 0.8);
@@ -406,6 +417,8 @@ async function dressRoom() {
   // the bar comes with clutter baked onto its top; a clipping plane just above the counter leaves it clean for our own bottles.
   // Three lengths of the same counter at true proportions (its top is 75% of the model's height, bottles included)
   for (const [x, ry] of [[-2.66, Math.PI], [0, Math.PI], [2.66, Math.PI]]) { const b = await place('bar_counter', { h: 1.49, x, z: -0.78, ry, depth: 0.85 }); b.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); o.material.roughness = Math.max(0.6, o.material.roughness); o.material.envMapIntensity = 0.25; o.material.clippingPlanes = [BAR_CLIP]; o.material.clipShadows = true; o.userData.clipY = BAR_TOP; } }); solidify(b); }
+  /* 0.26.0 (Jacob, Review 6: the bar looks off): a thick plank top over the counters. Theirs was smeared up close and still showed the feet of the clutter we clip away */
+  { const top = timbers([[8.1, 0.06, 0.96, 0, BAR_TOP + 0.005, -0.77]], timberM(0x8a5c3a, 1.15), 1.5); top.castShadow = FILM; solids.push(top); }
   const LAYOUT = [
     ['poker_table', { h: 0.92, x: 2.2, z: -5.0, ry: 0.25 }],
     ['saloon_table', { h: 0.8, x: -2.4, z: -6.0, ry: 0.3 }],
@@ -419,7 +432,7 @@ async function dressRoom() {
     ['lantern', { h: 0.36, x: -1.9, z: -13.8, y: 4.05, lamp: 0xff9a40, floorY: 3.02 }], ['lantern', { h: 0.36, x: 2.8, z: -13.8, y: 4.05, lamp: 0xff9a40, floorY: 3.02 }], ['crates', { h: 1.4, x: 6.0, z: -12.2, ry: 0.15 }],
     ['grandfather_clock', { h: 2.3, x: -6.55, z: -3.0, ry: Math.PI / 2 }],
     /* the bar top, the tables, the balcony crates */
-    ...items([[-3.1, 'wine1'], [-2.55, 'whiskey'], [-2.0, 'mug'], [-1.55, 'wine3'], [-1.1, 'flask'], [-0.6, 'mug2'], [0.55, 'whiskey'], [1.0, 'wine2'], [1.4, 'tonic'], [1.85, 'wine3'], [2.4, 'jug'], [2.95, 'wine1']], -0.72, 1.12, { hold: true }),
+    ...items([[-3.1, 'wine1'], [-2.55, 'whiskey'], [-2.0, 'demijohn'], [-1.5, 'wine3'], [-1.1, 'flask'], [-0.6, 'tonic'], [0.55, 'whiskey'], [1.0, 'wine2'], [1.4, 'tonic'], [1.85, 'wine3'], [2.4, 'jug'], [2.95, 'wine1']], -0.72, BAR_TOP + 0.036, { hold: true }),
     ...items([[2.48, 'whiskey', 0.11], [2.35, 'mug', -0.35], [1.85, 'mug2', -0.55], [2.55, 'wine0', -0.18]], -4.75, 0.92),
     ...items([[-2.75, 'flask'], [-2.5, 'mug2', -0.3], [-2.2, 'whiskey', 0.12]], -5.85, 0.8),
     ...items([[4.2, 'demijohn'], [4.15, 'mug', -0.35], [4.45, 'whiskey', 0.12]], -8.8, 0.8),
@@ -427,16 +440,20 @@ async function dressRoom() {
     ...items([[5.85, 'jug'], [6.25, 'wine1']], -13.3, 3.92), ...items([[-6.4, 'vase']], -13.4, 3.72),
     /* Main Street: a row on the hay, jugs on the crates and barrels, flowerpots along the bank porch */
     ...items([[2.62, 'tonic'], [2.9, 'whiskey'], [3.2, 'wine1'], [3.45, 'wine0']], -22.0, 1.0, { out: 0.45 }),
-    ...items([[-2.75, 'milkjug'], [-2.4, 'jug']], -25.2, 1.35, { out: 0.45 }), ...items([[6.05, 'milkjug'], [6.4, 'wine2']], -25.8, 1.4, { out: 0.45 }), ...items([[-3.4, 'jug']], -27.2, 1.1, { out: 0.45 }),
+    ...items([[-1.95, 'jug']], -24.35, 1.35, { out: 0.45 }), ...items([[6.05, 'milkjug'], [6.4, 'wine2']], -25.8, 1.4, { out: 0.45 }), ...items([[-3.4, 'jug']], -27.2, 1.1, { out: 0.45 }),
     ...items([[-1.75, 'flowerpot'], [2.95, 'flowerpot'], [-2.2, 'vase'], [3.4, 'vase']], -28.6, 0.2, { out: 0.45 }), ...items([[12.4, 'jug']], -28.4, 1.1, { out: 0.45 }), ...items([[-12.6, 'milkjug']], -27.2, 0, { out: 0.45 }),
     ['lantern', { h: 0.4, x: 1.85, z: -5.25, y: 0.92, lamp: 0xffa24a, brk: 'lamp' }],
     ['lantern', { h: 0.4, x: 4.6, z: -9.25, y: 0.8, lamp: 0xff9a40, brk: 'lamp' }],
     ['lantern', { h: 0.38, x: -1.95, z: -5.9, y: 0.8, lamp: 0xffa24a, brk: 'lamp' }],
-    ['lantern', { h: 0.45, x: -6.75, z: -7.0, y: 2.1, lamp: 0xff9040, ry: Math.PI / 2 }],
+    ['lantern', { h: 0.45, x: -6.75, z: -8.75, y: 2.1, lamp: 0xff9040, ry: Math.PI / 2 }],
     ['lantern', { h: 0.45, x: 6.75, z: -6.5, y: 2.1, lamp: 0xff9040, ry: -Math.PI / 2 }],
     ['lantern', { h: 0.45, x: -2.5, z: -13.75, y: 2.2, lamp: 0xff9040 }],
     ['lantern', { h: 0.45, x: 2.5, z: -13.75, y: 2.2, lamp: 0xff9040 }],
     ['wanted_board', { h: 1.2, x: 6.8, z: -2.8, y: 1.0, ry: -Math.PI / 2 }],
+    /* 0.26.0 pictures of the time (Moran, Remington, Eakins, Russell) and a shelf of bottles, all there to be shot */
+    ['wall:paint1', { h: 0.78, x: 6.84, z: -5.45, y: 1.75, ry: -Math.PI / 2, brk: 'pic', item: 'pic', hold: true }], ['wall:paint3', { h: 0.62, x: 6.84, z: -11.2, y: 1.8, ry: -Math.PI / 2, brk: 'pic', item: 'pic', hold: true }],
+    ['wall:paint2', { h: 0.85, x: -6.84, z: -5.45, y: 1.75, ry: Math.PI / 2, brk: 'pic', item: 'pic', hold: true }], ['wall:paint0', { h: 0.6, x: -6.2, z: -13.84, y: 1.75, brk: 'pic', item: 'pic', hold: true }],
+    ['wall:shelf', { h: 1.75, x: -6.6, z: -10.95, ry: Math.PI / 2, tint: 0x6a4a36 }], ...items([[-6.62, 'wine1', -0.38], [-6.6, 'whiskey', -0.12], [-6.63, 'wine0', 0.14], [-6.6, 'jug', 0.4]], -10.95, 1.75),
     // pickups (Virtua Cop's power weapons and life items, in our world): a Winchester on the card table, a doctor's tonic on the barrels
     ['lever_rifle', { size: 1.0, x: 1.85, z: -4.75, y: 0.95, ry: 0.5, brk: 'rifle' }],
     ['set:wine3', { x: -4.75, z: -8.15, y: 1.1, brk: 'life' }],
@@ -462,7 +479,7 @@ async function dressRoom() {
     ['general_store', { h: 5.8, out: 0.45, x: 6.0, z: -41.0, ry: 1.5 }], ['sheriff_office', { h: 5.0, out: 0.45, x: -6.5, z: -40.0, ry: -1.5 }],
     /* 0.16.0 (Jacob, Review 4: more things for men to hide behind): two more crate stacks on Main Street and two in the saloon, each
        placed between a stop's camera and the man crouched behind it, so he is fully out of sight until he rises */
-    ['crates', { h: 1.35, out: 0.45, x: -2.6, z: -25.2, ry: 0.35 }], ['crates', { h: 1.3, out: 0.45, x: 4.4, z: -26.9, ry: -0.2 }],
+    ['crates', { h: 1.35, out: 0.45, x: -2.3, z: -24.3, ry: 0.35 }], ['crates', { h: 1.3, out: 0.45, x: 4.4, z: -26.9, ry: -0.2 }],
     ['crates', { h: 1.3, x: -2.5, z: -10.5, ry: 0.6 }], ['barrels', { h: 1.2, x: -4.0, z: -12.5, ry: 1.1 }],
     ['outhouse', { h: 2.4, out: 0.45, x: 5.6, z: -34.0, ry: 0.3 }], ['telegraph_pole', { h: 6.5, out: 0.45, x: 4.8, z: -36.5, ry: 0.1 }],
     ['cactus', { h: 2.0, out: 0.45, x: -13, z: -44, ry: 0.5 }], ['cactus', { h: 2.6, out: 0.45, x: 12, z: -47, ry: 2.4 }], ['water_tower', { h: 9, out: 0.45, x: -22, z: -48, ry: 1.2 }],
@@ -478,7 +495,7 @@ async function dressRoom() {
       breakables.push(b);
     } else solidify(p);
   }
-  const key = new THREE.PointLight(0xffb36b, 30, 16, 1.6); key.position.set(0.2, 3.7, -6.5); key.castShadow = true; key.shadow.mapSize.setScalar(1024);   /* a point light's shadow is 6 faces packed 4x2: 4096 here meant a 16384x8192 map (~0.5 GB) */ key.shadow.bias = -0.002; key.shadow.radius = 4; if (FILM) key.shadow.camera.far = 18; scene.add(key);
+  const key = new THREE.PointLight(0xffb36b, 38, 16, 1.6); key.position.set(0.2, 3.7, -6.5); key.castShadow = true; key.shadow.mapSize.setScalar(1024);   /* a point light's shadow is 6 faces packed 4x2: 4096 here meant a 16384x8192 map (~0.5 GB) */ key.shadow.bias = -0.002; key.shadow.radius = 4; if (FILM) key.shadow.camera.far = 18; scene.add(key);
   const fill = new THREE.PointLight(0xff9a55, 2.5, 7, 2); fill.position.set(0, 3.4, 1.2); scene.add(fill);
   LIT.hemi = new THREE.HemisphereLight(0x7a8cb0, 0x2a1810, 1.0); scene.add(LIT.hemi);
   // the room is lit for the lawmen: a cool rim from the street side and a soft warm front light, so every man reads
@@ -556,6 +573,12 @@ function lamp(p, c, floorY = 0) {
 const BX = 70, BANK = { x0: -6, x1: 6, z1: 2, zc: -6.9, zv: -14.5, zs: -21, sx: 3.5, h: 5.2, hs: 3.3 };
 const vault = { piv: null, open: 0, want: 0 }, LIT = {};
 /* box UVs in metres, so one material per surface tiles evenly over every size of box (one texture upload each, not one per wall) */
+/* 0.26.0 (Jacob, Review 6: walls and ceilings need more detail): posts, braces, joists and mouldings, all one mesh a room. Each is [length, height, depth, x, y, z, axis, tilt],
+   its grain running along its length; axis 'y' stands it up, 'z' runs it away from us */
+function timbers(list, m, s = 1.1) { const M4 = new THREE.Matrix4(), e = new THREE.Euler(), gs = list.map(([L, h, d, x, y, z, ax = 'x', t = 0]) => { const g = uvBox(L, h, d, s), uv = g.attributes.uv, o = Math.abs(x * 0.37 + z * 0.61 + y * 0.23) % 1; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) + o, uv.getY(i) + o * 0.7);
+    M4.makeRotationFromEuler(ax === 'y' ? e.set(0, 0, Math.PI / 2 + t) : ax === 'z' ? e.set(0, Math.PI / 2, t, 'YXZ') : e.set(0, 0, t)).setPosition(x, y, z); return g.applyMatrix4(M4); });
+  const w = new THREE.Mesh(mergeGeometries(gs), m); w.castShadow = false; w.receiveShadow = true; scene.add(w); return w; }
+const timberM = (color, rough) => { const m = new THREE.MeshStandardMaterial({ map: tex('planks_col'), normalMap: tex('planks_nrm', false), roughnessMap: tex('planks_rgh', false), color, roughness: rough }); m.userData.tiled = true; return m; };
 function uvBox(w, h, d, s) {
   const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
   for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) { const k = f * 4 + i; uv.setXY(k, uv.getX(k) * dims[f][0] / s, uv.getY(k) * dims[f][1] / s); }
@@ -646,6 +669,12 @@ function buildBank() {
   const aoM = new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, fog: false });
   const fl = (w, d, x, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), aoM); m.rotation.set(-Math.PI / 2, 0, ry); m.position.set(BX + x, 0.006, z); scene.add(m); };
   fl(x1 - x0, 0.6, 0, zv + 0.42, 0); fl(z1 - zv, 0.6, x0 + 0.42, (z1 + zv) / 2, -Math.PI / 2); fl(z1 - zv, 0.6, x1 - 0.42, (z1 + zv) / 2, Math.PI / 2); fl(x1 - x0, 0.5, 0, zc - 0.62, 0); fl(x1 - x0, 0.5, 0, zc + 0.62, Math.PI);
+  { const L = [], zm = (z1 + zv) / 2, D = z1 - zv, X = x1 - 0.17;
+    for (const x of [-3.9, -1.3, 1.3, 3.9]) L.push([D, 0.16, 0.14, BX + x, h - 0.08, zm, 'z']);   /* the ceiling's long beams: with the cross beams they make panels */
+    for (const s of [-1, 1]) L.push([D, 0.2, 0.1, BX + s * X, h - 0.1, zm, 'z'], [D, 0.09, 0.16, BX + s * (X - 0.05), h - 0.24, zm, 'z'], [D, 0.06, 0.05, BX + s * (x1 - 0.15), 3.62, zm, 'z'], [D, 0.18, 0.05, BX + s * (x1 - 0.145), 0.09, zm, 'z']);   /* crown moulding, picture rail, skirting */
+    L.push([x1 - x0, 0.2, 0.1, BX, h - 0.1, zv + 0.17], [x1 - x0, 0.09, 0.16, BX, h - 0.24, zv + 0.22], [3.6, 0.06, 0.05, BX - 4.15, 3.62, zv + 0.15], [3.6, 0.06, 0.05, BX + 4.15, 3.62, zv + 0.15]);
+    for (const [s, z] of [[-1, 0], [-1, -9.85], [1, 0], [1, -3.4], [1, -12.0]]) L.push([h, 0.3, 0.09, BX + s * (x1 - 0.16), h / 2, z, 'y']);   /* pilasters */
+    timbers(L, timberM(0x5c3a26, 0.6)); }
   /* office doors either side of the vault, in the wall men come out of */
   const offM = new THREE.MeshStandardMaterial({ map: tex('sal_panel_col', true, [0.7, 1.4]), color: 0x5e4030, roughness: 0.7 });
   for (const cx of [-4.6, 4.6]) addDoor(BX + cx, 0, 2.3, 1.0, zv + T / 2 + 0.01, offM);
@@ -673,6 +702,7 @@ async function dressBank() {
     P('crates', { h: 1.35, len: 1.6, x: -2.0, z: -12.0, ry: 0.1 }), P('lever_rifle', { size: 1.0, x: -2.0, z: -11.9, y: 1.37, ry: 0.4, brk: 'rifle' }),   /* a Winchester on the coin crates */ P('crates', { h: 1.35, x: 2.2, z: -11.3, ry: -0.15 }),
     P('gothic_cabinet', { h: 2.3, x: -5.45, z: -11.0, ry: Math.PI / 2 }), P('vintage_cabinet', { h: 2.1, x: 5.6, z: -10.2, ry: -Math.PI / 2 }),
     P('drawer_cabinet', { h: 1.6, x: -5.5, z: -13.0, ry: Math.PI / 2 }), P('drawer_cabinet', { h: 1.6, x: 5.55, z: -13.7, ry: -Math.PI / 2 }),
+    P('wall:paint0', { h: 0.95, x: -5.84, z: 1.1, y: 1.8, ry: Math.PI / 2, brk: 'pic', item: 'pic', hold: true }), P('wall:paint2', { h: 0.62, x: 3.22, z: BANK.zv + 0.16, y: 1.95, brk: 'pic', item: 'pic', hold: true }), P('wall:paint1', { h: 0.62, x: -3.2, z: BANK.zv + 0.16, y: 1.95, brk: 'pic', item: 'pic', hold: true }), P('wall:paint3', { h: 0.85, x: 5.84, z: -7.9, y: 2.75, ry: -Math.PI / 2, brk: 'pic', item: 'pic', hold: true }),
     P('strongbox', { h: 0.4, x: -5.3, z: -8.9, y: 0.95, ry: 1.4 }),
     /* the strongroom: crates of gold in front of the gate, the safe and more gold behind it, a lamp on the wall */
     P('crates', { h: 1.35, x: 1.5, z: -17.9, ry: 0.2 }), P('gold_crate', { h: 0.3, x: -2.2, z: -18.6, ry: 0.1 }), P('gold_crate', { h: 0.3, x: -2.2, z: -18.6, y: 0.3, ry: -0.05 }), P('set:wine3', { x: -2.0, z: -18.5, y: 0.6, brk: 'life' }), P('coach_gun', { size: 1.0, x: 1.5, z: -17.8, y: 1.37, ry: -0.3, brk: 'shotgun' }),
@@ -698,7 +728,7 @@ const BANK_AREAS = [
   bankArea({ name: 'The Lobby', stage: 'Bank Vault', cut: { door: [0.6, 1.64, -28.3], doorLook: [0.6, 1.8, -32] },
     pos: [-0.1, 1.64, -3.2], look: [-0.3, 1.45, -9.0], drift: [0.0, 1.64, -3.5], driftT: 9,
     rail: [[0, 1.64, 1.5], [-0.1, 1.64, -0.8], [-0.1, 1.64, -3.2]], lookRail: [[0, 1.6, -8], [-0.1, 1.5, -8.6], [-0.3, 1.45, -9.0]], railTime: 2.2,
-    key: [0.2, 3.6, -5.0], fillAt: [0, 3.0, -8], fillI: 3.5,
+    key: [0.2, 3.6, -5.0], keyI: 30, fillAt: [0, 3.0, -8], fillI: 3.5,
     wave: [
       { file: 'deputy', at: 0.6, enter: 'doors', from: [-4.6, -14.95], path: [[-4.6, -13.8], [-4.2, -12.4], [-3.6, -9.3], [-3.5, -8.9, 0], [-3.5, -8.4, 0.2]], to: [-3.5, -7.8] },   /* out of the back office to the left teller window */
       { file: 'outlaw', at: 1.6, enter: 'step', from: [-7.3, -6.9], path: [[-7.2, -3.4], [-6.0, -3.15]], to: [-1.5, -5.9], quick: true },   /* in from the dark side hall through the arch */
@@ -710,7 +740,7 @@ const BANK_AREAS = [
     ] }),
   bankArea({ name: 'The Back Office', pos: [2.8, 1.64, -8.2], look: [-0.6, 1.3, -14.0], drift: [2.6, 1.64, -7.9], driftT: 9,
     rail: [[-0.1, 1.64, -3.2], [2.6, 1.64, -4.6], [4.0, 1.64, -6.3], [4.0, 1.64, -7.5], [2.8, 1.64, -8.2]], lookRail: [[-0.3, 1.45, -9], [3.5, 1.5, -12], [1, 1.4, -13.5], [-0.6, 1.3, -14.0]], railTime: 2.4,
-    key: [0.5, 4.0, -9.8], fillAt: [1, 3.0, -11], fillI: 2.5,
+    key: [0.5, 4.0, -9.8], keyI: 30, fillAt: [1, 3.0, -11], fillI: 2.5,
     wave: [
       { file: 'deputy', at: 0.9, enter: 'rise', from: [-2.0, -13.0] },   /* behind the coin crates */
       { file: 'outlaw', at: 1.6, enter: 'doors', from: [-4.6, -14.95], path: [[-4.6, -13.8]], to: [-4.0, -12.0] },
@@ -1192,7 +1222,7 @@ const AREAS = [
       /* 0.16.3: townsfolk runner cut (Jacob, Review 5, third report). Her model's own Run clip swings both arms straight out and reads as a lurch close up. Bring townsfolk back with a Mixamo run (BACKLOG). */
       { file: 'deputy', at: 1.8, enter: 'doors', from: [-9.5, -29.25], to: [-1.6, -27.6] },   /* stops in the open, not behind the wagon */
       { file: 'pinkerton', at: 3.2, enter: 'rise', from: [-3.9, -28.6] },   /* off the deputy's path */
-      { file: 'outlaw', at: 5.2, enter: 'throw', from: [-2.9, -25.95] },   /* 0.16.0: crouched out of sight behind the new crate stack, he rises to throw */
+      { file: 'outlaw', at: 5.2, enter: 'throw', from: [-2.9, -25.4] },   /* 0.26.0 (Jacob, Review 6: this guy always clips): the stack stands a metre nearer us and he has room to swing his arm behind it; nothing on top where the arm comes over */   /* 0.16.0: crouched out of sight behind the new crate stack, he rises to throw */
       { file: 'sheriff', at: 6.4, enter: 'doors', from: [9.05, -29.6], to: [7.4, -26.8] },
       { file: 'young_outlaw', at: 4.0, enter: 'rise', from: [7.3, -26.5] },   /* beside the crate stack, not inside it */
       { file: 'old_gunslinger', at: 7.4, enter: 'doors', from: [0.6, -30.2], to: [0.2, -27.8] },
@@ -1220,7 +1250,7 @@ const AREAS = [
       { file: 'pinkerton', at: 6.2, enter: 'doors', from: [0.6, -30.2], to: [-0.1, -27.7] },
       { file: 'young_outlaw', at: 3.2, enter: 'step', from: [-7.5, -27.4], to: [-2.6, -28.3] },   /* 0.16.0: runs in off the street from the left (the alley start was in plain view) */
       { file: 'pinkerton_heavy', at: 7.4, enter: 'doors', from: [0.6, -30.2], to: [1.2, -28.75] },   /* porch stops kept in the clear lane between the benches and rails (Jacob: clipping) */
-      { file: 'crime_boss', at: 0, boss: 12, enter: 'doors', from: [0.6, -30.2], path: [[0.6, -29.3]], to: [0.5, -28.6], spots: [[1.15, -28.6], [0.0, -28.6], [0.6, -28.8]] },
+      { file: 'crime_boss', at: 0, boss: 12, enter: 'doors', from: [0.6, -30.2], path: [[0.6, -29.3]], to: [0.6, -27.8], spots: [[1.25, -27.8], [0.1, -27.6], [0.65, -28.0]] },   /* 0.26.0 (Jacob, Review 6): further out, so his gun arm never goes through the open door */
       { file: 'outlaw', at: 0, with: 4, enter: 'step', from: [-7.5, -27.4], to: [-3.6, -27.0] },
       { file: 'deputy', at: 0, with: 8, enter: 'step', from: [5.8, -31.0], to: [4.2, -28.6] },
     ] },
@@ -1249,7 +1279,8 @@ function pointBone(b, child, tgt, w) {
   b.quaternion.slerp(b.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(_q), w); b.updateMatrixWorld(true);
 }
 function aimGun(e, w, dt = 0) {
-  if (e.P) { if (!e.armed || !e.gun.visible || e.gun.parent !== e.holder || !e.g.visible) return; e.kick = Math.max(0, (e.kick || 0) - dt * 5); POSE.hold(e); POSE.lower(e, e.low || 0); POSE.aim(e, _tg.copy(camera.position).setY(camera.position.y - 0.3), w * (1 - (e.low || 0)), e.horse ? 0 : 1, e.kick); return; }
+  if (e.P && e.g.visible) { const on = !/walk|flee|leap|duck|dead|rise|ride/.test(e.state) && !e.lift; e.footW = lerp(e.footW || 0, on ? 1 : 0, Math.min(1, dt * 6)); if (e.footW > 0.01) { e.g.updateMatrixWorld(true); POSE.feet(e, e.g.position.y, e.footW); } }   /* 0.26.0: standing feet lie flat */
+  if (e.P) { if (!e.armed || !e.gun.visible || e.gun.parent !== e.holder || !e.g.visible) return; e.kick = Math.max(0, (e.kick || 0) - dt * 5); POSE.hold(e); POSE.lower(e, e.low || 0); if (e.low > 0.02) POSE.look(e, camera.position, e.low); POSE.aim(e, _tg.copy(camera.position).setY(camera.position.y - 0.3), w * (1 - (e.low || 0)), e.horse ? 0 : 1, e.kick); return; }
   const B = e.bones; if (!B.RightArm || !B.RightForeArm || !B.RightHand) return;
   e.g.updateMatrixWorld(true);
   if (w > 0.001 && e.armed) {
@@ -1357,7 +1388,7 @@ function updateEnemy(e, dt) {
       }
       break;
     case 'duelwait':
-      faceUs(e, 1); if (game.rail || game.cut) { e.t = 0; break; } if (!e.said && e.t > 0.05) { e.said = true; hud.stamp(true, 'Steady...'); if (!e.round) bossUp(e); }
+      faceUs(e, 1); e.g.rotation.y += 0.55;   /* his waiting stance is recorded side-on: turn him square to us */ if (game.rail || game.cut) { e.t = 0; break; } if (!e.said && e.t > 0.05) { e.said = true; hud.stamp(true, 'Steady...'); if (!e.round) bossUp(e); }
       if (e.t >= e.drawAt) { e.said = false; hud.stamp(true, 'Draw!'); game.drawT = 0.7; sfx('lever1', 0.9, 1.3, true); e.state = 'aim'; e.t = 0; e.ring = 0; e.ringTime = DUEL[e.round] * T.ring / 1.45; play(e, 'P Pistol Aim Neutral', { fade: 0.1 }); }
       break;
     case 'ride':
@@ -1963,6 +1994,10 @@ function smash(b, c, p) {
   if (D) { splinters(c, n, 22, shard(D[0], true), 0.022); splinters(c.clone().setY(b.box.min.y + 0.04), n, 5, shard(D[0], true), 0.04); sfx('glass1', 0.75, rnd(0.95, 1.3));
     for (let i = 0; i < 7; i++) { const sp = sprite('smoke_04', D[1], THREE.NormalBlending, 0); sp.position.copy(c); const v = new THREE.Vector3(rnd(-1.1, 1.1), rnd(0.6, 2.4), rnd(-0.8, 0.8)); addFx(sp, rnd(0.35, 0.6), (f, k, dt) => { v.y -= 9 * dt; sp.position.addScaledVector(v, dt); sp.scale.setScalar(0.07 + k * 0.12); sp.material.opacity = 0.75 * (1 - k); }); } return; }
   if (b.kind === 'clay') { splinters(c, n, 14, shard(b.item === 'flowerpot' ? 0xa65a34 : 0xcfc4b0), 0.045); dust(c, 0.35); if (b.item === 'flowerpot') splinters(c, n, 8, shard(0x2e2118), 0.03); sfx('glass1', 0.7, rnd(0.62, 0.75)); return; }
+  /* a picture jumps off its nail, turns over once and lands on its back */
+  if (b.kind === 'pic') { const g = b.g.clone(true); g.visible = true; const h = b.box.max.y - b.box.min.y, out = new THREE.Vector3(0, 0, 1).applyQuaternion(b.g.quaternion), v = out.clone().multiplyScalar(0.7).setY(0.9), flat = b.g.quaternion.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2)), from = b.g.quaternion.clone(); let hit = false; const T = 0.55;
+    addFx(g, 4, (f, k, dt) => { const t = Math.min(1, f.t / T); g.quaternion.slerpQuaternions(from, flat, t * t); if (g.position.y > 0.03) { v.y -= 9.8 * dt; g.position.addScaledVector(v, dt); } else { g.position.y = 0.03; g.quaternion.copy(flat); if (!hit) { hit = true; sfx('wood', 0.6, 0.8); dust(g.position, 0.4); } } if (k > 0.85) g.scale.setScalar(Math.max(0.01, (1 - k) / 0.15)); });
+    splinters(p || c, out, 10, chipM, 0.03); sfx('glass1', 0.5, 1.1); sfx('wood', 0.6, 1.1); return; }
   /* knocked flying: the item itself goes, spinning, bounces once and stays where it falls until the stage starts over */
   const g = b.g.clone(true); g.visible = true; const v = n.clone().multiplyScalar(5).add(new THREE.Vector3(rnd(-1, 1), rnd(2.2, 3.4), rnd(-0.6, 0.6))), w = new THREE.Vector3(rnd(-14, 14), rnd(-6, 6), rnd(-14, 14)), base = b.box.min.y > 2.9 ? 3.02 : b.g.position.x > TX - 40 && b.g.position.z > 40 ? 0 : 0.02; let hits = 0;
   addFx(g, 2.6, (f, k, dt) => { v.y -= 9.8 * dt; g.position.addScaledVector(v, dt); g.rotation.x += w.x * dt; g.rotation.y += w.y * dt; g.rotation.z += w.z * dt; if (g.position.y < base + 0.05 && v.y < 0) { g.position.y = base + 0.05; v.set(v.x * 0.45, -v.y * 0.38, v.z * 0.45); w.multiplyScalar(0.5); if (hits++ < 2) sfx('metal1', 0.35, rnd(1.1, 1.4)); } if (k > 0.8) g.scale.setScalar(Math.max(0.01, (1 - k) / 0.2)); });

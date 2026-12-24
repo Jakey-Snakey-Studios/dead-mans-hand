@@ -23,6 +23,9 @@ Polish means (Jacob, Dec 12 15:52): check textures for breaks and lighting; chec
 - [x] 0.24.1 Speed fix: still scenery drawn in batches (test page, Dec 24, 2026)
 - [x] 0.25.0 Jacob's 0.24.0 notes: arms, wrists and boss hand, walks round scenery, ragdoll with muscles, new breakables (test page, Dec 24, 2026). Working name
 - [ ] Outlaw: a small dark patch shows through the back of his coat when he runs. Heavy pinkerton: his bullet belt stretches under the left arm. Needs a mesh fix in Blender
+- [ ] More horseback sequences as stages are added (Jacob, Review 6: "this looks cool")
+- [ ] Shared lighting engine (jss-light, jss-look 0.7) once its session releases it
+- [x] 0.26.0 Jacob's Review 6 notes (test page, Dec 24, 2026)
 - [ ] Check frame time in steady play, once the laptop is quiet
 - [ ] Light shafts, wind in cloth and a storm over the train (left out of 0.24.0)
 - [x] 0.19.0 UI and menu design pass on the test page — Dec 23, 2026

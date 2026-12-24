@@ -69,3 +69,5 @@ From Pixabay Music, under the Pixabay Content License (free for games, no attrib
 - Bottles (0.25.0): "Glass Bottles" by FrodoUndead, Sketchfab, CC BY 4.0 (https://sketchfab.com/3d-models/glass-bottles-334377879cb4475d9a4720a2f7c4cf55). Eight single bottles, resized and recompressed.
 - Tin and enamel mugs (0.25.0): "An old metal cup" by Netiks, Sketchfab, CC BY 4.0 (https://sketchfab.com/3d-models/an-old-metal-cup-880d9ae0c16b4b59a3af97c93e0627a2). Resized and recompressed.
 - Poly Haven (CC0): Jug 01, Metal Jug, Wooden Candlestick, Brass Vase 03, Ceramic Vase 02, Planter Pot Clay; skies Qwantani Moonrise and Wasteland Clouds (Pure Sky); ground Sandy Gravel 02 and Gravelly Sand.
+- Poly Haven (CC0): Fancy Picture Frame 01, Wooden Display Shelves 01.
+- Paintings (public domain, Wikimedia Commons): Cliffs of Green River, Wyoming (Thomas Moran); The Fall of the Cowboy (Frederic Remington); Cowboys in the Bad Lands (Thomas Eakins); Buccaroos (Charles M. Russell, 1902).

@@ -1,5 +1,15 @@
 # Dead Man's Hand Changelog
 
+## 0.26.0 — 2026-12-24 · Review 6 Notes (Test Page)
+From Jacob's notes in Visual Editor Review 6.
+- **"Mangled arm" (The Duel).** Between draws his free hand hung palm up with the elbow turned in. Elbows now point back, the palm faces his thigh, he stands square to you and keeps his eyes on you.
+- **"Feet pointed up".** A standing foot that carries weight now lies flat, on every man, whichever clip is playing (`feet` in `lib/jss-pose.js`).
+- **"This guy always clips" (Out The Batwings).** The dynamite man was wedged between the crates and the barrels. The crates stand a metre nearer and he has room to swing his arm.
+- **"Clip, have him run out a little further" (The Bank).** The boss fights 0.8 m further out, so his gun arm stays clear of the open door.
+- **"Looks off" (the bar).** A solid plank top covers the counters, whose own top was smeared up close. The rusty mug is gone from the front.
+- **"More detail on walls and ceilings".** Saloon and bank: posts, braces, ceiling joists, mouldings, skirting, and frames round the side window and door. Boards run on unbroken between wall sections. Paintings of the time by Moran, Remington, Eakins and Russell; shoot one and it falls off its nail. A shelf of bottles in the saloon.
+- Moonlight no longer slips into the saloon over the front wall; the hanging lamp is a little brighter to make up for it.
+
 ## 0.25.1 — 2026-12-24 · Review 6 Fixes (Test Page)
 Faults found by watching ten bursts frame by frame for Visual Editor Review 6.
 - **Dynamite throw.** The clip was a goalkeeper's throw with a 3.5 m run-up: the man slid out of cover toward us, then jumped back. Hips and legs now stay planted and only the upper body throws. He holds the lit bundle first, and the thrown one is the same model as on the crates (it was a plain red tube).
