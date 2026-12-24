@@ -23,7 +23,7 @@ import { createPoser, tidySleeves } from '../lib/jss-pose.js';
 import { createNav } from '../lib/jss-nav.js';
 import { computeBoundsTree, acceleratedRaycast } from '../lib/three-mesh-bvh/three-mesh-bvh.js';
 
-const VERSION = '0.27.1';
+const VERSION = '0.27.2';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -131,7 +131,7 @@ composer.addPass(grade);
 composer.addPass(new OutputPass());
 
 const LOOK = FILM ? createLook({ R: renderer, S: scene, cam: camera, mood: { tone: THREE.ACESFilmicToneMapping, exposure: 1.25, bloom: [0.32, 0.55, 1.0], saturation: 1.04, contrast: 1.05, vignette: 0.24, grain: 0.02,
-  ao: { radius: 0.7, strength: 0.8, far: 60 }, wear: { rough: 0.25, dirt: 0.1, size: 1.1, scuff: 0, dent: 0 } } }) : null;
+  ao: { radius: 0.7, strength: 0.8, far: 60 }, wear: { photos: true, rough: 0.25, dirt: 0.1, size: 1.1, scuff: 0, dent: 0 } } }) : null;
 /* the sky dome travels with the camera: at a fixed spot its far side passed the end of the view and left a black hill */
 const STILL_ON = !!LOOK && !Q.has('nostill'); if (STILL_ON) { keepWear(); skipDarkLights(); } let STILL = null;   /* 0.24.1: still scenery drawn in batches, and no work for lights that do not reach a spot. ?nostill turns both off */
 let lampN = 0;   /* a lamp's shadow is the room drawn six more times: every third frame is plenty for it */
@@ -2426,7 +2426,7 @@ async function boot() {
     scene.traverse(o => { if (o.isHemisphereLight) o.intensity *= 2.4; else if (o.isDirectionalLight) o.intensity *= 2.0; });
     renderer.toneMappingExposure = 1.75; if (scene.fog) scene.fog.density *= 0.5; }
   /* each man gets his own materials with a flash uniform, so the white hit flash lights only him and never recompiles a shader mid-fight */
-  for (const e of men) { e.flashU = { value: 0 }; e.meltU = { value: 0 }; e.g.traverse(o => { if (!o.isMesh || !o.material) return; const one = m => { const n = m.clone(); n.onBeforeCompile = sh => { sh.uniforms.uFlash = e.flashU; sh.uniforms.uMelt = e.meltU; sh.uniforms.uRough = { value: /crime_boss|pinkerton|old_gunslinger/.test(e.file) ? 0.78 : 0.45 }; sh.fragmentShader = MELT_PARS + sh.fragmentShader.replace('#include <normal_fragment_begin>', () => THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = max(roughnessFactor, uRough);') /* wool, not wet leather: the black coats shone */ /* cloth that folds over when an arm comes up showed its back face, lit the wrong way round: black shards on the coats */.replace('#include <map_fragment>', '#include <map_fragment>\n' + MELT_FRAG).replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.rgb *= 1.0 + uFlash;'); }; n.customProgramCacheKey = () => 'flash2'; return n; }; o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); }); }
+  for (const e of men) { e.flashU = { value: 0 }; e.meltU = { value: 0 }; e.g.traverse(o => { if (!o.isMesh || !o.material) return; const one = m => { const n = m.clone(); n.onBeforeCompile = sh => { sh.uniforms.uFlash = e.flashU; sh.uniforms.uMelt = e.meltU; sh.uniforms.uRough = { value: /crime_boss|pinkerton|old_gunslinger/.test(e.file) ? 0.78 : 0.45 }; sh.fragmentShader = MELT_PARS + sh.fragmentShader.replace('#include <normal_fragment_begin>', () => THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = max(roughnessFactor, uRough);') /* wool, not wet leather: the black coats shone */ /* cloth that folds over when an arm comes up showed its back face, lit the wrong way round: black shards on the coats *//* and the back face is lit as if it faced you: left pointing away, the moon behind the men lit it blue */.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if (!gl_FrontFacing) normal = normalize(vViewPosition);').replace('#include <map_fragment>', '#include <map_fragment>\n' + MELT_FRAG).replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.rgb *= 1.0 + uFlash;'); }; n.customProgramCacheKey = () => 'flash3'; return n; }; o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); }); }
   await LOAD.step(0.8, 'Loading The Guns');
   scene.updateMatrixWorld(true); try { planWalks(); } catch (err) { NAV = null; console.warn('walks not planned:', err.message); }
   if (FILM && !Q.has('noragdoll')) { const moving = new Set(); for (const o of trainFx.world) o.p.traverse(q => moving.add(q)); if (vault.piv) vault.piv.traverse(q => moving.add(q)); scene.updateMatrixWorld(true); RAG = await createRagdolls({ THREE, solids, skip: m => moving.has(m) }); }

@@ -126,6 +126,7 @@ body.touch.cover #cover{display:flex} body.touch #cross{display:none}
   <i style="--i:url(../assets/ui/bullets.svg)"></i><div><b>The Duel</b><span>Shoot when you see Draw! Fire too soon and you lose a star.</span></div>
 </div></div></div><button class="btn" data-back data-first>Back</button></div>
 <div id="news" class="scr sheet"><div class="pp"><h2>What's New</h2><div class="scroll">
+  <h4>0.27.2</h4><p>No more blue patches on the men's coats and shirts where the cloth folds over.</p>
   <h4>0.27.1</h4><p>A new title face, Sancreek: solid wanted-poster letters that read faster in a fight.</p>
   <h4>0.27.0</h4><p>The loading screen has a bar that follows the real loading, and a Try Again button if the connection drops.</p><p>Warnings read at a glance: Reload, Hit! and Too Soon! are bigger and sit on a dark band.</p><p>Menus fade in, and Back returns you to the button you came from. How To Play now covers the Dead Man's Hand and the duel.</p>
   <h4>0.26.0</h4><p>The boss stands square in the duel, watches you, and keeps both feet flat on the ground.</p><p>The saloon and the bank have real timbers: posts, braces, ceiling joists and mouldings, with paintings of the time on the walls. Shoot one and it falls.</p><p>A new plank bar top. The dynamite man on the street no longer clips his crates, and the boss keeps his gun out of the bank door.</p>
@@ -263,5 +264,5 @@ body.touch.cover #cover{display:flex} body.touch #cross{display:none}
 </script>
 <script>/* proto/ sits one folder down, so the Showcase links above point two levels up. The chip gets its own pointer (the game hides it) and keeps its press from firing a shot. */(function(){var s=document.createElement('style');s.textContent='#jssBack{cursor:pointer}';document.head.appendChild(s);var t=setInterval(function(){var a=document.getElementById('jssBack');if(!a)return;clearInterval(t);a.addEventListener('pointerdown',function(e){e.stopPropagation()})},200)})();</script>
 <script>/* shown when a file can't be fetched, whether that is the game code itself or something it loads */window.__loadFail=function(){var el=document.getElementById('load');if(!el||el.classList.contains('err'))return;document.body.classList.add('menu');el.classList.add('err');el.innerHTML='<b>The Game Didn\u2019t Load</b><small>Check your connection, then try again.</small><button class="btn r" data-first>Try Again</button>';var b=el.querySelector('button');b.onclick=function(){location.reload()};b.focus()}</script>
-<script type="module" src="main.js?v=0.27.1" onerror="__loadFail()"></script>
+<script type="module" src="main.js?v=0.27.2" onerror="__loadFail()"></script>
 </body></html>

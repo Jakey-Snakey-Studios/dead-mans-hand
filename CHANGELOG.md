@@ -1,5 +1,9 @@
 # Dead Man's Hand Changelog
 
+## 0.27.2 — 2026-12-24 · Clean Coats And Look Engine 0.7.0 (Test Page)
+- The men had small blue patches on their clothes where cloth folds over. The inside face was lit as if it still pointed away from you, so the moon behind them turned it blue. It is now lit as the side you see.
+- Shared look engine 0.6.3 to 0.7.0, with `photos` on: no fake chips on photo textures. Compared at all 13 stops: no visible change to the scenery.
+
 ## 0.27.1 — 2026-12-24 · Sancreek (Test Page)
 - Titles, scores, warnings and posters are set in Sancreek in place of Rye (Jacob's pick from four side by side). Small text stays Zilla Slab.
 - No more black flicker behind the title while the game settles its resolution: it resized after drawing, which wiped the frame.
