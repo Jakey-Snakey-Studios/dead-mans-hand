@@ -5,7 +5,7 @@ Assets are added here as they are picked (CC0 or CC BY only).
 ## Style Frame 0.0.2
 - 3D characters, buildings, props and guns: generated with Meshy AI on Jacob's account (Meshy Premium; commercial use allowed).
 - Street dirt (Ground111) and planks (Planks037A): ambientCG, CC0.
-- Fonts: Rye (Nicole Fally) and Zilla Slab (Typotheque for Mozilla), SIL Open Font License 1.1.
+- Fonts: Sancreek (The Sancreek Project Authors; capital C redrawn; test page), Rye (Nicole Fally; public game) and Zilla Slab (Typotheque for Mozilla), SIL Open Font License 1.1.
 - Interface icons: game-icons.net (Lorc, Delapouite and contributors), CC BY 3.0.
 - three.js (MIT) and meshoptimizer decoder (MIT).
 

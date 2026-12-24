@@ -1,5 +1,9 @@
 # Dead Man's Hand Changelog
 
+## 0.27.1 — 2026-12-24 · Sancreek (Test Page)
+- Titles, scores, warnings and posters are set in Sancreek in place of Rye (Jacob's pick from four side by side). Small text stays Zilla Slab.
+- The capital C is redrawn in our copy of the font: the original is so close to its G that Clear read as Glear.
+
 ## 0.27.0 — 2026-12-24 · Menus, Warnings And Loading (Test Page)
 - Loading screen: a bar that counts every file, prop, man and horse as it arrives, then each warm-up step. If a file can't be fetched: a plain message and a Try Again button, in place of the raw error.
 - Warnings (Reload, Hit!, Boom!, Too Soon!) are bigger and sit on a dark band edged in the danger colour. On Easy the prompt says Reloading, because the gun does it by itself.

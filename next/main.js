@@ -23,7 +23,7 @@ import { createPoser, tidySleeves } from '../lib/jss-pose.js';
 import { createNav } from '../lib/jss-nav.js';
 import { computeBoundsTree, acceleratedRaycast } from '../lib/three-mesh-bvh/three-mesh-bvh.js';
 
-const VERSION = '0.27.0';
+const VERSION = '0.27.1';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -2037,7 +2037,7 @@ const hud = {
   combo() { $('combo').textContent = game.combo > 1 ? `X${game.combo} Combo` : ''; },
   cyl() {
     const el = $('cyl');
-    if (GUNS[game.weapon]) { el.style.transform = 'none'; el.innerHTML = `<circle r="46" fill="#2a1d14" stroke="#D4A940" stroke-width="3"/><text y="-8" text-anchor="middle" font-family="Rye" font-size="15" fill="#D4A940">${GUNS[game.weapon].tag}</text><text y="26" text-anchor="middle" font-family="Rye" font-size="34" fill="#EDE3CF">${game.rifle}</text>`; return; }
+    if (GUNS[game.weapon]) { el.style.transform = 'none'; el.innerHTML = `<circle r="46" fill="#2a1d14" stroke="#D4A940" stroke-width="3"/><text y="-8" text-anchor="middle" font-family="Sancreek" font-size="15" fill="#D4A940">${GUNS[game.weapon].tag}</text><text y="26" text-anchor="middle" font-family="Sancreek" font-size="34" fill="#EDE3CF">${game.rifle}</text>`; return; }
     let s = '<circle r="46" fill="#2a1d14" stroke="#D4A940" stroke-width="3"/><circle r="9" fill="#120d09"/>';
     for (let i = 0; i < T.rounds; i++) { const a = i / T.rounds * Math.PI * 2 - Math.PI / 2, x = Math.cos(a) * 28, y = Math.sin(a) * 28; s += i < player.rounds ? `<circle cx="${x}" cy="${y}" r="11" fill="#c9a24a" stroke="#6b4d18" stroke-width="3"/><circle cx="${x}" cy="${y}" r="4" fill="#8a6a2a"/>` : `<circle cx="${x}" cy="${y}" r="11" fill="#0b0806" stroke="#5a4a38" stroke-width="2"/>`; }
     el.innerHTML = s; el.style.transform = `rotate(${(T.rounds - player.rounds) * 60}deg)`;
