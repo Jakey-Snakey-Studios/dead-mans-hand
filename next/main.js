@@ -23,12 +23,12 @@ import { createPoser, tidySleeves } from '../lib/jss-pose.js';
 import { createNav } from '../lib/jss-nav.js';
 import { computeBoundsTree, acceleratedRaycast } from '../lib/three-mesh-bvh/three-mesh-bvh.js';
 
-const VERSION = '0.26.0';
+const VERSION = '0.27.0';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
 let ATTRACT = !DEMO && !MANUAL;
-if (ATTRACT) { document.getElementById('title').classList.add('on'); document.body.classList.add('attract', 'menu'); }
+if (ATTRACT) { document.getElementById('title').classList.add('on'); document.body.classList.add('attract', 'menu'); } else document.body.classList.remove('menu');
 const FAMILY = Q.has('family'), TOUCH = matchMedia('(pointer:coarse)').matches || ('ontouchstart' in window && !matchMedia('(any-pointer:fine)').matches),   /* a touch-screen Windows laptop has a fine pointer too: it is a PC */ COVER = Q.has('cover');
 if (TOUCH) document.body.classList.add('touch');
 /* PC first (studio rule): desktop high tier = full draw resolution up to 2x, 4096 shadow maps, 16x anisotropy, no frame lock (0.16.1). ?pc / ?nopc force it. */
@@ -150,7 +150,16 @@ const gcache = {}, tcache = {}, acache = {};
 /* arcade budget: props come from models/lo/, cut to a few thousand triangles each (the chairs alone were 80k) */
 const LO = new Set(['saloon_chair', 'poker_table', 'saloon_table', 'grandfather_clock', 'bottles', 'lantern', 'barrels', 'crates', 'wanted_board', 'lever_rifle', 'bar_counter']);
 /* GitHub Pages sometimes answers 503 for a moment: try each file up to 4 times before giving up */
-const retry = (fn, tries = 4) => fn().catch(e => tries > 1 ? new Promise(r => setTimeout(r, 600 * (5 - tries))).then(() => retry(fn, tries - 1)) : Promise.reject(e));
+/* the loading bar counts real work: every file, prop, man and horse that has arrived, then each warm-up step. It never runs on a timer.
+   UNITS is how many pieces a full load has (see __dm.loadUnits); if a later build has more, the bar only moves in smaller steps */
+const LOAD = { begun: 0, done: 0, at: 0, on: true, UNITS: 418,
+  show(p, text) { if (!this.on) return; this.at = Math.max(this.at, Math.min(1, p)); const el = $('load'); if (!el) return; const b = el.querySelector('i'); if (b) { b.firstElementChild.style.transform = `scaleX(${this.at})`; b.setAttribute('aria-valuenow', Math.round(this.at * 100)); } if (text) { const s = el.querySelector('small'); if (s) s.textContent = text; } },
+  start() { if (this.on) this.begun++; },
+  tick() { if (this.on) { this.done++; this.show(0.05 + 0.7 * this.done / Math.max(this.UNITS, this.begun)); } },
+  /* a warm-up step: move the bar, then let the browser draw it before the heavy work blocks the page */
+  step(p, text) { this.show(p, text); return new Promise(ok => { requestAnimationFrame(() => setTimeout(ok)); setTimeout(ok, 120); }); } };
+const retryGo = (fn, tries = 4) => fn().catch(e => tries > 1 ? new Promise(r => setTimeout(r, 600 * (5 - tries))).then(() => retryGo(fn, tries - 1)) : Promise.reject(e));
+const retry = fn => { LOAD.start(); return retryGo(fn).finally(() => LOAD.tick()); };
 /* 0.16.0 asset pass: on PC the town's buildings and street props load from models/hd/ (same meshes, 1024 px textures instead of 512),
    so signs, planks and brickwork stay sharp at 1080p */
 const HD = new Set(['bank', 'barrels', 'cactus', 'covered_wagon', 'crates', 'general_store', 'hay_bales', 'hitching_post', 'horse', 'lantern', 'outhouse', 'poker_table', 'saloon', 'sheriff_office', 'stagecoach', 'telegraph_pole', 'wanted_board', 'water_tower', 'water_trough', 'chandelier', 'cash_register', 'iron_gate', 'gothic_cabinet', 'drawer_cabinet', 'bank_desk', 'bench', 'wall_clock', 'oil_lamp', 'strongbox', 'gold_crate', 'vintage_cabinet', 'locomotive', 'boxcar', 'boulder', 'boulders', 'log_pile', 'logs', 'shrub', 'wood_crate', 'barrel', 'midnight']);
@@ -210,6 +219,7 @@ function oldThing(g, n) {
   g.traverse(o => { if (!o.isMesh) return; const m = o.material; if (/Glass/.test(m.name)) o.material = oldGlass(m, n); else if (n === 'jug') m.color.setScalar(0.55); });   /* white china glared next to a lamp */
 }
 async function place(name, o) {
+  LOAD.start();
   let g; if (name.startsWith('set:')) { const q = (await loadGLB('bar_set')).scene.getObjectByName(name.slice(4)).clone(true); oldThing(q, name.slice(4)); g = new THREE.Group(); g.add(q); } else if (name.startsWith('wall:')) { g = new THREE.Group(); g.add((await loadGLB('wall_set')).scene.getObjectByName(name.slice(5)).clone(true)); } else g = (await loadGLB(name)).scene.clone(true); prep(g);
   const b = new THREE.Box3().setFromObject(g), s = b.getSize(new THREE.Vector3());
   const k = o.size ? o.size / Math.max(s.x, s.y, s.z) : o.h ? o.h / s.y : 1; g.scale.setScalar(k); if (o.len) g.scale.x = o.len / s.x;
@@ -219,7 +229,7 @@ async function place(name, o) {
   piv.position.set(o.x, o.y || 0, o.z); piv.rotation.set(o.rx || 0, o.ry || 0, o.rz || 0); scene.add(piv); piv.updateMatrixWorld(true);
   if (o.item) piv.traverse(m => { m.castShadow = FILM; });   /* phones: the contact shadow under them is enough */
   if (o.brk && !o.hold && (o.item || GUNS[o.brk] || o.brk === 'life')) seat(piv, name);
-  return piv;
+  LOAD.tick(); return piv;
 }
 
 /* a real door over a dark doorway, facing +z; it swings open (toward +z) just before a man whose 'doors' entry starts at it steps out */
@@ -1516,7 +1526,7 @@ function bossHit(e, zone, p, dir, sx, sy, blast) {
     scorePts(5000, sx, sy, 'Boss Beaten', 'j'); popup(innerWidth / 2, innerHeight * 0.3, 'He Got Away', 'j'); setTimeout(() => hud.boss(null), 900); checkClear(); return;
   }
   if (weak) { sparks(p, 10); sfx(pick(['ricochet1', 'ricochet2', 'ricochet3']), 0.8); } else { blood(p, dir, 0.6); sfx('wood', 0.25, 0.8); }
-  scorePts(150 * dmg, sx, sy, weak ? 'Gun Hand' : zone === 'head' ? 'Head' : '', weak ? 'j' : '');
+  scorePts(150 * dmg, sx, sy, weak ? 'Gun Hand' : zone === 'head' ? 'Headshot' : '', weak ? 'j' : '');
   const go = e.since >= 4; if (go) e.since = 0;
   if (weak && drawing || blast) { e.state = 'react'; e.t = 0; e.ring = 0; e.dodge = go; hitStop(0.06); play(e, 'R Standing React Large From Front', { fade: 0.08, once: true }); }
   else if (go && /aim|settle|recover/.test(e.state)) bossDash(e);
@@ -1803,7 +1813,7 @@ function juggleHit(e, zone, p, sx, sy) {
   game.stats.hits++; game.hitsRow++; if (game.hitsRow % 2 === 0) game.combo = Math.min(8, game.combo + 1); hud.combo();
   flinch(e, dir, 0.6); if (e.rag) RAG.hit(e, p, dir, 0.9); impactHit(p, zone === 'head' || zone === 'hat', dir); e.ringDead = 0.3;   /* staggers in place (measured): no lift, no slide */
   blood(p, dir, 0.7); sfx('wood', 0.2, 0.9); hitStop(0.03);
-  scorePts(100 * e.juggle, sx, sy, e.juggle > 1 ? `x${e.juggle}` : 'Bonus', e.juggle >= 3 ? 'j' : '');
+  scorePts(100 * e.juggle, sx, sy, e.juggle > 1 ? `X${e.juggle}` : 'Bonus', e.juggle >= 3 ? 'j' : '');
 }
 /* 0.21.0 bodies: shot men fall by physics (lib/jss-ragdoll.js); null on phones and tablets, which keep the recorded falls */
 let RAG = null;
@@ -2035,7 +2045,7 @@ const hud = {
   /* the hand being dealt: aces and eights, and the fifth card nobody knows */
   boss(e) { const b = $('boss'); b.classList.toggle('on', !!e); if (e) { b.firstElementChild.textContent = CAST[e.file]; b.lastElementChild.firstElementChild.style.width = Math.max(0, e.hp / e.hpMax * 100) + '%'; } },
   hand() { const n = game.eyeT > 0 ? 5 : game.eye || 0; $('hand').classList.toggle('full', n === 5); [...$('hand').children].forEach((c, i) => c.classList.toggle('up', i < n)); },
-  reload(on) { $('reload').classList.toggle('on', on); },
+  reload(on) { const auto = MODES[MODE].autoReload; if (on) { $('reload').firstElementChild.textContent = auto ? 'Reloading' : 'Reload'; $('reload').classList.toggle('auto', !!auto); } $('reload').classList.toggle('on', on); },
   stamp(on, text) { if (text) $('stamp').textContent = text; $('stamp').classList.toggle('on', on); $('stamp').classList.toggle('hi', !!(AREAS[game.area] || {}).duel); },
   results(on) {
     const r = $('results'); r.classList.toggle('on', on); if (!on) return;
@@ -2188,13 +2198,14 @@ function goAttract() { ATTRACT = true; $('title').classList.add('on'); document.
 function pause() { if (ATTRACT || DEMO || MANUAL || game.paused || game.results) return; game.paused = true; aim.held = aim.down = false; player.coverWant = false; $('pause').classList.add('on'); document.body.classList.add('menu'); AC.suspend(); if (music) music.pause(); }
 function resume() { if (!game.paused) return; game.paused = false; $('pause').classList.remove('on'); document.body.classList.remove('menu'); AC.resume(); if (music && SET.music) music.play().catch(() => {}); last = performance.now(); }
 /* sheets open over the title or the pause screen; Back or Esc closes the one on top */
-function sheet() { const s = document.querySelector('.sheet.on'); if (!s) return false; s.classList.remove('on'); return true; }
+let sheetFrom = null;   /* the button that opened the sheet gets the focus back, so arrow keys carry on from there */
+function sheet() { const s = document.querySelector('.sheet.on'); if (!s) return false; s.classList.remove('on'); if (sheetFrom && sheetFrom.isConnected) sheetFrom.focus({ preventScroll: true }); sheetFrom = null; return true; }
 window.__sheet = sheet;
 function applySet() { document.body.classList.toggle('sinden', SET.border); document.body.classList.toggle('noxh', !SET.cross); master.gain.value = MUTE || !SET.sound ? 0 : 0.9; if (music && !SET.music) music.pause(); else if (music && !game.paused) music.play().catch(() => {}); for (const b of document.querySelectorAll('[data-set]')) b.textContent = SET[b.dataset.set] ? 'On' : 'Off'; }
 applySet();
 document.addEventListener('click', e => { const q = s => e.target.closest && e.target.closest(s); let b;
   if ((b = q('.wp'))) { setMode(b.dataset.m); b.blur(); startGame(); setAim(e.clientX || innerWidth / 2, e.clientY || innerHeight / 2); }
-  else if ((b = q('[data-open]'))) { sheet(); const s = $(b.dataset.open); s.classList.add('on'); s.querySelector('.scroll').scrollTop = 0; }
+  else if ((b = q('[data-open]'))) { sheet(); const s = $(b.dataset.open); s.classList.add('on'); if (!e.detail) { sheetFrom = b; const f = s.querySelector('[data-first]'); if (f) f.focus({ preventScroll: true }); } s.querySelector('.scroll').scrollTop = 0; }
   else if (q('[data-back]')) sheet();
   else if ((b = q('[data-set]'))) { const k = b.dataset.set; SET[k] = !SET[k]; try { localStorage.setItem('dmh-' + k, SET[k] ? '1' : '0'); } catch (x) {} applySet(); if (k === 'music' && SET.music) startMusic(); }
   else if (q('#pRes')) resume(); else if (q('#pz')) pause(); else if (q('#pAgain')) { resume(); startGame(); } else if (q('#pQuit')) { resume(); goAttract(); } });
@@ -2393,6 +2404,7 @@ const MELT_FRAG = `#ifdef USE_MAP
 #endif`;
 // ---------- boot ----------
 async function boot() {
+  await LOAD.step(0.03);
   resize(); addEventListener('resize', resize);
   buildRoom(); makeMotes(); for (const L of flashPool) scene.add(L); scene.add(headlight);
   /* the first Pinkerton's Mixamo rig came out broken twice (fused fingers, bad skinning: Jacob "all messed up"): the Heavy, the
@@ -2402,10 +2414,12 @@ async function boot() {
   /* 0.16.0 (Jacob, Review 4: men appear out of nowhere): the pool covers two areas back to back, so a man still on screen (a body
      blinking out, a townsperson running off) is never pulled into the next area and teleported */
   const need = {}; AREAS.forEach((a, i) => { const c = {}; for (const w of [...a.wave, ...(AREAS[i + 1] ? AREAS[i + 1].wave : [])]) c[w.file] = (c[w.file] || 0) + 1; for (const f in c) need[f] = Math.max(need[f] || 0, c[f]); });
-  const jobs = []; for (const f in need) for (let i = 0; i < need[f]; i++) jobs.push(makeMan(f));
+  const jobs = []; for (const f in need) for (let i = 0; i < need[f]; i++) { LOAD.start(); jobs.push(makeMan(f).then(() => LOAD.tick())); }
+  LOAD.show(0.05, 'Loading The Town');
   await Promise.all([dressRoom(), dressBank(), dressTrain(), makeHorses(4), loadSfx(), ...jobs]);
   game.stats = newStats();
   hud.lives(); hud.score(); hud.cyl(); setAim(innerWidth / 2, innerHeight * 0.45);
+  const loadUnits = LOAD.done; await LOAD.step(0.76, 'Lighting The Lamps');
   if (FILM) { buildSkies(); await Promise.all([SKY.night, SKY.dawn].map(q => new Promise(ok => { const im = q.m.uniforms.t.value, t0 = performance.now(), w = () => im.image && im.image.width || performance.now() - t0 > 8000 ? ok() : setTimeout(w, 30); w(); }))); bakeSkies(); }
   if (ARCADE) { arcadeize(scene);
     /* arcade lighting is bright and even: lift the fill so every man and prop reads, the way Model 2 games were lit */
@@ -2413,6 +2427,7 @@ async function boot() {
     renderer.toneMappingExposure = 1.75; if (scene.fog) scene.fog.density *= 0.5; }
   /* each man gets his own materials with a flash uniform, so the white hit flash lights only him and never recompiles a shader mid-fight */
   for (const e of men) { e.flashU = { value: 0 }; e.meltU = { value: 0 }; e.g.traverse(o => { if (!o.isMesh || !o.material) return; const one = m => { const n = m.clone(); n.onBeforeCompile = sh => { sh.uniforms.uFlash = e.flashU; sh.uniforms.uMelt = e.meltU; sh.uniforms.uRough = { value: /crime_boss|pinkerton|old_gunslinger/.test(e.file) ? 0.78 : 0.45 }; sh.fragmentShader = MELT_PARS + sh.fragmentShader.replace('#include <normal_fragment_begin>', () => THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = max(roughnessFactor, uRough);') /* wool, not wet leather: the black coats shone */ /* cloth that folds over when an arm comes up showed its back face, lit the wrong way round: black shards on the coats */.replace('#include <map_fragment>', '#include <map_fragment>\n' + MELT_FRAG).replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.rgb *= 1.0 + uFlash;'); }; n.customProgramCacheKey = () => 'flash2'; return n; }; o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); }); }
+  await LOAD.step(0.8, 'Loading The Guns');
   scene.updateMatrixWorld(true); try { planWalks(); } catch (err) { NAV = null; console.warn('walks not planned:', err.message); }
   if (FILM && !Q.has('noragdoll')) { const moving = new Set(); for (const o of trainFx.world) o.p.traverse(q => moving.add(q)); if (vault.piv) vault.piv.traverse(q => moving.add(q)); scene.updateMatrixWorld(true); RAG = await createRagdolls({ THREE, solids, skip: m => moving.has(m) }); }
   /* bullets and lines of sight find their triangle through a tree (three-mesh-bvh, MIT): testing all of them stalled a shot by up to 33 ms */
@@ -2420,6 +2435,7 @@ async function boot() {
   scene.updateMatrixWorld(true);   // everything placed, so rays see it before the first frame renders
   // warm-up: one of every effect, and every man drawn once (textures only reach the GPU the first time something is drawn,
   // and every shader compiles on first use: either is a 150 ms stall mid-fight)
+  await LOAD.step(0.85);
   if (FX_ON) { const lite = !FILM, f = createFx({ S: scene, base: A + 'fxs/', lite, ground: () => fxGY, use: lite ? undefined : ['boom_a', 'boom_b', 'burst', 'smoke', 'cloud', 'fire', 'flame'], tint: FXT, renderer }); await f.ready; FXS = f; }
   { const p = new THREE.Vector3(0, 1.2, -5), n = new THREE.Vector3(0, 0, 1);
     muzzleFlash(p, 0.5); impactHit(p); smokePuff(p, 0.3); dust(p, 0.3); splinters(p, n, 2); splinters(p, n, 2, glassM, 0.03); splinters(p, n, 2, bloodM, 0.02); splinters(p, n, 2, paneShardM, 0.03); sparks(p, 2); blood(p, n, 1);
@@ -2432,12 +2448,14 @@ async function boot() {
   const culled = []; scene.traverse(o => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
   /* timber, plaster and paint: uneven tone but no bare-metal chips, which showed as little square flecks */
   if (FILM) scene.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial) { m.defines = m.defines || {}; m.defines.JSS_SOFT = ''; m.needsUpdate = true; } });
+  await LOAD.step(0.9, 'Dealing The Cards');
   if (LOOK) renderer.setRenderTarget(LOOK.comp.renderTarget1); renderer.compile(scene, camera); renderer.setRenderTarget(null); drawAll(0);
   for (const o of culled) o.frustumCulled = true;
   /* the bank's rooms stand on their own out past the town: kept in one group so they are only there while you are inside */
   { const bb = new THREE.Box3(), cc = new THREE.Vector3(), own = new Set([...men.map(e => e.g), ...trainFx.horses.map(h => h.g), SKY.town, SKY.train]);
     for (const o of [...scene.children]) { if (o.isLight || o.isCamera || own.has(o) || !(o.isMesh || o.isGroup || o.isSprite) || o.target) continue; bb.setFromObject(o); if (bb.isEmpty()) continue; bb.getCenter(cc); if (Math.abs(cc.x - BX) < 11 && cc.z > -26 && cc.z < 8) BANKSET.add(o); }
     scene.add(BANKSET); placeMoon(game.area); }
+  await LOAD.step(0.95);
   if (STILL_ON) { const skip = new Set([...men.map(e => e.g), ...trainFx.horses.map(h => h.g), ...trainFx.world.map(o => o.p), ...streetDoors.map(d => d.piv), ...fx.map(f => f.o), SKY.town, SKY.train]); if (vault.piv) skip.add(vault.piv);
     for (const b of breakables) for (const o of [b.extra, b.spark]) if (o && o.isObject3D) skip.add(o);   /* bottles and jugs are batched too: the first one shot sends its batch back to single draws */
     STILL = createStill({ scene, roots: [scene, BANKSET], skip }); }
@@ -2448,8 +2466,8 @@ async function boot() {
   if (STILL) { const v = BANKSET.visible; BANKSET.visible = true; for (const b of STILL.list) b.M.frustumCulled = false; const w = STILL.step; STILL.step = () => {}; drawAll(0); STILL.step = w; for (const b of STILL.list) b.M.frustumCulled = true; BANKSET.visible = v; renderer.shadowMap.needsUpdate = true; }   /* the batches reach the card now, not on their first fight */
   drawAll(0);
   if (Q.has('from')) restart(); else startArea(0);
-  $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 700);
-  window.__dm = { startEye, dealCard, muzzleFlash, eyeMen, get FXS() { return FXS; }, get STILL() { return STILL; }, explode, smokePuff, dust, get RAG() { return RAG; }, get NAV() { return NAV; }, LEAF, seats, trainFx, LOOK, LIT, THREE, scene, streetDoors, solids, breakables, sticks, tick, render, game, player, men, enemies: men, aim, setAim, shoot, reload, camera, renderer, AREAS, restart, startGame, hud, pause, ready: true };
+  LOAD.show(1); LOAD.on = false; setTimeout(() => { $('load').classList.add('done'); setTimeout(() => $('load').remove(), 700); }, 180);
+  window.__dm = { loadUnits, startEye, dealCard, muzzleFlash, eyeMen, get FXS() { return FXS; }, get STILL() { return STILL; }, explode, smokePuff, dust, get RAG() { return RAG; }, get NAV() { return NAV; }, LEAF, seats, trainFx, LOOK, LIT, THREE, scene, streetDoors, solids, breakables, sticks, tick, render, game, player, men, enemies: men, aim, setAim, shoot, reload, camera, renderer, AREAS, restart, startGame, hud, pause, ready: true };
   requestAnimationFrame(frame);
 }
-boot().catch(e => { $('load').innerHTML = 'Load Error<small>' + e.message + '</small>'; console.error(e); });
+boot().catch(e => { console.error(e); LOAD.on = false; window.__loadFail(); });

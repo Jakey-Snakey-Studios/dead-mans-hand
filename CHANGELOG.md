@@ -1,5 +1,12 @@
 # Dead Man's Hand Changelog
 
+## 0.27.0 — 2026-12-24 · Menus, Warnings And Loading (Test Page)
+- Loading screen: a bar that counts every file, prop, man and horse as it arrives, then each warm-up step. If a file can't be fetched: a plain message and a Try Again button, in place of the raw error.
+- Warnings (Reload, Hit!, Boom!, Too Soon!) are bigger and sit on a dark band edged in the danger colour. On Easy the prompt says Reloading, because the gun does it by itself.
+- Menus fade in. Opened from the keyboard, a sheet puts the focus on its first button and Back returns it to where you were.
+- How To Play covers the Dead Man's Hand and The Duel, which were never explained. It sits in two columns on PC so nothing needs scrolling.
+- Wording: a boss head hit reads Headshot like every other; multi-hits read X2, matching the combo counter; the green bottle gives back a star.
+
 ## 0.26.0 — 2026-12-24 · Review 6 Notes (Test Page)
 From Jacob's notes in Visual Editor Review 6.
 - **"Mangled arm" (The Duel).** Between draws his free hand hung palm up with the elbow turned in. Elbows now point back, the palm faces his thigh, he stands square to you and keeps his eyes on you.
