@@ -2,6 +2,7 @@
 
 ## 0.27.1 — 2026-12-24 · Sancreek (Test Page)
 - Titles, scores, warnings and posters are set in Sancreek in place of Rye (Jacob's pick from four side by side). Small text stays Zilla Slab.
+- No more black flicker behind the title while the game settles its resolution: it resized after drawing, which wiped the frame.
 - The capital C is redrawn in our copy of the font: the original is so close to its G that Clear read as Glear.
 
 ## 0.27.0 — 2026-12-24 · Menus, Warnings And Loading (Test Page)

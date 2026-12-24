@@ -2357,7 +2357,7 @@ function frame(now) {
   /* 0.16.1 (Jacob, 21 Dec 2026: "30 fps??!?"): no frame lock. The 60 fps cap gave ~55 on a 165 Hz screen and fell to 30 whenever a
      frame missed its slot; the game now draws on every screen refresh (100+ fps on the RTX), with every motion timed by the real frame time */
   const dt = (now - last) / 1000; last = now;
-  if (!MANUAL) { if (!game.paused) tick(dt); render(); if (ATTRACT || DEMO) adapt(dt); }   /* resolution is settled during the title, never mid-fight */
+  if (!MANUAL) { if (!game.paused) tick(dt); if (ATTRACT || DEMO) adapt(dt); render(); }   /* resolution is settled during the title, never mid-fight, and before the draw: a resize wipes the canvas */
 }
 
 // ---------- arcade conversion ----------
