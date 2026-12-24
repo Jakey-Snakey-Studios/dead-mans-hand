@@ -19,7 +19,7 @@ import { createRagdolls } from '../lib/jss-ragdoll.js';
 import { createFx } from '../lib/jss-fx.js';
 import { computeBoundsTree, acceleratedRaycast } from '../lib/three-mesh-bvh/three-mesh-bvh.js';
 
-const VERSION = '0.22.0';
+const VERSION = '0.23.0';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -680,7 +680,7 @@ async function dressBank() {
 /* the three stops inside, in the bank's own coordinates (x across the lobby, z toward the front doors) */
 const bk = a => a.length === 3 ? [a[0] + BX, a[1], a[2]] : a.length === 2 ? [a[0] + BX, a[1]] : a;
 function bankArea(A) { const o = { ...A, pos: bk(A.pos), look: bk(A.look), drift: bk(A.drift), rail: A.rail.map(bk), lookRail: A.lookRail.map(bk),
-  wave: A.wave.map(w => ({ ...w, from: bk(w.from), to: w.to && bk(w.to), path: w.path && w.path.map(p => p.length === 3 ? [p[0] + BX, p[1], p[2]] : bk(p)) })) };
+  wave: A.wave.map(w => ({ ...w, from: bk(w.from), to: w.to && bk(w.to), spots: w.spots && w.spots.map(bk), path: w.path && w.path.map(p => p.length === 3 ? [p[0] + BX, p[1], p[2]] : bk(p)) })) };
   if (A.key) o.key = bk(A.key); if (A.fillAt) o.fillAt = bk(A.fillAt); return o; }
 const BANK_AREAS = [
   bankArea({ name: 'The Lobby', stage: 'Bank Vault', cut: { door: [0.6, 1.64, -28.3], doorLook: [0.6, 1.8, -32] },
@@ -718,6 +718,9 @@ const BANK_AREAS = [
       { file: 'young_outlaw', at: 4.2, enter: 'step', from: [2.9, -19.9], path: [[0.9, -19.8]], to: [0.5, -19.75] },   /* behind the iron gate, by the safe */
       { file: 'old_gunslinger', at: 5.0, enter: 'step', from: [2.7, -16.6], path: [[0.6, -15.9]], to: [0.8, -15.0], throwAfter: true },   /* out of the vault with a lit stick */
       { file: 'deputy', at: 6.0, enter: 'step', from: [-2.7, -16.8], path: [[-0.3, -16.0]], to: [-0.1, -15.3] },
+      { file: 'crime_boss', at: 0, boss: 16, enter: 'step', from: [2.7, -16.6], path: [[0.5, -15.9]], to: [0.2, -15.0], spots: [[0.8, -15.1], [-0.5, -15.2], [0.2, -16.4]] },
+      { file: 'sheriff', at: 0, with: 4, enter: 'doors', from: [-4.6, -14.95], path: [[-4.6, -12.95]], to: [-0.9, -12.95] },
+      { file: 'outlaw', at: 0, with: 9, enter: 'step', from: [-2.7, -16.8], path: [[-0.5, -16.3]], to: [-0.6, -17.3] },
     ] }),
 ];
 
@@ -951,6 +954,12 @@ const TRAIN_AREAS = [
       { file: 'pinkerton_heavy', at: 7.2, enter: 'step', from: [-14, -34], path: [[-15, -18]], to: [-11, -14.6] },
       { file: 'young_outlaw', at: 8.4, enter: 'step', roof: true, y: 0, from: [3.2, -6.4], path: [[0.8, -6.6, 0], [-0.2, -7.6, 1.46], [-1.0, -8.6, 1.46]] },   /* climbs into the tender from our side */
     ] }),
+  /* 0.23.0 the last stop: you and the boss, beside the engine at first light. Three rounds; wait for the word, then beat his draw */
+  trainArea({ name: 'The Duel', brake: true, duel: true, cut: { door: [TX - 5.7, TR + 1.6, TZ - 9], doorLook: [TX + 6, 3.0, TZ - 8.6] },
+    pos: [-2.2, 1.55, 1.2], look: [-3.2, 1.3, -3.6], drift: [-2.3, 1.55, 0.9], driftT: 14,
+    rail: [[0.2, 1.7, 3.2], [-1.2, 1.6, 2.2], [-2.2, 1.55, 1.2]], lookRail: [[-2.8, 1.5, -3.8], [-3.0, 1.4, -3.7], [-3.2, 1.3, -3.6]], railTime: 2.4,
+    key: [-3, 8.5, -1], fillAt: [-1.0, 2.6, 0.5], fillI: 3, keyI: 70, keyD: 30, rim: [[-8, 6, -12], [-3.6, 1.2, -3.6]],
+    wave: [{ file: 'crime_boss', at: 0, duel: 3, enter: 'duel', from: [-3.3, -3.6] }] }),
 ];
 /* a puff that streams back past the train (world -x is behind her) */
 function streamPuff(p, tint, s0, life, vx, vy, op, vz = 0, steam = false) {
@@ -971,7 +980,7 @@ function trainArrive(A) {
   if (A.moving) { F.v = F.want = TRAIN_V; F.riding = !A.inside; if (F.dist < 60) F.dist = 60; layWorld(); }
   else if (A.brake && F.v > 0.5) { const a = 3.4, D = F.v * F.v / (2 * a); F.riding = false; F.dist = WRAP * Math.ceil((F.dist + D) / WRAP) - D; F.want = 0; layWorld(); sfx('train_stop', 1); }   /* she comes to rest exactly where the set was built */
 }
-function resetTrain() { const F = trainFx; F.v = F.want = F.dist = 0; F.riding = false; F.smokeT = 0; F.sway.r = F.sway.x = F.sway.y = 0; for (const h of F.horses) { h.man = null; h.g.visible = false; } for (const o of F.world) o.p.visible = !o.ride; layWorld(); }
+function resetTrain() { const F = trainFx; for (const p of F.sunk || []) p.position.y += 60; F.sunk = []; F.v = F.want = F.dist = 0; F.riding = false; F.smokeT = 0; F.sway.r = F.sway.x = F.sway.y = 0; for (const h of F.horses) { h.man = null; h.g.visible = false; } for (const o of F.world) o.p.visible = !o.ride; layWorld(); }
 function updateTrain(dt) {
   const F = trainFx, a = AREAS[game.area]; trainSound(a); if (!a || !a.train || !F.stack) return;
   F.v += clamp(F.want - F.v, -3.4 * dt, 1.6 * dt); if (F.want === 0 && F.v < 0.02) F.v = 0;
@@ -1044,14 +1053,15 @@ for (const A of TRAIN_AREAS) A.train = true;
 
 // ---------- people: lawmen and townsfolk ----------
 const men = [];   // the pool; a man is reused from area to area
-const CAST = { deputy: 'Deputy', pinkerton: 'Pinkerton', sheriff: 'Sheriff', sharpshooter: 'Townswoman', outlaw: 'Outlaw', young_outlaw: 'Young Outlaw', old_gunslinger: 'Old Gunslinger', pinkerton_heavy: 'Heavy' };
+const CAST = { deputy: 'Deputy', pinkerton: 'Pinkerton', sheriff: 'Sheriff', sharpshooter: 'Townswoman', outlaw: 'Outlaw', young_outlaw: 'Young Outlaw', old_gunslinger: 'Old Gunslinger', pinkerton_heavy: 'Heavy', crime_boss: 'The Boss' };
 /* two men have no pistol set of their own: they borrow one from a man on the same 26-bone rig, hips scaled to their own height so they neither sink nor float */
 /* 0.14: every man now has his own Mixamo rig and clips; nobody borrows another's set */
-const ANIM_FROM = {};
+/* he plays another man's clips: whose, and his leg length against theirs (tools/rig/rerig.py prints it) */
+const ANIM_FROM = { crime_boss: ['outlaw', 1.0372] };
 async function makeMan(file) {
   const gltf = await loadGLB(file); const g = skClone(gltf.scene); prep(g, true);
   const bones = {}; g.traverse(o => { if (o.isBone) bones[o.name] = o; });
-  const clips = [...(await Promise.all((file === 'sharpshooter' ? ['react'] : bones.RightHandIndex1 ? ['pistol', 'mpistol', 'hit', 'react', 'death', 'throw'] : ['pistol', 'mpistol', 'hit', 'react', 'death']).map(k => k === 'pistol' && ANIM_FROM[file] ? animJSON(ANIM_FROM[file], k).then(cs => cs.map(c => { const n = c.clone(), hy = bones.Hips.position.y; for (const t of n.tracks) if (t.name === 'Hips.position') { const sc = hy / t.values[1]; for (let i = 1; i < t.values.length; i += 3) t.values[i] *= sc; } return n; })) : animJSON(file, k)))).flat(), ...gltf.animations.filter(c => /^(Run|Crouch Pull and Throw|Walk)$/.test(c.name)).map(c => c.clone())];
+  const clips = [...(await Promise.all((file === 'sharpshooter' ? ['react'] : bones.RightHandIndex1 ? ['pistol', 'mpistol', 'hit', 'react', 'death', 'throw'] : ['pistol', 'mpistol', 'hit', 'react', 'death']).map(k => ANIM_FROM[file] ? animJSON(ANIM_FROM[file][0], k).then(cs => cs.map(c => { const n = c.clone(); for (const t of n.tracks) if (t.name === 'Hips.position') t.values = t.values.map(v => v * ANIM_FROM[file][1]); return n; })) : animJSON(file, k)))).flat(), ...gltf.animations.filter(c => /^(Run|Crouch Pull and Throw|Walk)$/.test(c.name)).map(c => c.clone())];
   /* one-shot clips (deaths, reacts, throws) were sampled with the last key wrapped round to frame 0, so a dead man stood back up
      when his clip ended (Jacob, Review 2): hold the second-last key instead */
   for (const c of clips) if (/Death|React|Throw|Hit|To Crouch/.test(c.name)) for (const t of c.tracks) { const n = t.times.length, w = t.values.length / n; if (n > 2) for (let k = 0; k < w; k++) t.values[(n - 1) * w + k] = t.values[(n - 2) * w + k]; }
@@ -1179,13 +1189,16 @@ const AREAS = [
       { file: 'pinkerton', at: 6.2, enter: 'doors', from: [0.6, -30.2], to: [-0.1, -27.7] },
       { file: 'young_outlaw', at: 3.2, enter: 'step', from: [-7.5, -27.4], to: [-2.6, -28.3] },   /* 0.16.0: runs in off the street from the left (the alley start was in plain view) */
       { file: 'pinkerton_heavy', at: 7.4, enter: 'doors', from: [0.6, -30.2], to: [1.2, -28.75] },   /* porch stops kept in the clear lane between the benches and rails (Jacob: clipping) */
+      { file: 'crime_boss', at: 0, boss: 12, enter: 'doors', from: [0.6, -30.2], path: [[0.6, -29.3]], to: [0.5, -28.6], spots: [[1.5, -28.5], [-0.4, -28.4], [0.6, -28.7]] },
+      { file: 'outlaw', at: 0, with: 4, enter: 'step', from: [-7.5, -27.4], to: [-3.6, -27.0] },
+      { file: 'deputy', at: 0, with: 8, enter: 'step', from: [5.8, -31.0], to: [4.2, -28.6] },
     ] },
 ];
 AREAS.push(...BANK_AREAS, ...TRAIN_AREAS);   /* 0.17.0 (next): Stage 2, the Bank Vault, follows the street */
 function spawn(e, w) {
   if (e.rag) RAG.free(e); e.ragIn = null; e.push = null;
   if (e.meltU) e.meltU.value = 0; e.route = null; e.waitT = 0; e.w = w; e.state = 'wait'; e.t = 0; e.ring = 0; e.alive = true; e.armed = w.enter !== 'run'; e.hostile = w.enter !== 'run'; e.hits = 0; e.g.visible = false;
-  e.gy = w.y || 0; e.pi = 0; e.lp = null; e.to = null; e.losAt = -9; e.vt = 0; e.juggle = 0; e.fl = null; e.vy = 0; e.lift = 0; e.hatGone = false; e.gaveUp = false; e.threw = false; e.fired = false; e.area = game.area;
+  e.gy = w.y || 0; e.pi = 0; e.lp = null; e.to = null; e.losAt = -9; e.vt = 0; e.juggle = 0; e.fl = null; e.vy = 0; e.lift = 0; e.hatGone = false; e.gaveUp = false; e.dash = e.dodge = e.said = false; e.bossAt = 0; e.round = 0; e.low = 0; e.threw = false; e.fired = false; e.area = game.area;
   if (e.gun.parent !== e.holder) e.holder.add(e.gun);
   e.g.rotation.x = 0; e.gun.position.set(0, 0.07, 0.02); e.gun.rotation.set(0, Math.PI, 0); e.gun.visible = e.armed;
   e.g.position.set(w.from[0], w.y || 0, w.from[1]); faceUs(e, 1);
@@ -1221,8 +1234,12 @@ function aimGun(e, w) {
       pointBone(B.LeftArm, B.LeftForeArm, meet.clone().add(new THREE.Vector3(0, -0.05, 0)), w); pointBone(B.LeftForeArm, B.LeftHand, B.RightHand.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, -0.07, 0)).addScaledVector(toCam, -0.03), w);
     }
   }
+  /* the duel: gun arm hanging by his side, the other hand easy, until the word */
+  if (e.low > 0.01 && B.LeftArm && B.LeftForeArm && B.LeftHand) { const R = _dr.set(1, 0, 0).applyQuaternion(e.g.quaternion).clone(), F = new THREE.Vector3(0, 0, 1).applyQuaternion(e.g.quaternion);
+    for (const [s, k] of [['Right', -1], ['Left', 1]]) { const at = b => b.getWorldPosition(new THREE.Vector3()); pointBone(B[s + 'Arm'], B[s + 'ForeArm'], at(B[s + 'Arm']).add(new THREE.Vector3(0, -1, 0)).addScaledVector(R, k * 0.26).addScaledVector(F, -0.04), e.low); pointBone(B[s + 'ForeArm'], B[s + 'Hand'], at(B[s + 'ForeArm']).add(new THREE.Vector3(0, -1, 0)).addScaledVector(R, k * 0.1).addScaledVector(F, 0.2), e.low); } }
   gripGun(e);
 }
+const _dr = new THREE.Vector3();
 /* where the grip sits from the wrist, along the forearm line and up, on hands with real fingers (tuned by eye) */
 const GRIP_AT = [0, 0.035];
 function gripGun(e) {
@@ -1267,16 +1284,24 @@ function inView(e) { const w = e.bones.Spine02.getWorldPosition(new THREE.Vector
   if (game.t - (e.losAt ?? -9) < 0.2) return e.los; e.losAt = game.t;
   return (e.los = clearTo(w) || clearTo(e.bones.Head.getWorldPosition(new THREE.Vector3()))); }
 function ringsActive() { return men.filter(e => e.alive && e.state === 'aim').length; }
-function startAim(e) { e.state = 'aim'; e.t = 0; e.ring = 0; e.ringTime = e.w.quick && !e.fired ? T.ring * 0.75 : T.ring; play(e, 'P Pistol Aim Neutral', { fade: 0.2 }); sfx('sa_cock', 0.55); }
+function startAim(e) { e.state = 'aim'; e.t = 0; e.ring = 0; e.ringTime = e.w.boss ? T.ring * 0.85 : e.w.quick && !e.fired ? T.ring * 0.75 : T.ring; play(e, 'P Pistol Aim Neutral', { fade: 0.2 }); sfx('sa_cock', 0.55); }
 /* 0.20.0 (Jacob, 23 Dec: bodies melt into the ground in every game): he sinks and dissolves from the edges in, over 1.8 s */
 function vanish(e, k) { const u = k / 1.8; if (u >= 1) { e.g.visible = false; e.state = 'off'; e.meltU.value = 0; if (e.rag) RAG.free(e); return; } e.meltU.value = u; e.g.position.y = (e.gy || 0) - 0.32 * u * u; }   /* slower blink-out that quickens at the end (Jacob: not so fast, for effect) */
 function updateEnemy(e, dt) {
   if (e.state === 'off') return;
   e.t += dt;
   const w = e.w;
+  if (w.boss && e.alive && /settle|recover/.test(e.state) && e.t > 2.4 && !game.rail && !inView(e)) bossDash(e);   /* no clear line to him: he moves, he never slips away unbeaten */
   switch (e.state) {
     case 'wait':
+      if (w.duel && game.cut && game.cut.phase === 'out') break;
+      if (w.boss || w.with) {   /* the boss comes when the rest are down; his men follow him */
+        const B = men.find(o => o.area === game.area && o.w && o.w.boss);
+        if (w.boss ? game.rail || game.cut || game.areaT < 2 || men.some(o => o !== e && o.area === game.area && o.hostile && o.alive && !o.w.with) : !B || !B.bossAt || game.areaT < B.bossAt + w.with) break;
+        if (w.boss) { e.bossAt = game.areaT; bossUp(e); }
+      }
       if (game.areaT >= w.at) {
+        if (w.duel) { e.g.visible = true; e.low = 1; clearLane(e); nextDraw(e); play(e, 'P Pistol Idle', { fade: 0 }); break; }
         /* 0.20.0: his spot is still taken (a man giving up, a body): wait for it to clear, 4 s at most */
         if (e.waitT < 4 && men.some(o => o !== e && o.g.visible && o.state !== 'off' && Math.hypot(o.g.position.x - w.from[0], o.g.position.z - w.from[1]) < 0.75 && Math.abs((o.gy || 0) - (w.y || 0)) < 1.2)) { e.waitT += dt; break; }
         e.g.visible = true; e.t = 0;
@@ -1289,13 +1314,17 @@ function updateEnemy(e, dt) {
         else { e.state = 'rise'; play(e, 'P Crouch Idle', { fade: 0 }); }
       }
       break;
+    case 'duelwait':
+      faceUs(e, 1); if (game.rail || game.cut) { e.t = 0; break; } if (!e.said && e.t > 0.05) { e.said = true; hud.stamp(true, 'Steady...'); if (!e.round) bossUp(e); }
+      if (e.t >= e.drawAt) { e.said = false; hud.stamp(true, 'Draw!'); game.drawT = 0.7; sfx('lever1', 0.9, 1.3, true); e.state = 'aim'; e.t = 0; e.ring = 0; e.ringTime = DUEL[e.round] * T.ring / 1.45; play(e, 'P Pistol Aim Neutral', { fade: 0.1 }); }
+      break;
     case 'ride':
       if (e.rideIn) { e.state = 'settle'; e.t = 0; }
       break;
     case 'walk': {
       /* 0.16.0: a walk can follow waypoints ([x, z] or [x, z, y] for roof slopes) before its last stop, and end in a leap off a roof.
          Townsfolk jog at a pace that reads (Jacob, Review 4: runners ran too fast): their clip plays at the speed they cover ground. */
-      const sp = e.to ? 1.4 : w.enter === 'doors' ? 2.1 : w.enter === 'run' ? 2.5 : w.roof ? 2.0 : 3.4;
+      const sp = e.dash ? 3.4 : e.to ? 1.4 : w.enter === 'doors' ? 2.1 : w.enter === 'run' ? 2.5 : w.roof ? 2.0 : 3.4;
       const P = w.path && e.pi < w.path.length ? w.path[e.pi] : null, last = !P;
       const to = P ? new THREE.Vector3(P[0], P[2] ?? e.gy, P[1]) : e.to ? new THREE.Vector3(e.to[0], e.gy, e.to[1]) : w.to ? new THREE.Vector3(w.to[0], e.gy, w.to[1]) : e.g.position.clone();
       const d = to.clone().sub(e.g.position), dy = d.y; d.y = 0; const L = d.length();
@@ -1304,7 +1333,7 @@ function updateEnemy(e, dt) {
         if (!last) { e.pi++; break; }
         if (w.leap && !e.to) { e.state = 'leap'; e.t = 0; e.lp = { a: e.g.position.clone(), b: new THREE.Vector3(w.leap[0], 0, w.leap[1]) }; play(e, 'P Crouch Idle', { fade: 0.12 }); sfx('whiz1', 0.25, 0.6); break; }
         if (w.enter === 'run') { e.state = 'off'; e.g.visible = false; e.alive = false; break; }
-        e.state = 'settle'; e.t = 0; play(e, 'P Pistol Idle', { fade: 0.3 }); break; }
+        e.dash = false; e.state = 'settle'; e.t = 0; play(e, 'P Pistol Idle', { fade: 0.3 }); break; }
       const st = Math.min(L, sp * dt); e.g.position.addScaledVector(d.normalize(), st); e.g.position.y += dy * st / L; e.gy = e.g.position.y;
       { const fs = e.cur && e.foot[e.cur.getClip().name]; if (fs) e.cur.timeScale = clamp(sp / fs, 0.6, 1.4); }   /* feet match the ground he covers */
       const want = Math.atan2(d.x, d.z); let dd = want - e.g.rotation.y; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); e.g.rotation.y += dd * Math.min(1, dt * 8);
@@ -1352,12 +1381,15 @@ function updateEnemy(e, dt) {
       else if (!game.rail && e.t > e.wait + 3 && !inView(e)) { e.state = 'off'; e.g.visible = false; e.alive = false; checkClear(); }   /* same safety net as settle: never stall an area */
       break;
     case 'react':
+      if (e.t > 0.9 && w.duel) { nextDraw(e); break; }
+      if (e.t > 0.7 && e.dodge) { bossDash(e); break; }
       if (e.t > 0.9) { e.state = 'recover'; e.t = 0; e.wait = 0.4; play(e, 'P Pistol Idle', { fade: 0.3 }); }
       break;
     case 'civhit':
       if (e.t > 0.8) { e.state = 'walk'; play(e, 'Run', { fade: 0.2 }); }
       break;
     case 'disarmed':
+      if (w.boss && e.t > 0.6) { flee(e); break; }
       if (e.t > 1.0 && !e.gaveUp) { e.gaveUp = true; play(e, 'P Crouch Idle', { fade: 0.5 }); }
       if (e.t > 1.7 && w.enter !== 'ride') flee(e);
       break;
@@ -1389,7 +1421,39 @@ function updateEnemy(e, dt) {
   if (e.vy || e.lift) { e.lift = (e.lift || 0) + (e.vy || 0) * dt; e.vy = (e.vy || 0) - 9.8 * dt; if (e.lift <= 0) { e.lift = 0; e.vy = 0; } e.g.position.y = (e.gy || 0) + e.lift; if (e.state === 'dead' && e.lift > 0.05) e.t = Math.min(e.t, 1.0); }
   e.key.position.set(e.g.position.x, (e.gy || 0) + 0.015, e.g.position.z); e.key.visible = e.g.visible && !FILM && !e.horse;
   const aimW = e.state === 'aim' ? 1 : e.state === 'recover' || e.state === 'settle' ? 0.6 : 0;
+  e.low = lerp(e.low || 0, e.state === 'duelwait' ? 1 : 0, Math.min(1, dt * (e.state === 'aim' ? 9 : 5)));
   e.aimW = lerp(e.aimW || 0, aimW, Math.min(1, dt * 10)); aimGun(e, e.aimW);
+}
+/* 0.23.0 The Boss (working name). He ends the first two stages and the game. Body shots chip him, head shots count double, and his gun hand
+   is the weak point: hit it while he draws and the shot is stopped. Every few hits he runs to a new spot. Beaten, he gets away, until the duel. */
+const DUEL = [1.15, 0.95, 0.8];   /* his draw in each round, in seconds (Easy is slower) */
+function bossUp(e) { const w = e.w; e.hp = e.hpMax = w.boss || w.duel; e.since = 0; e.spot = 0; e.dodge = false; hud.boss(e); if (w.boss) { sfx('creak1', 1, 0.5); popup(innerWidth / 2, innerHeight * 0.4, CAST[e.file], 'j'); } }
+/* the ground between you and him is bare: anything standing there goes under until the next game */
+function clearLane(e) { const F = trainFx, a = V(AREAS[game.area].pos), b = e.g.position, c = new THREE.Vector3(), bb = new THREE.Box3(), L = new THREE.Line3(a.clone().setY(0), b.clone().setY(0)), q = new THREE.Vector3(); F.sunk = F.sunk || [];
+  for (const o of F.world) { if (!o.p.visible) continue; bb.setFromObject(o.p); if (bb.isEmpty() || bb.max.x - bb.min.x > 7) continue; bb.getCenter(c).setY(0); L.closestPointToPoint(c, true, q); if (q.distanceTo(c) < 1.3 + (bb.max.x - bb.min.x) / 2) { o.p.position.y -= 60; o.p.updateMatrixWorld(true); F.sunk.push(o.p); } } }
+function bossDash(e) { const S = e.w.spots; e.dodge = false; if (!S) return; e.to = S[e.spot++ % S.length]; e.dash = true; e.state = 'walk'; e.t = 0; e.ring = 0; play(e, 'R Pistol Run', { fade: 0.15 }); }
+/* true while he is still standing */
+function bossHit(e, zone, p, dir, sx, sy, blast) {
+  const drawing = e.state === 'aim', weak = zone === 'gun', dmg = blast ? 3 : weak ? drawing ? 3 : 2 : zone === 'head' || zone === 'hat' ? 2 : 1;
+  game.stats.hits++; game.hitsRow++; if (game.hitsRow % 2 === 0) game.combo = Math.min(8, game.combo + 1); hud.combo(); e.hp -= dmg; e.since += dmg; hud.boss(e);
+  if (e.hp <= 0) {
+    if (e.gun.parent === e.holder) flyGun(e, dir); e.armed = false; e.alive = false; e.state = 'disarmed'; e.gaveUp = true; e.t = 0; e.ring = 0; e.dash = false; e.to = null; play(e, 'R Standing React Large From Front', { fade: 0.08, once: true });
+    hitStop(0.12); sfx('ricochet1', 0.9); for (const o of men) if (o.area === game.area && o.w && o.w.with && o.state === 'wait') { o.state = 'off'; o.alive = false; }
+    scorePts(5000, sx, sy, 'Boss Beaten', 'j'); popup(innerWidth / 2, innerHeight * 0.3, 'He Got Away', 'j'); setTimeout(() => hud.boss(null), 900); checkClear(); return;
+  }
+  if (weak) { sparks(p, 10); sfx(pick(['ricochet1', 'ricochet2', 'ricochet3']), 0.8); } else { blood(p, dir, 0.6); sfx('wood', 0.25, 0.8); }
+  scorePts(150 * dmg, sx, sy, weak ? 'Gun Hand' : zone === 'head' ? 'Head' : '', weak ? 'j' : '');
+  const go = e.since >= 4; if (go) e.since = 0;
+  if (weak && drawing || blast) { e.state = 'react'; e.t = 0; e.ring = 0; e.dodge = go; hitStop(0.06); play(e, 'R Standing React Large From Front', { fade: 0.08, once: true }); }
+  else if (go && /aim|settle|recover/.test(e.state)) bossDash(e);
+}
+/* the duel: a new round, his gun back down by his side, and a wait nobody can count */
+function nextDraw(e) { e.round = e.round || 0; e.state = 'duelwait'; e.t = 0; e.ring = 0; e.said = false; e.drawAt = rnd(1.7, 4.2); player.rounds = T.rounds; hud.cyl(); hud.reload(false); play(e, 'P Pistol Idle', { fade: 0.35 }); }
+function duelHit(e, p, dir, sx, sy) {   /* true: that was the last round, he falls */
+  if (e.state !== 'aim') return false; const took = e.t; e.round++; e.hp--; hud.boss(e); popup(innerWidth / 2, innerHeight * 0.3, took.toFixed(2) + ' Seconds', 'j');
+  if (e.hp <= 0) { hud.stamp(false); setTimeout(() => hud.boss(null), 900); return true; }
+  game.stats.hits++; blood(p, dir, 0.7); sfx('wood', 0.3, 0.7); hitStop(0.1); scorePts(1500, sx, sy, 'Round ' + e.round, 'j'); hud.stamp(false);
+  e.state = 'react'; e.t = 0; e.ring = 0; play(e, 'R Standing React Large From Front', { fade: 0.06, once: true }); return false;
 }
 function flee(e) {
   const w = e.w; e.t = 0;
@@ -1421,6 +1485,7 @@ function fireAtUs(e) {
     splinters(p, new THREE.Vector3(0, 1, 0.6), 14); dust(p, 0.5); sfx('wood', 0.9, rnd(0.9, 1.1));
     return;
   }
+  if (e.w.duel) { nextDraw(e); e.t = -1.3; hud.stamp(false); }
   if (player.invuln > 0 || game.results) { sfx(pick(['whiz1', 'whiz2']), 0.8); return; }
   hurtPlayer('Hit!');
 }
@@ -1501,6 +1566,7 @@ function aimRay(sx, sy) { _ndc.set(sx / innerWidth * 2 - 1, -(sy / innerHeight) 
 function shoot(sx, sy) {
   if (game.stop > 0 || game.results) return;
   if (COVER && player.cover > 0.35) return;
+  { const d = men.find(e => e.alive && e.w && e.w.duel); if (d && d.state !== 'aim') { if (d.state === 'duelwait' && d.said && d.t > 0.25) { sfx(pick(['bp1', 'bp2']), 0.9); hud.stamp(false); hurtPlayer('Too Soon!'); nextDraw(d); d.t = -0.9; } return; } }   /* the duel: fire before the word and it costs you a star */
   const W = GUNS[game.weapon], kind = game.weapon; if (W && !W.auto && game.fireCool > 0) return;
   if (!W && player.rounds <= 0) { sfx(pick(['click1', 'click2']), 0.9); hud.reload(true); return; }
   if (W) { if (!(game.eyeT > 0) || kind === 'dynamite') game.rifle--; player.kick = W.kick; } else { if (!(game.eyeT > 0)) player.rounds--; player.kick = 0.35; }
@@ -1637,6 +1703,8 @@ let RAG = null;
 function hitEnemy(e, zone, p, sx, sy, blast) {
   const dir = p.clone().sub(camera.position).normalize();
   if (e.hostile) flinch(e, dir, zone === 'head' ? 0.55 : zone === 'gun' ? 0.2 : 0.4);
+  if (e.w.duel) { if (!duelHit(e, p, dir, sx, sy)) return; zone = 'head'; }
+  if (e.w.boss) { flinch(e, dir, 0.2); impactHit(p, zone === 'head' || zone === 'hat', dir); bossHit(e, zone, p, dir, sx, sy, blast); return; }
   impactHit(zone === 'gun' ? e.gun.getWorldPosition(new THREE.Vector3()) : p, zone === 'head' || zone === 'hat', dir); if (e.hostile) e.ringDead = 0.3;
   if (!e.hostile) {
     // a townsperson: never shoot townsfolk
@@ -1838,9 +1906,10 @@ const hud = {
     el.innerHTML = s; el.style.transform = `rotate(${(T.rounds - player.rounds) * 60}deg)`;
   },
   /* the hand being dealt: aces and eights, and the fifth card nobody knows */
+  boss(e) { const b = $('boss'); b.classList.toggle('on', !!e); if (e) { b.firstElementChild.textContent = CAST[e.file]; b.lastElementChild.firstElementChild.style.width = Math.max(0, e.hp / e.hpMax * 100) + '%'; } },
   hand() { const n = game.eyeT > 0 ? 5 : game.eye || 0; $('hand').classList.toggle('full', n === 5); [...$('hand').children].forEach((c, i) => c.classList.toggle('up', i < n)); },
   reload(on) { $('reload').classList.toggle('on', on); },
-  stamp(on, text) { if (text) $('stamp').textContent = text; $('stamp').classList.toggle('on', on); },
+  stamp(on, text) { if (text) $('stamp').textContent = text; $('stamp').classList.toggle('on', on); $('stamp').classList.toggle('hi', !!(AREAS[game.area] || {}).duel); },
   results(on) {
     const r = $('results'); r.classList.toggle('on', on); if (!on) return;
     const s = game.stats, acc = s.shots ? Math.round(s.hits / s.shots * 100) : 0, secs = Math.round(game.t - s.t0);
@@ -1927,6 +1996,7 @@ const onScreen = p => { const [x, y, z] = toScreen(p); return z < 1 && x > 20 &&
 function botThink(dt) {
   bot.cool -= dt;
   if (game.results) return;
+  { const d = men.find(e => e.alive && e.w && e.w.duel); if (d && d.state !== 'aim') { [bot.tx, bot.ty] = toScreen(zonePoint(d, 'chest')); setAim(bot.tx, bot.ty + 60, !ATTRACT || DEMO); bot.cool = 0.3; return; } }
   if (game.weapon === 'revolver' && player.rounds <= 0) { bot.reloadT += dt; if (bot.reloadT > 0.25) { reload(); bot.reloadT = 0; } return; }
   let target = null;
   const stick = sticks.find(s => s.alive && s.t > 0.35);
@@ -1968,6 +2038,7 @@ const V = a => new THREE.Vector3(...a);
 const view = { pos: V(AREAS[0].pos), look: V(AREAS[0].look) };
 const cam = { frame: new THREE.Vector3(), want: new THREE.Vector3(), v1: new THREE.Vector3(), v2: new THREE.Vector3(), yaw: null, roll: 0, rollT: 0 };
 function startArea(i) {
+  hud.boss(null); if (AREAS[i].duel) { game.weapon = 'revolver'; game.rifle = 0; player.rounds = T.rounds; hud.cyl(); }
   game.area = i; game.areaT = 0; game.cleared = false; game.stamped = false; hud.stamp(false); game.slowTarget = 1; bot.plan.clear();
   const A0 = AREAS[i];
   /* rails start from wherever the camera really is now (tracking stops and reframing move it), so a move never jumps */
@@ -2045,7 +2116,7 @@ function tick(dtReal) {
     if (game.intro < 0.9 && !game.actioned) { game.actioned = true; $('stagecard').classList.remove('on'); hud.stamp(true, 'Action!'); sfx('sa_cock', 0.9); }
     if (game.intro <= 0) hud.stamp(false);
   }
-  updateCut(dtReal); updateEye(dtReal);
+  updateCut(dtReal); updateEye(dtReal); if (game.drawT > 0 && (game.drawT -= dtReal) <= 0 && !game.cleared) hud.stamp(false);
   // the Winchester fires while the trigger is held
   game.fireCool -= dtReal;
   if (!DEMO && aim.held && GUNS[game.weapon]?.auto && !aim.out && game.fireCool <= 0) shoot(aim.x, aim.y);

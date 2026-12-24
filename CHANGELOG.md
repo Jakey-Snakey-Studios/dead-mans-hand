@@ -1,5 +1,11 @@
 # Dead Man's Hand Changelog
 
+## 0.23.0 — 2026-12-24 · The Boss (Test Page)
+Working name. The third step of the road to 1.0.
+- **One villain for the whole game.** He comes out when the rest are down at The Bank (12 health) and The Vault (16), with two men behind him. Body 1, head 2, gun hand 2, or 3 while he draws, which also stops his shot; dynamite 3. Every few hits he runs to a new spot. Beaten, he gets away.
+- **The Duel, a new last stop.** Three rounds beside the engine. Wait for "Draw!" (1.7 to 4.2 s, never the same), then beat his draw: 1.15, 0.95 and 0.8 s on Normal, 2.06, 1.70 and 1.43 s on Easy. Too soon or too slow costs a star and the round starts again. Your time shows after each hit.
+- **The boss model** is our own unused gang boss at full size, given the gunmen's 52-bone skeleton by `tools/rig/rerig.py`, so he plays their clips and holds a gun.
+
 ## 0.22.0 — 2026-12-24 · Dead Eye (Test Page)
 Working name. The second step of the road to 1.0.
 - **Automatic slow motion, no button.** A head shot or a disarm deals a card; a hit on you takes one back. Five cards (aces, eights and a queen) complete the hand. The next time two men a bullet can reach are in view, one of them drawing, time slows to a fifth for 3.4 s: each gets a red cross, rounds are free, and a shot near a marked man finds him. A bot run set it off four times in the whole game.

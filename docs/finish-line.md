@@ -55,7 +55,7 @@ Each step ships to the test page, gets watched in motion, then waits for Jacob's
 
 1. **0.21 Bodies.** (Ragdolls done in 0.21.0. Hats wait on real hair for all six men, made in Blender; the flying code is on branch claude/flying-hats.) Physics ragdoll on death with Rapier (Apache 2.0, bundled), blended from the recorded death; wounds that stay on the body; hats as real props that fly off.
 2. **0.22 Dead Eye.** (Done in 0.22.0, on the test page. The player fires the shots; near ones find their man.) Automatic, no extra button: a run of head shots and disarms fills it, time slows, every man is marked, the shots land.
-3. **0.23 Bosses And The Duel.** One boss per stage with a weak point, and a one-trigger quick-draw duel to end the game.
+3. **0.23 Bosses And The Duel.** (Done in 0.23.0, on the test page: one villain who returns, instead of a different boss per stage.) One boss per stage with a weak point, and a one-trigger quick-draw duel to end the game.
 4. **0.24 Atmosphere.** Fog banks, light shafts, dust and coal smoke lit by the lamps, wind in cloth, a distant storm over the train.
 5. **0.25 Controls.** Controller support in menus and play; the X-Gunner light gun set-up check.
 6. **1.0.** Full-game review with Jacob, 100+ fps at 1920x1080 all the way through, credits, live.
