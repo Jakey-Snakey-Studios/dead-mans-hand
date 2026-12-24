@@ -1,5 +1,11 @@
 # Dead Man's Hand Changelog
 
+## 0.22.0 — 2026-12-24 · Dead Eye (Test Page)
+Working name. The second step of the road to 1.0.
+- **Automatic slow motion, no button.** A head shot or a disarm deals a card; a hit on you takes one back. Five cards (aces, eights and a queen) complete the hand. The next time two men a bullet can reach are in view, one of them drawing, time slows to a fifth for 3.4 s: each gets a red cross, rounds are free, and a shot near a marked man finds him. A bot run set it off four times in the whole game.
+- **New muzzle flash on PC**, from the shared effects. It won side by side: a hot burst, where ours was a flat pale tongue.
+- `lib/jss-fx.js` 0.3.0: a blast beside the moving train drifts back through the engine's own `drift`.
+
 ## 0.21.1 — 2026-12-24 · New Blasts (Test Page)
 - **The studio's shared effects on PC** (`lib/jss-fx.js` 0.2.0): dynamite, gun smoke, dust, hoof dust, engine smoke and small flames in the lamps. Old blast and smoke pictures come out while it is on. Blasts beside the moving train are left behind with the desert.
 - Cost at 1080p with three blasts in half a second: worst 5% of frames 0.5 to 1.0 ms for the effects, whole frame 7.9 to 8.7 ms typical, worst 5% 8.5 to 10.4 ms (the old effects: 9.1 to 11.4 ms).

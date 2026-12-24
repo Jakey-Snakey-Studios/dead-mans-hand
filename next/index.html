@@ -26,6 +26,11 @@ body.menu #hud,body.menu #rings,body.menu #stagecard{visibility:hidden}
 #lives svg{width:calc(2.7*var(--u));height:calc(2.7*var(--u));filter:drop-shadow(0 0 1px #000) drop-shadow(0 2px 3px #000)}
 #lives svg.gone{opacity:.3;filter:grayscale(1)}
 #cyl{position:absolute;right:max(calc(1.7*var(--u)),env(safe-area-inset-right));bottom:max(calc(1.5*var(--u)),env(safe-area-inset-bottom));width:calc(7.4*var(--u));height:calc(7.4*var(--u));transition:transform .12s ease-out;filter:drop-shadow(0 3px 5px #000)}
+#hand{position:absolute;left:50%;bottom:max(calc(1.5*var(--u)),env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:calc(.35*var(--u));filter:drop-shadow(0 2px 4px #000)}
+#hand i{width:calc(2.7*var(--u));height:calc(3.8*var(--u));border-radius:calc(.35*var(--u));font:700 calc(1.6*var(--u))/1 Zilla;font-style:normal;display:grid;place-content:center;justify-items:center;color:transparent;background:#1a120c99;box-shadow:inset 0 0 0 1.5px #d4a94066;transition:transform .16s cubic-bezier(.2,1.6,.4,1),background .1s}
+#hand s{text-decoration:none;font-size:.95em;line-height:.9}#hand i.up{color:#17110c;background:linear-gradient(#efe3c6,#d3bf95);box-shadow:inset 0 0 0 1px #6b4d18;transform:translateY(calc(-.4*var(--u)))}#hand i.r.up{color:#8d1f16}
+#hand.full i{box-shadow:inset 0 0 0 1.5px #ffcf5a,0 0 calc(.9*var(--u)) #ffb83a}
+#eye{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(ellipse at center,rgba(120,72,20,.10) 30%,rgba(52,26,6,.4) 72%,rgba(18,8,2,.72) 100%)}body.eye #eye{opacity:1}
 #reload{position:absolute;left:50%;top:64%;transform:translate(-50%,-50%);text-align:center;white-space:nowrap;font:calc(4*var(--u))/1 Rye;color:var(--danger);text-shadow:0 0 4px #000,0 0 14px #000,0 3px 4px #000;opacity:0}
 #reload small{display:block;font:700 calc(1.6*var(--u))/1.2 Zilla;color:var(--bone);margin-top:.35em}
 #reload.on{opacity:1}#reload.on b{animation:rl .6s ease-in-out infinite}#reload b{display:block;font-weight:400}@keyframes rl{50%{opacity:.4}}
@@ -110,6 +115,7 @@ body.touch.cover #cover{display:flex} body.touch #cross{display:none}
   <i style="--i:url(../assets/ui/cowboy-holster.svg)"></i><div><b>Pickups</b><span>Shoot the glowing gun to take it: Winchester, Coach Gun or Dynamite. The green bottle is a life.</span></div>
 </div></div></div><button class="btn" data-back data-first>Back</button></div>
 <div id="news" class="scr sheet"><div class="pp"><h2>What's New</h2><div class="scroll">
+  <h4>0.22.0 Dead Eye</h4><p>Head shots and disarms deal you a card. Fill the hand and time slows by itself: every man is marked, rounds are free, and close shots find them. A hit costs you a card.</p>
   <h4>0.21.1</h4><p>New explosions, smoke, dust and steam on PC: dynamite now goes up in rolling fire that breaks into smoke.</p>
   <h4>0.21.0 Dead Weight</h4><p>Bodies fall by real physics on PC: shot men crumple where they stand, riders drop from the saddle and roll away behind the train.</p><p>Dynamite throws men through the air.</p><p>Shooting no longer stutters.</p><p>The last stop starts at once, with two men on you as the train halts.</p>
   <h4>0.20.0 Full Steam</h4><p>The 4:10 Express runs: she pulls out with you aboard, rocks down the line and brakes hard at the end.</p><p>Riders on horseback chase the train while you fight on the roof.</p><p>New lighting on PC: moonlight, real shadows on every man, and full detail on wood, leather and iron.</p><p>Two new guns to find: the Coach Gun, a wide blast, and Dynamite, thrown where you aim. Pickups float, turn and glint so you can spot them.</p><p>Every bottle, mug, jug and vase is its own target. Break them quickly for a bigger score.</p><p>Bodies melt into the ground. A man you disarm runs for it.</p><p>Each stage has its own music.</p>
@@ -133,11 +139,13 @@ body.touch.cover #cover{display:flex} body.touch #cross{display:none}
 <div id="turn">Turn Your Phone<small>Gunfights Play Sideways</small></div>
 <canvas id="c"></canvas><div id="vig"></div>
 <canvas id="rings"></canvas>
+<div id="eye"></div>
 <div id="hud">
   <div class="tl"><div id="lives" role="img" aria-label="Lives"></div></div>
   <div class="tr"><div id="score">0</div><div id="combo"></div></div>
   <button class="btn" id="pz">Pause</button>
   <svg id="cyl" viewBox="-50 -50 100 100"></svg>
+  <div id="hand" aria-hidden="true"><i>A<s>&#9824;&#xFE0E;</s></i><i>A<s>&#9827;&#xFE0E;</s></i><i>8<s>&#9824;&#xFE0E;</s></i><i>8<s>&#9827;&#xFE0E;</s></i><i class="r">Q<s>&#9829;&#xFE0E;</s></i></div>
   <div id="reload"><b>Reload</b><small id="rlH">Shoot Off The Screen</small></div>
   <div id="justice">Justice Shot</div><div id="stamp">Area Clear</div>
   <div id="results"></div>
@@ -234,5 +242,5 @@ body.touch.cover #cover{display:flex} body.touch #cross{display:none}
 })();
 </script>
 <script>/* proto/ sits one folder down, so the Showcase links above point two levels up. The chip gets its own pointer (the game hides it) and keeps its press from firing a shot. */(function(){var s=document.createElement('style');s.textContent='#jssBack{cursor:pointer}';document.head.appendChild(s);var t=setInterval(function(){var a=document.getElementById('jssBack');if(!a)return;clearInterval(t);a.addEventListener('pointerdown',function(e){e.stopPropagation()})},200)})();</script>
-<script type="module" src="main.js?v=0.21.1"></script>
+<script type="module" src="main.js?v=0.22.0"></script>
 </body></html>

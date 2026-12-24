@@ -54,11 +54,30 @@ Not judged yet: how it feels with a mouse or a light gun, the sound mix by ear, 
 Each step ships to the test page, gets watched in motion, then waits for Jacob's word before it goes live.
 
 1. **0.21 Bodies.** (Ragdolls done in 0.21.0. Hats wait on real hair for all six men, made in Blender; the flying code is on branch claude/flying-hats.) Physics ragdoll on death with Rapier (Apache 2.0, bundled), blended from the recorded death; wounds that stay on the body; hats as real props that fly off.
-2. **0.22 Dead Eye.** Automatic, no extra button: a run of head shots and disarms fills it, time slows, every man is marked, the shots land.
+2. **0.22 Dead Eye.** (Done in 0.22.0, on the test page. The player fires the shots; near ones find their man.) Automatic, no extra button: a run of head shots and disarms fills it, time slows, every man is marked, the shots land.
 3. **0.23 Bosses And The Duel.** One boss per stage with a weak point, and a one-trigger quick-draw duel to end the game.
 4. **0.24 Atmosphere.** Fog banks, light shafts, dust and coal smoke lit by the lamps, wind in cloth, a distant storm over the train.
 5. **0.25 Controls.** Controller support in menus and play; the X-Gunner light gun set-up check.
 6. **1.0.** Full-game review with Jacob, 100+ fps at 1920x1080 all the way through, credits, live.
+
+## Shared Effects Settings (jss-fx)
+
+The settings live in `next/main.js`; `lib/jss-fx.js` is a copy of the studio file and is never edited here.
+
+| Setting | Value |
+|---|---|
+| Smoke tint, night | .42 / .34 / .32 |
+| Smoke tint, dawn | .80 / .64 / .54 |
+| Smoke tint, indoors | .62 / .50 / .40 |
+| Explosion | size .8, smoke .8 |
+| Speed | `FXRATE` 1.25, so smoke clears sooner |
+| Train drift | the train's speed x .9 / `FXRATE`, backwards |
+| Muzzle flash | the game's size x .8, pointed at the player |
+| Lamp flame | .13 m |
+| Sheets loaded | boom_a, boom_b, burst, smoke, cloud, fire, flame |
+| Where | PC only. Phones and tablets keep the old effects until measured. `?fx=1` and `?fx=0` switch them |
+
+Cost at 1080p: worst 5% of frames 0.5 to 1.0 ms with three blasts in half a second (measured on 0.2.0).
 
 ## Open-Source Tools Chosen
 

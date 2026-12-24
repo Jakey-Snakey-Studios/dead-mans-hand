@@ -19,7 +19,7 @@ import { createRagdolls } from '../lib/jss-ragdoll.js';
 import { createFx } from '../lib/jss-fx.js';
 import { computeBoundsTree, acceleratedRaycast } from '../lib/three-mesh-bvh/three-mesh-bvh.js';
 
-const VERSION = '0.21.1';
+const VERSION = '0.22.0';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -1414,7 +1414,7 @@ function fireAtUs(e) {
   play(e, 'P Pistol Shoot', { fade: 0.05, once: true });
   setTimeout(() => { if (e.alive && e.state === 'recover') play(e, 'P Pistol Aim Neutral', { fade: 0.3 }); }, 500);
   const mp = e.muzzle.getWorldPosition(new THREE.Vector3());
-  muzzleFlash(mp, 0.7); smokePuff(mp, 0.5);
+  muzzleFlash(mp, 0.7, camera.position.clone().sub(mp).normalize()); smokePuff(mp, 0.5);
   sfx(pick(['rev_far1', 'rev_far2', 'rev_far3']), 0.85, rnd(0.95, 1.05));
   if (COVER && player.cover > 0.5) {
     const p = camera.position.clone().add(new THREE.Vector3(rnd(-0.6, 0.6), 0.3, -0.9));
@@ -1453,7 +1453,7 @@ function fireball(p, s, life, delay = 0) {
 function explode(p, atUs) {
   sfx('dynamite', 1, 1, true); shake(atUs ? 0.45 : 0.3); hitStop(0.06); const q = p.clone(); if (q.y < 0.5) q.y = 0.5;
   if (!FXS) { const f0 = new THREE.Sprite(glowMat(0xffe6b8)); f0.position.copy(q); addFx(f0, 0.14, (f, k) => { f0.scale.setScalar(2.5 + k * 3); f0.material.opacity = 1 - k; }); }
-  if (FXS) { fxGY = floorAt(q); FXS.explosion(q.x, q.y, q.z, 0.8, { smoke: 0.8 }); fxGY = -1e6; for (const n in FXS.sheets) for (const o of FXS.sheets[n].P) if (o.car === undefined) o.car = o.t <= 0 && !o.hold && Math.abs(o.x - q.x) < 4 && Math.abs(o.z - q.z) < 4; }
+  if (FXS) { fxGY = floorAt(q); FXS.explosion(q.x, q.y, q.z, 0.8, { smoke: 0.8, drift: trainFx.riding && trainFx.v > 1 ? { x: -trainFx.v * 0.9 / FXRATE, z: 0 } : null }); fxGY = -1e6; }   /* a blast beside the moving train is left behind with the desert */
   else {
   fireball(q, 3.4, 0.85); fireball(q.clone().add(new THREE.Vector3(rnd(-0.8, 0.8), rnd(0.1, 0.5), rnd(-0.4, 0.4))), 2.2, 0.7, 0.07); fireball(q.clone().add(new THREE.Vector3(rnd(-0.7, 0.7), rnd(0.3, 0.8), rnd(-0.4, 0.4))), 1.8, 0.65, 0.16);
   for (let i = 0; i < 9; i++) { const sp = sprite('kx_smoke', 0x2a2522, THREE.NormalBlending, 0); sp.position.copy(q); sp.material.rotation = Math.random() * 6; const v = new THREE.Vector3(rnd(-1.5, 1.5), rnd(0.7, 2.3), rnd(-1.2, 1.2)), s0 = rnd(1.0, 1.9); addFx(sp, rnd(1.6, 2.8), (f, k, dt) => { sp.position.addScaledVector(v, dt); v.multiplyScalar(1 - dt * 1.3); sp.scale.setScalar(s0 * (0.6 + k * 1.7)); sp.material.opacity = 0.62 * Math.min(1, k * 9) * (1 - k); }); }
@@ -1468,7 +1468,7 @@ function explode(p, atUs) {
 
 // ---------- player and game ----------
 const player = { cover: 0, coverWant: false, rounds: T.rounds, lives: T.lives, invuln: 0, kick: 0, shake: 0 };
-const game = { u: { value: 0 }, t: 0, area: 0, areaT: 0, score: 0, combo: 1, hitsRow: 0, slow: 1, slowTarget: 1, stop: 0, cleared: false, clearT: 0, weapon: 'revolver', rifle: 0, fireCool: 0, rail: null, stats: null, results: false, resultsT: 0, log: [] };
+const game = { u: { value: 0 }, t: 0, area: 0, areaT: 0, score: 0, combo: 1, hitsRow: 0, slow: 1, slowTarget: 1, stop: 0, cleared: false, clearT: 0, eye: 0, eyeT: 0, eyeAge: 0, eyeN: 0, weapon: 'revolver', rifle: 0, fireCool: 0, rail: null, stats: null, results: false, resultsT: 0, log: [] };
 const aim = { x: innerWidth / 2, y: innerHeight * 0.45, out: false, outT: 0, down: false, held: false };
 function newStats() { return { shots: 0, hits: 0, justice: 0, heads: 0, civ: 0, hurt: 0, t0: game.t }; }
 function crack() {
@@ -1480,7 +1480,7 @@ function crack() {
 }
 function hurtPlayer(msg) {
   player.lives--; player.invuln = T.invuln; game.combo = Math.max(1, game.combo - 2); game.hitsRow = 0; game.stats.hurt++;
-  sfx(pick(['whiz1', 'whiz2']), 0.9); sfx('metal1', 0.4, 0.6); game.hurt = 1; hud.lives(); hud.combo(); crack();   /* glass crack only, no red (Jacob), no shake, no pause */
+  sfx(pick(['whiz1', 'whiz2']), 0.9); sfx('metal1', 0.4, 0.6); game.hurt = 1; if (game.eye > 0 && !(game.eyeT > 0)) { game.eye--; hud.hand(); } hud.lives(); hud.combo(); crack();   /* glass crack only, no red (Jacob), no shake, no pause */
   popup(innerWidth / 2, innerHeight * 0.5, msg, 'bad');
   if (player.lives <= 0) { player.lives = T.lives; hud.lives(); popup(innerWidth / 2, innerHeight * 0.42, 'Continue', 'j'); }   // prototype: free continue
 }
@@ -1503,7 +1503,7 @@ function shoot(sx, sy) {
   if (COVER && player.cover > 0.35) return;
   const W = GUNS[game.weapon], kind = game.weapon; if (W && !W.auto && game.fireCool > 0) return;
   if (!W && player.rounds <= 0) { sfx(pick(['click1', 'click2']), 0.9); hud.reload(true); return; }
-  if (W) { game.rifle--; player.kick = W.kick; } else { player.rounds--; player.kick = 0.35; }
+  if (W) { if (!(game.eyeT > 0) || kind === 'dynamite') game.rifle--; player.kick = W.kick; } else { if (!(game.eyeT > 0)) player.rounds--; player.kick = 0.35; }
   if (kind === 'rifle') { sfx(pick(['marlin1', 'marlin2', 'marlin3']), 1, rnd(0.97, 1.03), true); setTimeout(() => sfx('lever_cyc', 0.45), 90); }
   else if (kind === 'shotgun') { sfx(pick(['shot_close1', 'shot_close2', 'shot_close3']), 1, rnd(0.96, 1.03), true); sfx(pick(['shot_punch1', 'shot_punch2']), 0.7, 1, true); if (game.rifle % 2 === 0 && game.rifle > 0) setTimeout(() => sfx('shells1', 0.6), 220); }
   else if (kind === 'dynamite') sfx('paper', 0.6, 1.3);
@@ -1518,7 +1518,7 @@ function shoot(sx, sy) {
       if (!h || id && seen.has(id)) continue; if (id) { seen.add(id); any++; if (h.enemy && (h.zone === 'gun' || h.zone === 'hat' || h.zone === 'leg')) h.zone = 'chest'; }
       else if (i > 4) continue; land(h, x, y, true); }
     if (!any) missed(); game.log.push('blast:' + any);
-  } else if (kind !== 'dynamite') { const hit = resolveShot(aimRay(sx, sy));
+  } else if (kind !== 'dynamite') { let hit = resolveShot(aimRay(sx, sy)); if (game.eyeT > 0) { hit = eyeSnap(hit, sx, sy); if (hit && hit.enemy && (hit.zone === 'leg' || hit.zone === 'arm' || hit.zone === 'hat')) hit.zone = 'head'; }
     game.log.push(hit ? (hit.enemy ? hit.enemy.file + ':' + hit.zone : hit.stick ? 'dynamite' : hit.brk ? hit.brk.kind : 'world') : 'none'); if (!hit) missed(); else land(hit, sx, sy); }
   if (W && game.weapon === kind && game.rifle <= 0) { game.weapon = 'revolver'; hud.cyl(); popup(innerWidth / 2, innerHeight * 0.6, W.name + ' Empty'); }
   if (game.weapon === 'revolver' && player.rounds <= 0) { hud.reload(true); if (MODES[MODE].autoReload && !DEMO) setTimeout(reload, 450); }   /* Easy: the gun reloads itself */
@@ -1645,8 +1645,8 @@ function hitEnemy(e, zone, p, sx, sy, blast) {
     if (player.invuln <= 0) hurtPlayer("Don't Shoot Townsfolk!"); else popup(sx, sy - 20, "Don't Shoot Townsfolk!", 'bad');
     return;
   }
-  game.stats.hits++; game.hitsRow++; if (game.hitsRow % 2 === 0) game.combo = Math.min(8, game.combo + 1); hud.combo();
-  if (zone === 'gun') {
+  game.stats.hits++; game.hitsRow++; if (game.hitsRow % 2 === 0) game.combo = Math.min(8, game.combo + 1); hud.combo(); e.mark = 0; if (game.eyeT > 0) game.eyeN++;
+  if (zone === 'gun') { dealCard();
     e.armed = false; e.state = 'disarmed'; e.t = 0; e.ring = 0; game.stats.justice++;
     flyGun(e, dir); sparks(p, 10); sfx(pick(['ricochet1', 'ricochet2', 'ricochet3']), 0.9); sfx('metal2', 0.8);
     play(e, 'R Standing React Large From Front', { fade: 0.08, once: true });
@@ -1660,7 +1660,7 @@ function hitEnemy(e, zone, p, sx, sy, blast) {
   }
   if (zone === 'leg' && game.weapon === 'revolver') { e.hits++; e.state = 'react'; e.t = 0; e.ring = 0; play(e, 'R Standing React Large From Front', { fade: 0.06, once: true }); blood(p, dir, 0.6); scorePts(150, sx, sy); if (e.hits < 2) return; }
   e.alive = false; e.state = 'dead'; e.ring = 0;
-  const head = zone === 'head' || zone === 'hat'; if (head) game.stats.heads++;
+  const head = zone === 'head' || zone === 'hat'; if (head) { game.stats.heads++; dealCard(); }
   play(e, head ? pick(['R Death From Front Headshot', 'R Standing React Death Backward']) : pick(['R Death From The Front', 'R Standing React Death Backward', 'R Standing React Death Left', 'R Standing React Death Right']), { fade: 0.06, once: true });
   e.ragIn = RAG ? { dir: dir.clone(), point: p.clone(), force: (GUNS[game.weapon] && game.weapon === 'shotgun' ? 2.1 : game.weapon === 'rifle' ? 1.35 : 1) * (head ? 0.85 : 1), blast } : null;
   if (blast && !RAG) { e.vy = 4.2; e.push = dir.clone().setY(0).normalize().multiplyScalar(3); }   /* no physics on phones: thrown up and back on his recorded fall */
@@ -1669,10 +1669,41 @@ function hitEnemy(e, zone, p, sx, sy, blast) {
   hitStop(0.06); if (e.armed) dropGun(e);
   checkClear();
 }
+/* 0.22.0 Dead Eye (working name). Nothing to press: every head shot and every disarm deals a card, a hit on you takes one back.
+   The fifth card completes the hand, and the next time two or more armed men are in view, time slows by itself: every man is marked,
+   rounds are free, and a shot near a marked man finds him. It ends after EYE.time seconds, or when nobody in view is left standing. */
+const EYE = { time: 3.4, slow: 0.2, near: 0.085, cards: 5 };
+function dealCard() { if (game.eyeT > 0 || game.eye >= EYE.cards) return; game.eye++; hud.hand(); if (game.eye === EYE.cards) { sfx('sa_cock', 0.8, 0.8); popup(innerWidth / 2, innerHeight * 0.3, "Dead Man's Hand", 'j'); } else sfx('paper', 0.3, 1.8); }
+const _ep = new THREE.Vector3();
+function eyeMen() { return men.filter(e => { if (!e.alive || !e.hostile || !e.armed || !e.g.visible || e.area !== game.area || !/aim|settle|recover|react|walk|rise|throwing|ride|leap/.test(e.state)) return false; e.bones.Spine02.getWorldPosition(_ep).project(camera); return _ep.z < 1 && Math.abs(_ep.x) < 0.95 && Math.abs(_ep.y) < 0.95; }); }
+/* can a bullet reach him from here? */
+function exposed(e) { for (const z of ['head', 'chest']) { const [x, y] = toScreen(zonePoint(e, z)), h = resolveShot(aimRay(x, y)); if (h && h.enemy === e) return true; } return false; }
+function startEye() {
+  game.eyeT = EYE.time; game.eyeAge = 0; game.eyeN = 0; game.slowTarget = EYE.slow; player.rounds = T.rounds; hud.cyl(); hud.reload(false); document.body.classList.add('eye'); hud.hand();
+  sfx('shot_punch1', 0.9, 0.5, true); if (!MUTE) duckF.frequency.setTargetAtTime(1100, AC.currentTime, 0.08); if (music) music.volume = 0.12;
+}
+function endEye(quiet) {
+  if (!(game.eyeT > 0)) return; game.eyeT = 0; game.eye = 0; game.slowTarget = 1; document.body.classList.remove('eye'); hud.hand(); for (const e of men) e.mark = 0; player.rounds = T.rounds; hud.cyl();
+  if (!MUTE) duckF.frequency.setTargetAtTime(20000, AC.currentTime, 0.15); if (music) music.volume = 0.32;
+  if (!quiet && game.eyeN > 1) scorePts(500 * game.eyeN, innerWidth / 2, innerHeight * 0.3, game.eyeN + ' Down', 'j');
+}
+function updateEye(dtReal) {
+  if (game.eyeT > 0) {
+    game.eyeAge += dtReal; const L = eyeMen(); for (const e of L) if (!e.mark && game.eyeAge > 0.12 && exposed(e)) { e.mark = game.eyeAge + 0.09 * L.indexOf(e); }
+    game.eyeT -= dtReal; if (game.eyeT <= 0 || game.cleared || game.cut || (game.eyeAge > 0.6 && !L.length)) { game.eyeT = 0.001; endEye(); }
+  } else if (game.eye >= EYE.cards && !game.rail && !game.cleared && !game.cut && !(game.intro > 0) && !game.results && game.weapon !== 'dynamite' && (game.eyeLook = (game.eyeLook || 0) - dtReal) <= 0) { game.eyeLook = 0.1; const L = eyeMen(); if (L.length > 1 && L.some(e => /aim|settle/.test(e.state)) && L.filter(exposed).length > 1) startEye(); }   /* looks ten times a second: two men a bullet can reach, one of them already drawing on you */
+}
+/* in slow time a shot that lands near a marked man finds his head (or his chest, if his head is behind something) */
+function eyeSnap(hit, sx, sy) {
+  if (hit && (hit.stick || hit.enemy && hit.enemy.alive)) return hit; let best = null, bd = innerHeight * EYE.near;
+  for (const e of men) { if (!e.mark || !e.alive) continue; for (const z of ['head', 'chest']) { const p = zonePoint(e, z), [x, y] = toScreen(p), d = Math.hypot(x - sx, y - sy) + (z === 'chest' ? 4 : 0); if (d >= bd) continue; const h = resolveShot(aimRay(x, y)); if (h && h.enemy === e) { best = h; bd = d; } } }
+  return best || hit;
+}
 function hostilesLeft() { return men.some(m => m.area === game.area && m.hostile && (m.alive || m.state === 'wait')); }
 function checkClear() {
   if (hostilesLeft() || game.cleared) return;
   game.cleared = true; game.clearT = 0;
+  endEye();
   if (game.area === AREAS.length - 1) game.slowTarget = 0.22;   /* the stage's last man falls in slow motion; between stops the camera just moves on */
 }
 function hitStop(s) { game.stop = Math.max(game.stop, s); }
@@ -1680,16 +1711,15 @@ function hitStop(s) { game.stop = Math.max(game.stop, s); }
 // ---------- effects ----------
 const fx = [];
 /* the studio's shared blasts, smoke, dust and flame (lib/jss-fx.js; a copy, never edited here). On for PC; phones and tablets keep the old ones until measured. ?fx=1 on, ?fx=0 off */
+const FXRATE = 1.25;   /* smoke runs a quarter faster than the game, so it clears */
 let FXS = null, fxGY = -1e6; const FX_ON = Q.has('fx') ? Q.get('fx') !== '0' : FILM, FXT = [1, 1, 1], _fxRay = new THREE.Raycaster();
 /* the floor under a point: sprites fade out just above it */
 function floorAt(p) { _fxRay.set(new THREE.Vector3(p.x, p.y + 0.1, p.z), new THREE.Vector3(0, -1, 0)); _fxRay.far = 4; const h = _fxRay.intersectObjects(solids, false)[0]; return h ? h.point.y : 0; }
 /* smoke takes its shade from the air it is in */
 function fxTint(inside, dawn) { const c = inside ? [0.62, 0.5, 0.4] : dawn ? [0.8, 0.64, 0.54] : [0.42, 0.34, 0.32]; for (let i = 0; i < 3; i++) FXT[i] = c[i]; }
 function stepFx(dt) {
-  const v = trainFx.riding ? trainFx.v : 0;
-  if (v) for (const n in FXS.sheets) for (const q of FXS.sheets[n].P) if (q.car) q.x -= v * 0.9 * dt;   /* a blast beside the moving train is left behind with the desert */
   for (const l of lampLights) { if (l.dead) { if (l.fl) { l.fl.stop(); l.fl = null; } continue; } if (!l.fl) l.fl = FXS.flame(0, 0, 0, 0.13); l.s.getWorldPosition(_lp); l.fl.move(_lp.x, _lp.y - 0.05, _lp.z); }
-  FXS.step(dt * 1.25, camera);
+  FXS.step(dt * FXRATE, camera);
 }
 const _lp = new THREE.Vector3();
 function addFx(o, life, up) { scene.add(o); fx.push({ o, t: 0, life, up }); }
@@ -1697,7 +1727,9 @@ function sprite(texName, color, blend = THREE.NormalBlending, op = 1) { return n
 // flash lights are a fixed pool that stays in the scene: adding a light changes the light count and recompiles every material (a 150 ms hitch)
 const flashPool = [0].map(() => { const L = new THREE.PointLight(0xffb060, 0, 7, 2); L.userData.t = 0; return L; });
 let flashI = 0;
-function muzzleFlash(p, s) {
+function muzzleFlash(p, s, d) {
+  if (FXS) {   /* 0.22.0: the shared flash won side by side: a hot burst toward you, where ours was a flat pale tongue */
+    const L = flashPool[flashI++ % flashPool.length]; L.position.copy(p); L.userData.t = 0.07; L.userData.k = 1; FXS.muzzle(p.x, p.y, p.z, d || { x: 0, y: 0, z: 1 }, s * 0.8); return; }
   const sp = sprite('muzzle_04', 0xffd29a, THREE.AdditiveBlending); sp.position.copy(p); sp.scale.setScalar(s); sp.material.rotation = Math.random() * 6;
   addFx(sp, 0.07, (f, k) => { sp.material.opacity = 1 - k; });
   const L = flashPool[flashI++ % flashPool.length]; L.position.copy(p); L.userData.t = 0.07; L.userData.k = 1;
@@ -1805,6 +1837,8 @@ const hud = {
     for (let i = 0; i < T.rounds; i++) { const a = i / T.rounds * Math.PI * 2 - Math.PI / 2, x = Math.cos(a) * 28, y = Math.sin(a) * 28; s += i < player.rounds ? `<circle cx="${x}" cy="${y}" r="11" fill="#c9a24a" stroke="#6b4d18" stroke-width="3"/><circle cx="${x}" cy="${y}" r="4" fill="#8a6a2a"/>` : `<circle cx="${x}" cy="${y}" r="11" fill="#0b0806" stroke="#5a4a38" stroke-width="2"/>`; }
     el.innerHTML = s; el.style.transform = `rotate(${(T.rounds - player.rounds) * 60}deg)`;
   },
+  /* the hand being dealt: aces and eights, and the fifth card nobody knows */
+  hand() { const n = game.eyeT > 0 ? 5 : game.eye || 0; $('hand').classList.toggle('full', n === 5); [...$('hand').children].forEach((c, i) => c.classList.toggle('up', i < n)); },
   reload(on) { $('reload').classList.toggle('on', on); },
   stamp(on, text) { if (text) $('stamp').textContent = text; $('stamp').classList.toggle('on', on); },
   results(on) {
@@ -1840,6 +1874,9 @@ function drawRings() {
       for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + i * Math.PI / 2, ux = Math.cos(a), uy = Math.sin(a); rx.beginPath(); rx.moveTo(x + ux * sp, y + uy * sp); rx.lineTo(x + ux * (sp + 16 * k) - uy * 5 * k, y + uy * (sp + 16 * k) + ux * 5 * k); rx.lineTo(x + ux * (sp + 16 * k) + uy * 5 * k, y + uy * (sp + 16 * k) - ux * 5 * k); rx.fill(); }
     }
   }
+  /* Dead Eye: a red cross drops onto each man's head, one after another */
+  if (game.eyeT > 0) for (const e of men) { if (!e.mark || !e.alive || game.eyeAge < e.mark) continue; const c = zonePoint(e, 'head').project(camera); if (c.z > 1) continue; const x = (c.x * 0.5 + 0.5) * w, y = (-c.y * 0.5 + 0.5) * h, q = 1 - Math.min(1, (game.eyeAge - e.mark) / 0.12), s = h * (0.017 + 0.03 * q);
+    rx.lineCap = 'round'; for (const [col, lw] of [['#1a0503', 7], ['#c8261a', 3.6]]) { rx.strokeStyle = col; rx.lineWidth = lw * k; rx.beginPath(); rx.moveTo(x - s, y - s * 0.9); rx.lineTo(x + s, y + s); rx.moveTo(x + s * 0.92, y - s); rx.lineTo(x - s * 0.95, y + s * 0.94); rx.stroke(); } }
   // a lit stick of dynamite gets a flashing marker: shoot it
   for (const s of sticks) { if (!s.alive) continue; const c = s.m.position.clone().project(camera); if (c.z > 1) continue; const x = (c.x * 0.5 + 0.5) * w, y = (-c.y * 0.5 + 0.5) * h; rx.strokeStyle = (game.t * 12 | 0) % 2 ? '#ff3b2a' : '#ffd34d'; rx.lineWidth = 4 * k; rx.beginPath(); rx.arc(x, y, Math.min(w, h) * 0.045, 0, Math.PI * 2); rx.stroke(); }
 }
@@ -1895,7 +1932,7 @@ function botThink(dt) {
   const stick = sticks.find(s => s.alive && s.t > 0.35);
   if (stick) target = stick.m.position.clone();
   else {
-    const live = men.filter(e => e.alive && e.hostile && e.g.visible && e.armed && e.gun.visible && ['aim', 'settle', 'recover', 'react'].includes(e.state) && onScreen(e.g.position.clone().setY((e.gy || 0) + 1.2)));
+    const live = men.filter(e => e.alive && e.hostile && e.g.visible && e.armed && e.gun.visible && (e.mark || ['aim', 'settle', 'recover', 'react'].includes(e.state)) && onScreen(e.g.position.clone().setY((e.gy || 0) + 1.2)));
     if (live.length) {
       live.sort((a, b) => b.ring - a.ring); const e = live[0];
       if (!bot.plan.has(e)) bot.plan.set(e, bot.justice++ % 3 === 0 ? 'gun' : e.w.enter === 'rise' || e.w.enter === 'throw' || e.w.enter === 'window' ? 'head' : pick(['head', 'chest', 'chest']));
@@ -1913,7 +1950,7 @@ function botThink(dt) {
   const r = resolveShot(aimRay(aim.x, aim.y)); if (r && r.enemy && !r.enemy.hostile) return;   // never shoot townsfolk
   /* the zone it wanted is blocked by the room: try the next one instead of wasting rounds */
   if (bot.cur && !(r && (r.enemy || r.stick || r.brk && r.brk.kind !== 'pane'))) { const z = bot.plan.get(bot.cur); bot.plan.set(bot.cur, z === 'chest' ? 'head' : 'chest'); return; }
-  shoot(aim.x, aim.y); bot.cool = GUNS[game.weapon] ? Math.max(0.14, GUNS[game.weapon].rate + 0.02) : 0.36;
+  shoot(aim.x, aim.y); bot.cool = GUNS[game.weapon] ? Math.max(0.14, GUNS[game.weapon].rate + 0.02) : game.eyeT > 0 ? 0.24 : 0.36;
 }
 
 // ---------- motes in the lamplight ----------
@@ -1974,6 +2011,7 @@ function startGame() {
   game.intro = 3.4; game.actioned = false; $('stagecard').classList.add('on'); sfx('lever1', 0.6);
 }
 function restart() {
+  endEye(true); game.eye = 0; game.slowTarget = 1; for (const m of men) m.mark = 0; hud.hand();
   player.lives = T.lives; player.rounds = T.rounds; game.score = 0; game.combo = 1; game.hitsRow = 0; game.weapon = 'revolver'; game.rifle = 0;
   game.results = false; hud.results(false); game.stats = newStats(); game.log = [];
   for (const b of breakables) { b.alive = true; b.g.visible = true; if (b.extra) b.extra.visible = true; if (b.spark) b.spark.visible = true; }
@@ -2007,7 +2045,7 @@ function tick(dtReal) {
     if (game.intro < 0.9 && !game.actioned) { game.actioned = true; $('stagecard').classList.remove('on'); hud.stamp(true, 'Action!'); sfx('sa_cock', 0.9); }
     if (game.intro <= 0) hud.stamp(false);
   }
-  updateCut(dtReal);
+  updateCut(dtReal); updateEye(dtReal);
   // the Winchester fires while the trigger is held
   game.fireCool -= dtReal;
   if (!DEMO && aim.held && GUNS[game.weapon]?.auto && !aim.out && game.fireCool <= 0) shoot(aim.x, aim.y);
@@ -2206,7 +2244,7 @@ async function boot() {
   drawAll(0);
   if (Q.has('from')) restart(); else startArea(0);
   $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 700);
-  window.__dm = { get FXS() { return FXS; }, explode, smokePuff, dust, get RAG() { return RAG; }, seats, trainFx, LOOK, LIT, THREE, scene, streetDoors, solids, breakables, sticks, tick, render, game, player, men, enemies: men, aim, setAim, shoot, reload, camera, renderer, AREAS, restart, startGame, hud, pause, ready: true };
+  window.__dm = { startEye, dealCard, muzzleFlash, eyeMen, get FXS() { return FXS; }, explode, smokePuff, dust, get RAG() { return RAG; }, seats, trainFx, LOOK, LIT, THREE, scene, streetDoors, solids, breakables, sticks, tick, render, game, player, men, enemies: men, aim, setAim, shoot, reload, camera, renderer, AREAS, restart, startGame, hud, pause, ready: true };
   requestAnimationFrame(frame);
 }
 boot().catch(e => { $('load').innerHTML = 'Load Error<small>' + e.message + '</small>'; console.error(e); });
