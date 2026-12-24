@@ -56,7 +56,7 @@ Each step ships to the test page, gets watched in motion, then waits for Jacob's
 1. **0.21 Bodies.** (Ragdolls done in 0.21.0. Hats wait on real hair for all six men, made in Blender; the flying code is on branch claude/flying-hats.) Physics ragdoll on death with Rapier (Apache 2.0, bundled), blended from the recorded death; wounds that stay on the body; hats as real props that fly off.
 2. **0.22 Dead Eye.** (Done in 0.22.0, on the test page. The player fires the shots; near ones find their man.) Automatic, no extra button: a run of head shots and disarms fills it, time slows, every man is marked, the shots land.
 3. **0.23 Bosses And The Duel.** (Done in 0.23.0, on the test page: one villain who returns, instead of a different boss per stage.) One boss per stage with a weak point, and a one-trigger quick-draw duel to end the game.
-4. **0.24 Atmosphere.** (Mist, dust, indoor haze and wind built in 0.24.0, on branch claude/atmosphere. Light shafts, moving cloth and the storm are not done.) Fog banks, light shafts, dust and coal smoke lit by the lamps, wind in cloth, a distant storm over the train.
+4. **0.24 Atmosphere.** (Mist, dust, indoor haze and wind built in 0.24.0, on the test page. Light shafts, moving cloth and the storm are not done.) Fog banks, light shafts, dust and coal smoke lit by the lamps, wind in cloth, a distant storm over the train.
 5. **0.25 Controls.** Controller support in menus and play; the X-Gunner light gun set-up check.
 6. **1.0.** Full-game review with Jacob, 100+ fps at 1920x1080 all the way through, credits, live.
 
@@ -78,7 +78,7 @@ The settings live in `next/main.js`; `lib/jss-fx.js` is a copy of the studio fil
 | Where | PC only. Phones and tablets keep the old effects until measured. `?fx=1` and `?fx=0` switch them |
 | Muzzle light | half a meter ahead of the gun, strength 5, decay 1 |
 
-Cost at 1080p, 0.3.0 and 0.4.0 drawn in turn inside one page, worst 5% of frames: lobby, 3 blasts 1.6 and 2.6 ms; Main Street, 3 blasts 1.9 and 1.3 ms; Main Street, 9 blasts 1.2 and 0.9 ms. The lobby difference is probably noise: both versions draw the same picture there.
+Cost at 1080p, 0.3.0 and 0.4.0 drawn in turn inside one page, worst 5% of frames: lobby, 3 blasts 1.6 and 2.6 ms; Main Street, 3 blasts 1.9 and 1.3 ms; Main Street, 9 blasts 1.2 and 0.9 ms. Repeats of the lobby test (0.3.0, then 0.4.0): at 6 m 1.6/2.6, 2.0/3.3 and 1.2/3.0 ms; at 7 m 2.6/3.2 and 1.8/3.2 ms. So 0.4.0 does cost more there and is over the 2 ms limit; an earlier note here called it noise, which was wrong. This test pauses between frames, so the card slows down and every figure reads high. A repeat with the card's own timer is still to do.
 
 ### Weather
 
@@ -93,7 +93,7 @@ Cost at 1080p, 0.3.0 and 0.4.0 drawn in turn inside one page, worst 5% of frames
 - Dawn puffs must fade at the true ground (`gy: 0`): the engine stop looks down on them, and a lower value shows a straight cut line.
 - The `wisp` sheet is too thin and dark for mist, even at five times the strength.
 - Distance fog: night .018, dawn .019.
-- Cost at 1080p: 0.2 to 0.9 ms in the worst 5% at six stops (one of three water stop runs read 2.1; two repeats did not).
+- Cost at 1080p: 0.2 to 0.9 ms in the worst 5% at six stops (one of six water stop runs read 2.1; the other five read 0.7 to 1.0).
 
 ## Open-Source Tools Chosen
 

@@ -1,11 +1,13 @@
 # Dead Man's Hand Changelog
 
-## 0.24.0 — 2026-12-24 · Weather (Branch claude/atmosphere, Not On The Test Page Yet)
-Working name. The fourth step of the road to 1.0. Waits for Jacob to play 0.23.0 first.
+## 0.24.0 — 2026-12-24 · Weather (Test Page)
+Working name. The fourth step of the road to 1.0.
 - **Weather on PC.** Blue ground mist in the town and at the water stop, blown dust at the engine and in the duel, thin smoke under the ceilings indoors, thicker distance haze outdoors, and a recorded wind. None while the train moves. `?noair` turns it off, `?air=2` doubles it.
 - **Fixes from watching every stop of 0.23.0:** the vault door hangs on its hinges; blasts close to the camera no longer white out the screen; splinters are real planks and never fill the view; the boss flinches once, not twice; no thrower's arm across the screen at the bank; Reload and Dead Man's Hand sit clear of the men; no old body in the duel.
 - **Muzzle flash light** no longer burns the shooter's white sleeves, and the vault lamp is softer.
 - `lib/jss-fx.js` 0.4.0.
+- **Known miss: frame time.** The aim is 10 ms a frame at 1080p. Our stop-by-stop test read over it at Behind The Bar (12.1), The Back Office (11.4), The Vault (10.7), Main Street (10.5) and The Riders (10.1). That test pauses between frames, which lets the graphics card slow down, so it reads high: the card's own timer plus processor time gives about 5.5 to 7 ms at the four stops checked so far. Neither figure is from steady play; that check is still to do. The speed fix follows in 0.24.1.
+- **Known miss: blasts in The Lobby.** Three at once cost 2.6 to 3.3 ms in the worst 5% of frames, over the 2 ms limit (same pausing test).
 
 ## 0.23.0 — 2026-12-24 · The Boss (Test Page)
 Working name. The third step of the road to 1.0.
