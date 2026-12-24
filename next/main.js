@@ -1767,7 +1767,7 @@ function hitEnemy(e, zone, p, sx, sy, blast) {
   e.alive = false; e.state = 'dead'; e.ring = 0;
   const head = zone === 'head' || zone === 'hat'; if (head) { game.stats.heads++; dealCard(); }
   play(e, head ? pick(['R Death From Front Headshot', 'R Standing React Death Backward']) : pick(['R Death From The Front', 'R Standing React Death Backward', 'R Standing React Death Left', 'R Standing React Death Right']), { fade: 0.06, once: true });
-  e.ragIn = RAG ? { dir: dir.clone(), point: p.clone(), force: (GUNS[game.weapon] && game.weapon === 'shotgun' ? 2.1 : game.weapon === 'rifle' ? 1.35 : 1) * (head ? 0.85 : 1), blast } : null;
+  e.ragIn = RAG ? { dir: dir.clone(), point: p.clone(), force: (GUNS[game.weapon] && game.weapon === 'shotgun' ? 2.1 : game.weapon === 'rifle' ? 1.35 : 1) * (head ? 0.85 : 1), tone: head ? 0 : 1, blast } : null;
   if (blast && !RAG) { e.vy = 4.2; e.push = dir.clone().setY(0).normalize().multiplyScalar(3); }   /* no physics on phones: thrown up and back on his recorded fall */
   blood(p, dir, head ? 1.2 : 1); sfx('wood', 0.25, 0.7);
   scorePts(SCORE[zone], sx, sy, head ? 'Headshot' : '', head ? 'j' : '');
