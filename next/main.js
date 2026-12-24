@@ -23,7 +23,7 @@ import { createPoser, tidySleeves } from '../lib/jss-pose.js';
 import { createNav } from '../lib/jss-nav.js';
 import { computeBoundsTree, acceleratedRaycast } from '../lib/three-mesh-bvh/three-mesh-bvh.js';
 
-const VERSION = '0.27.2';
+const VERSION = '0.27.3';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -1288,9 +1288,18 @@ function pointBone(b, child, tgt, w) {
   _q.setFromUnitVectors(d0, d1).multiply(b.getWorldQuaternion(_q2));
   b.quaternion.slerp(b.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(_q), w); b.updateMatrixWorld(true);
 }
+/* on the move he carries it ready: two hands in front of the chest, barrel ahead and a little down, coming round to you the more he faces you.
+   The recorded walks hold the pistol up beside the face (Jacob: "all holding pistol wrong") */
+const _cd = new THREE.Vector3(), _ct = new THREE.Vector3();
+function carryGun(e, dt) {
+  e.carry = lerp(e.carry || 0, /walk|flee/.test(e.state) && !e.horse && !e.lift ? 0.95 : 0, Math.min(1, dt * 8)); if (e.carry < 0.02) return;
+  e.gun.getWorldPosition(_tg); e.g.getWorldDirection(_cd).setY(0).normalize(); _ct.copy(camera.position).sub(_tg).setY(0).normalize();
+  _cd.addScaledVector(_ct, 0.3 + 1.4 * sstep(clamp((_cd.dot(_ct) + 0.1) / 0.7, 0, 1))).setY(0).normalize(); _cd.y = -0.2;
+  POSE.aim(e, _tg.addScaledVector(_cd, 4), e.carry, 1);
+}
 function aimGun(e, w, dt = 0) {
   if (e.P && e.g.visible) { const on = !/walk|flee|leap|duck|dead|rise|ride/.test(e.state) && !e.lift; e.footW = lerp(e.footW || 0, on ? 1 : 0, Math.min(1, dt * 6)); if (e.footW > 0.01) { e.g.updateMatrixWorld(true); POSE.feet(e, e.g.position.y, e.footW); } }   /* 0.26.0: standing feet lie flat */
-  if (e.P) { if (!e.armed || !e.gun.visible || e.gun.parent !== e.holder || !e.g.visible) return; e.kick = Math.max(0, (e.kick || 0) - dt * 5); POSE.hold(e); POSE.lower(e, e.low || 0); if (e.low > 0.02) POSE.look(e, camera.position, e.low); POSE.aim(e, _tg.copy(camera.position).setY(camera.position.y - 0.3), w * (1 - (e.low || 0)), e.horse ? 0 : 1, e.kick); return; }
+  if (e.P) { if (!e.armed || !e.gun.visible || e.gun.parent !== e.holder || !e.g.visible) return; e.kick = Math.max(0, (e.kick || 0) - dt * 5); POSE.hold(e); POSE.lower(e, e.low || 0); if (e.low > 0.02) POSE.look(e, camera.position, e.low); carryGun(e, dt); POSE.aim(e, _tg.copy(camera.position).setY(camera.position.y - 0.3), w * (1 - (e.low || 0)), e.horse ? 0 : 1, e.kick); return; }
   const B = e.bones; if (!B.RightArm || !B.RightForeArm || !B.RightHand) return;
   e.g.updateMatrixWorld(true);
   if (w > 0.001 && e.armed) {

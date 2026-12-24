@@ -1,5 +1,9 @@
 # Dead Man's Hand Changelog
 
+## 0.27.3 — 2026-12-24 · Pistols Held Right On The Move (Test Page)
+- "All holding pistol wrong" (Jacob). Standing men aimed properly, but the recorded walks and runs hold the pistol up beside the face. Walking men now carry it in both hands in front of the chest, barrel ahead and about 10 degrees down, coming round to you as they turn your way (`carryGun`).
+- Measured in play, every man: walking, the barrel sat 5 to 15 degrees above level and the hands up to 27 cm apart; now 6 to 10 below level and 13 to 21 cm.
+
 ## 0.27.2 — 2026-12-24 · Clean Coats And Look Engine 0.7.0 (Test Page)
 - The men had small blue patches on their clothes where cloth folds over. The inside face was lit as if it still pointed away from you, so the moon behind them turned it blue. It is now lit as the side you see.
 - Shared look engine 0.6.3 to 0.7.0, with `photos` on: no fake chips on photo textures. Compared at all 13 stops: no visible change to the scenery.
