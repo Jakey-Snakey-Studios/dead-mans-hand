@@ -126,6 +126,7 @@ body.touch.cover #cover{display:flex} body.touch #cross{display:none}
   <i style="--i:url(../assets/ui/bullets.svg)"></i><div><b>The Duel</b><span>Shoot when you see Draw! Fire too soon and you lose a star.</span></div>
 </div></div></div><button class="btn" data-back data-first>Back</button></div>
 <div id="news" class="scr sheet"><div class="pp"><h2>What's New</h2><div class="scroll">
+  <h4>0.27.4</h4><p>Shot men react, stagger and go down like real people. The fall suits where the shot came from, and the part you hit is knocked back.</p>
   <h4>0.27.3</h4><p>Men on the move carry the pistol ready in both hands, pointing ahead, instead of up beside the face.</p>
   <h4>0.27.2</h4><p>No more blue patches on the men's coats and shirts where the cloth folds over.</p>
   <h4>0.27.1</h4><p>A new title face, Sancreek: solid wanted-poster letters that read faster in a fight.</p>
@@ -265,5 +266,5 @@ body.touch.cover #cover{display:flex} body.touch #cross{display:none}
 </script>
 <script>/* proto/ sits one folder down, so the Showcase links above point two levels up. The chip gets its own pointer (the game hides it) and keeps its press from firing a shot. */(function(){var s=document.createElement('style');s.textContent='#jssBack{cursor:pointer}';document.head.appendChild(s);var t=setInterval(function(){var a=document.getElementById('jssBack');if(!a)return;clearInterval(t);a.addEventListener('pointerdown',function(e){e.stopPropagation()})},200)})();</script>
 <script>/* shown when a file can't be fetched, whether that is the game code itself or something it loads */window.__loadFail=function(){var el=document.getElementById('load');if(!el||el.classList.contains('err'))return;document.body.classList.add('menu');el.classList.add('err');el.innerHTML='<b>The Game Didn\u2019t Load</b><small>Check your connection, then try again.</small><button class="btn r" data-first>Try Again</button>';var b=el.querySelector('button');b.onclick=function(){location.reload()};b.focus()}</script>
-<script type="module" src="main.js?v=0.27.3" onerror="__loadFail()"></script>
+<script type="module" src="main.js?v=0.27.4" onerror="__loadFail()"></script>
 </body></html>

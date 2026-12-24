@@ -1,5 +1,13 @@
 # Dead Man's Hand Changelog
 
+## 0.27.4 — 2026-12-24 · Deaths That Look Acted (Test Page)
+- "We need to fix the rag doll deaths, they don't look natural" (Jacob). The recorded fall used to play for 0.13 seconds before he turned into a loose puppet. The physics bodies now follow the whole recorded fall (a powered ragdoll): full hold while he staggers, a light hold on the way down, none once he is flat or something solid is in his way.
+- The shot knocks the part it hits, and that limb stops obeying for a moment, instead of the whole upper body being shoved like a board. Head shots no longer switch every muscle off at once.
+- The falls had their travel over the ground taken out, so the planted foot now holds still and the body moves over it.
+- The fall suits the side the shot came from and whether he was crouched. The standing staggers run quicker, sooner still for a head shot.
+- Some of the recorded actors kick a leg up to a metre high as they land; ours goes slack instead. "Death From The Back" is dropped: he ended hunched up.
+- Blasts, riders and phones (no physics) keep what they had, apart from the better choice of fall.
+
 ## 0.27.3 — 2026-12-24 · Pistols Held Right On The Move (Test Page)
 - "All holding pistol wrong" (Jacob). Standing men aimed properly, but the recorded walks and runs hold the pistol up beside the face. Walking men now carry it in both hands in front of the chest, barrel ahead and about 10 degrees down, coming round to you as they turn your way (`carryGun`).
 - Measured in play, every man: walking, the barrel sat 5 to 15 degrees above level and the hands up to 27 cm apart; now 6 to 10 below level and 13 to 21 cm.

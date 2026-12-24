@@ -23,7 +23,7 @@ import { createPoser, tidySleeves } from '../lib/jss-pose.js';
 import { createNav } from '../lib/jss-nav.js';
 import { computeBoundsTree, acceleratedRaycast } from '../lib/three-mesh-bvh/three-mesh-bvh.js';
 
-const VERSION = '0.27.3';
+const VERSION = '0.27.4';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -1505,8 +1505,8 @@ function updateEnemy(e, dt) {
       break;
   }
   /* his recorded fall plays for a beat so the hit reads, then his own weight takes over (a blast throws him at once) */
-  if (e.ragIn && !e.rag && e.state === 'dead') { if (e.ragIn.blast || e.t > 0.13) { if (e.horse) e.horse.loose = e.horse.loose || 0.001; RAG.start(e, e.ragIn); e.ragIn = null; e.horse = null; } else RAG.track(e, dt); }
-  if (e.rag) { RAG.pose(e); if (e.rag.done && e.rag.low && groundV() > 1) e.g.position.x -= groundV() * dt; e.key.visible = false; if (e.ringDead > 0) e.ringDead -= dt; return; }
+  if (e.ragIn && !e.rag && e.state === 'dead') { if (e.ragIn.blast || e.t > (e.ragIn.clip ? 0.03 : 0.13)) { if (e.horse) e.horse.loose = e.horse.loose || 0.001; RAG.start(e, e.ragIn); e.ragIn = null; e.horse = null; } else RAG.track(e, dt); }
+  if (e.rag) { if (e.rag.clip) RAG.follow(e, dt, d => { e.mixer.update(d * ((e.rag.fall || 1) > 0.9 ? e.fallRate || 1 : 1.2)); return e.cur.time / e.cur.getClip().duration; }); RAG.pose(e); if (e.rag.done && e.rag.low && groundV() > 1) e.g.position.x -= groundV() * dt; e.key.visible = false; if (e.ringDead > 0) e.ringDead -= dt; return; }
   if (e.push) { e.g.position.addScaledVector(e.push, dt); e.push.multiplyScalar(Math.max(0, 1 - dt * 2.2)); }
   giveRoom(e, dt); e.mixer.update(dt); applyFlinch(e, dt); if (e.horse) rideMan(e, dt);
   if (e.ringDead > 0) e.ringDead -= dt;
@@ -1689,6 +1689,13 @@ function reload() {
 }
 const ray = new THREE.Raycaster(), _ndc = new THREE.Vector2(); ray.layers.enable(1);
 function aimRay(sx, sy) { _ndc.set(sx / innerWidth * 2 - 1, -(sy / innerHeight) * 2 + 1); camera.updateMatrixWorld(); ray.setFromCamera(_ndc, camera); return ray.ray; }
+/* 0.27.4 the recorded fall to suit the shot: which side it came from and whether he was standing. FALLS holds how long he stays up in each one; the staggers are run a little quicker so he is on his way down inside a second, sooner for a head shot */
+const FALLS = { 'R Death From Front Headshot': 1.0, 'R Death From The Front': 1.1, 'R Standing React Death Backward': 1.6, 'R Standing React Death Left': 1.1, 'R Standing React Death Right': 1.2, 'R Death From Right': 1.0, 'R Death From Back Headshot': 0.9, 'R Standing React Death Forward': 0.9 };
+function playFall(e, head, dir) {
+  const y = e.g.rotation.y, front = -(dir.x * Math.sin(y) + dir.z * Math.cos(y)), left = -(dir.x * Math.cos(y) - dir.z * Math.sin(y)), low = !e.horse && e.bones.Hips.getWorldPosition(new THREE.Vector3()).y - (e.gy || 0) < 0.68;
+  const n = low ? 'R Death Crouching Headshot Front' : front < -0.5 ? (head ? 'R Death From Back Headshot' : pick(['R Death From Back Headshot', 'R Standing React Death Forward'])) : left > 0.75 ? 'R Standing React Death Right' : left < -0.75 ? pick(['R Death From Right', 'R Standing React Death Left']) : head ? 'R Death From Front Headshot' : pick(['R Death From The Front', 'R Standing React Death Backward', 'R Standing React Death Left', 'R Standing React Death Right']);
+  const a = play(e, n, { fade: low ? 0.16 : 0.08, once: true }); if (!a) return false; if (low) a.time = 1.1; e.fallRate = low ? 1 : Math.max(1, Math.min(1.8, FALLS[n] / (head ? 0.5 : 0.8))); return true;
+}
 function shoot(sx, sy) {
   if (game.stop > 0 || game.results) return;
   if (COVER && player.cover > 0.35) return;
@@ -1855,8 +1862,8 @@ function hitEnemy(e, zone, p, sx, sy, blast) {
   if (zone === 'leg' && game.weapon === 'revolver') { e.hits++; e.state = 'react'; e.t = 0; e.ring = 0; play(e, 'R Standing React Large From Front', { fade: 0.06, once: true }); blood(p, dir, 0.6); scorePts(150, sx, sy); if (e.hits < 2) return; }
   e.alive = false; e.state = 'dead'; e.ring = 0;
   const head = zone === 'head' || zone === 'hat'; if (head) { game.stats.heads++; dealCard(); }
-  play(e, head ? pick(['R Death From Front Headshot', 'R Standing React Death Backward']) : pick(['R Death From The Front', 'R Standing React Death Backward', 'R Standing React Death Left', 'R Standing React Death Right']), { fade: 0.06, once: true });
-  e.ragIn = RAG ? { dir: dir.clone(), point: p.clone(), force: (GUNS[game.weapon] && game.weapon === 'shotgun' ? 2.1 : game.weapon === 'rifle' ? 1.35 : 1) * (head ? 0.85 : 1), tone: head ? 0 : 1, blast } : null;
+  const fell = playFall(e, head, dir);
+  e.ragIn = RAG ? { dir: dir.clone(), point: p.clone(), force: (GUNS[game.weapon] && game.weapon === 'shotgun' ? 2.1 : game.weapon === 'rifle' ? 1.35 : 1) * (head ? 0.85 : 1), tone: head ? 0 : 1, blast, clip: fell && !blast && !e.horse } : null;
   if (blast && !RAG) { e.vy = 4.2; e.push = dir.clone().setY(0).normalize().multiplyScalar(3); }   /* no physics on phones: thrown up and back on his recorded fall */
   blood(p, dir, head ? 1.2 : 1); sfx('wood', 0.25, 0.7);
   scorePts(SCORE[zone], sx, sy, head ? 'Headshot' : '', head ? 'j' : '');
