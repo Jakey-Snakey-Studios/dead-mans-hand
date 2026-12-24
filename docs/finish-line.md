@@ -53,7 +53,7 @@ Not judged yet: how it feels with a mouse or a light gun, the sound mix by ear, 
 
 Each step ships to the test page, gets watched in motion, then waits for Jacob's word before it goes live.
 
-1. **0.21 Bodies.** (Ragdolls done in 0.21.0; hats next.) Physics ragdoll on death with Rapier (Apache 2.0, bundled), blended from the recorded death; wounds that stay on the body; hats as real props that fly off.
+1. **0.21 Bodies.** (Ragdolls done in 0.21.0. Hats wait on real hair for all six men, made in Blender; the flying code is on branch claude/flying-hats.) Physics ragdoll on death with Rapier (Apache 2.0, bundled), blended from the recorded death; wounds that stay on the body; hats as real props that fly off.
 2. **0.22 Dead Eye.** Automatic, no extra button: a run of head shots and disarms fills it, time slows, every man is marked, the shots land.
 3. **0.23 Bosses And The Duel.** One boss per stage with a weak point, and a one-trigger quick-draw duel to end the game.
 4. **0.24 Atmosphere.** Fog banks, light shafts, dust and coal smoke lit by the lamps, wind in cloth, a distant storm over the train.
