@@ -19,7 +19,7 @@ import { createRagdolls } from '../lib/jss-ragdoll.js';
 import { createFx } from '../lib/jss-fx.js';
 import { computeBoundsTree, acceleratedRaycast } from '../lib/three-mesh-bvh/three-mesh-bvh.js';
 
-const VERSION = '0.23.0';
+const VERSION = '0.24.0';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -249,7 +249,7 @@ const AC = new (window.AudioContext || window.webkitAudioContext)();
 const master = AC.createGain(); master.gain.value = MUTE || !SET.sound ? 0 : 0.9; master.connect(AC.destination);
 const duckF = AC.createBiquadFilter(); duckF.type = 'lowpass'; duckF.frequency.value = 20000; duckF.connect(master);
 const bufs = {};
-const sfxFiles = ['bp1', 'bp2', 'bp3', 'bp4', 'rev_close1', 'rev_close2', 'rev_far1', 'rev_far2', 'rev_far3', 'cyl', 'sa_cock', 'click1', 'click2', 'ricochet1', 'ricochet2', 'ricochet3', 'whiz1', 'whiz2', 'wood', 'metal1', 'metal2', 'glass1', 'creak1', 'creak2', 'shells1', 'marlin1', 'marlin2', 'marlin3', 'lever1', 'lever_cyc', 'dynamite', 'paper', 'train_run', 'train_in', 'train_go', 'train_stop', 'train_couple', 'gallop', 'whinny1', 'whinny2', 'shot_close1', 'shot_close2', 'shot_close3', 'shot_punch1', 'shot_punch2'];
+const sfxFiles = ['bp1', 'bp2', 'bp3', 'bp4', 'rev_close1', 'rev_close2', 'rev_far1', 'rev_far2', 'rev_far3', 'cyl', 'sa_cock', 'click1', 'click2', 'ricochet1', 'ricochet2', 'ricochet3', 'whiz1', 'whiz2', 'wood', 'metal1', 'metal2', 'glass1', 'creak1', 'creak2', 'shells1', 'marlin1', 'marlin2', 'marlin3', 'lever1', 'lever_cyc', 'dynamite', 'paper', 'train_run', 'train_in', 'train_go', 'train_stop', 'train_couple', 'gallop', 'whinny1', 'whinny2', 'shot_close1', 'shot_close2', 'shot_close3', 'shot_punch1', 'shot_punch2', 'wind'];
 function loadSfx() { return Promise.all(sfxFiles.map(n => retry(() => fetch(`${A}sfx/${n}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status)))).then(b => AC.decodeAudioData(b)).then(d => { bufs[n] = d; }).catch(() => {}))); }
 function sfx(n, vol = 1, rate = 1, dry = false) {
   const b = bufs[n]; if (!b || MUTE) return;
@@ -609,7 +609,7 @@ function buildBank() {
     /* the locking bolts round the rim, seen when it swings open */
     for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, b = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.24, 10), brassM); b.rotation.z = a - Math.PI / 2; b.position.set(Math.cos(a) * (VR + 0.06), Math.sin(a) * (VR + 0.06), -0.06); d.add(b); }
     const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.05, 24), brassM); dial.rotation.x = Math.PI / 2; dial.position.set(0, 0.72, 0.21); d.add(dial);
-    for (const y of [0.75, -0.75]) { const hg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.42, 12), steelM); hg.position.set(VR + 0.05, y, -0.05); piv.add(hg); }
+    for (const y of [0.75, -0.75]) { const hg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.42, 12), steelM); hg.position.set(0.06, y, -0.05);   /* 0.24.0: on the hinge line; they used to hang in the air a door's width away */ piv.add(hg); }
     scene.add(piv); vault.piv = piv; piv.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; solids.push(o); } }); }
   /* the strongroom: stone, an iron gate across the back with the safe and the gold behind it */
   wall('z', -sx, zs, zv, [], hs, stoneM, stoneM); wall('z', sx, zs, zv, [], hs, stoneM, stoneM); wall('x', zs, -sx, sx, [], hs, stoneM, stoneM);
@@ -709,7 +709,7 @@ const BANK_AREAS = [
     ] }),
   bankArea({ name: 'The Vault', pos: [0.2, 1.64, -10.2], look: [0, 1.4, -17], drift: [-0.2, 1.64, -10.0], driftT: 10, blow: true,
     rail: [[2.8, 1.64, -8.2], [1.6, 1.64, -9.3], [0.2, 1.64, -10.2]], lookRail: [[-0.6, 1.3, -14.0], [0, 1.45, -14.5], [0, 1.4, -17]], railTime: 1.4,
-    key: [0.4, 3.4, -11.6], fillAt: [0, 2.6, -17.2], fillI: 9,
+    key: [0.6, 3.8, -11.2], keyI: 22, fillAt: [0, 2.6, -17.2], fillI: 9,
     wave: [
       { file: 'deputy', at: 1.5, enter: 'step', from: [2.7, -16.6], path: [[0.5, -15.9]], to: [0.3, -15.2] },   /* out of the smoke, through the round doorway */
       { file: 'outlaw', at: 2.2, enter: 'rise', from: [1.5, -18.85] },   /* behind the gold crates in the strongroom */
@@ -746,8 +746,8 @@ function buildSkies() {
       vec3 base=textureLod(t,vec2(u,.06),4.).rgb*tint*gain;
       if(d.y<hz)c=mix(base*.62,c,.12);if(d.y<h2)c=mix(base*.34,c,.05);
       gl_FragColor=vec4(c,1.);}` }); };
-  SKY.night = { m: mat('sky_night', 0.455, 0.42, 0xa6bbea), fog: 0x1d2b44, den: 0.0115, env: 1.0 };
-  SKY.dawn = { m: mat('sky_dawn', -0.35, 0.95, 0xffd2b4), fog: 0xa8805f, den: 0.0135, env: 0.8 };
+  SKY.night = { m: mat('sky_night', 0.455, 0.42, 0xa6bbea), fog: 0x1d2b44, den: 0.018, env: 1.0 };
+  SKY.dawn = { m: mat('sky_dawn', -0.35, 0.95, 0xffd2b4), fog: 0xa8805f, den: 0.019, env: 0.8 };
   SKY.warm = scene.environment;
   const geo = new THREE.SphereGeometry(74, 48, 24);
   SKY.town = new THREE.Mesh(geo, SKY.night.m); SKY.town.position.set(0, 0, -8); SKY.train = new THREE.Mesh(geo, SKY.night.m); SKY.train.position.set(TX, 0, TZ - 8); SKY.train.renderOrder = SKY.town.renderOrder = -1;
@@ -1004,6 +1004,7 @@ function loopSfx(n, vol) {
   if (vol > 0.01 && AC.currentTime > L.next - 1.6) { const s = AC.createBufferSource(), e = AC.createGain(), t0 = Math.max(AC.currentTime, L.next - 1.5), D = b.duration; s.buffer = b; s.connect(e); e.connect(L.g); e.gain.setValueAtTime(0, t0); e.gain.linearRampToValueAtTime(1, t0 + 1.5); e.gain.setValueAtTime(1, t0 + D - 1.5); e.gain.linearRampToValueAtTime(0, t0 + D); s.start(t0); L.next = t0 + D; }
 }
 function trainSound(a) {
+  { const out = a && !game.results && !(a.inside || !a.train && (game.area < 2 || game.area > 4)); loopSfx('wind', out ? a.duel ? 0.3 : 0.16 : 0); }   /* 0.24.0 recorded wind outdoors, a little stronger at the duel */
   const m = a && a.train && !game.results ? trainFx.v / TRAIN_V : 0, near = trainFx.horses.some(h => h.g.visible && h.man && h.man.alive);
   loopSfx('train_run', m * (a.inside ? 0.25 : 0.75)); loopSfx('train_in', a.inside ? m * 0.9 : 0); loopSfx('gallop', near ? 0.7 : 0);
 }
@@ -1185,11 +1186,11 @@ const AREAS = [
       { file: 'outlaw', at: 0.6, enter: 'doors', from: [0.6, -30.2], to: [0.6, -28.6] },
       { file: 'pinkerton', at: 1.4, enter: 'rise', from: [-3.4, -28.1] },
       { file: 'deputy', at: 2.4, enter: 'step', from: [5.8, -31.0], to: [4.2, -28.6] },   /* out of the alley between the bank and the jail */
-      { file: 'sheriff', at: 4.2, enter: 'doors', from: [0.6, -30.2], to: [1.0, -28.2], throwAfter: true },   /* 0.16.0: out of the bank door with a lit stick */
+      { file: 'sheriff', at: 4.2, enter: 'doors', from: [0.6, -30.2], to: [1.0, -29.0], throwAfter: true },   /* 0.16.0: out of the bank door with a lit stick */
       { file: 'pinkerton', at: 6.2, enter: 'doors', from: [0.6, -30.2], to: [-0.1, -27.7] },
       { file: 'young_outlaw', at: 3.2, enter: 'step', from: [-7.5, -27.4], to: [-2.6, -28.3] },   /* 0.16.0: runs in off the street from the left (the alley start was in plain view) */
       { file: 'pinkerton_heavy', at: 7.4, enter: 'doors', from: [0.6, -30.2], to: [1.2, -28.75] },   /* porch stops kept in the clear lane between the benches and rails (Jacob: clipping) */
-      { file: 'crime_boss', at: 0, boss: 12, enter: 'doors', from: [0.6, -30.2], path: [[0.6, -29.3]], to: [0.5, -28.6], spots: [[1.5, -28.5], [-0.4, -28.4], [0.6, -28.7]] },
+      { file: 'crime_boss', at: 0, boss: 12, enter: 'doors', from: [0.6, -30.2], path: [[0.6, -29.3]], to: [0.5, -28.6], spots: [[1.15, -28.6], [0.0, -28.6], [0.6, -28.8]] },
       { file: 'outlaw', at: 0, with: 4, enter: 'step', from: [-7.5, -27.4], to: [-3.6, -27.0] },
       { file: 'deputy', at: 0, with: 8, enter: 'step', from: [5.8, -31.0], to: [4.2, -28.6] },
     ] },
@@ -1429,7 +1430,8 @@ function updateEnemy(e, dt) {
 const DUEL = [1.15, 0.95, 0.8];   /* his draw in each round, in seconds (Easy is slower) */
 function bossUp(e) { const w = e.w; e.hp = e.hpMax = w.boss || w.duel; e.since = 0; e.spot = 0; e.dodge = false; hud.boss(e); if (w.boss) { sfx('creak1', 1, 0.5); popup(innerWidth / 2, innerHeight * 0.4, CAST[e.file], 'j'); } }
 /* the ground between you and him is bare: anything standing there goes under until the next game */
-function clearLane(e) { const F = trainFx, a = V(AREAS[game.area].pos), b = e.g.position, c = new THREE.Vector3(), bb = new THREE.Box3(), L = new THREE.Line3(a.clone().setY(0), b.clone().setY(0)), q = new THREE.Vector3(); F.sunk = F.sunk || [];
+function clearLane(e) { for (const o of men) if (o !== e && o.g.visible) { if (o.rag) RAG.free(o); o.state = 'off'; o.alive = false; o.g.visible = false; if (o.gun.parent === scene) o.gun.visible = false; }
+  const F = trainFx, a = V(AREAS[game.area].pos), b = e.g.position, c = new THREE.Vector3(), bb = new THREE.Box3(), L = new THREE.Line3(a.clone().setY(0), b.clone().setY(0)), q = new THREE.Vector3(); F.sunk = F.sunk || [];
   for (const o of F.world) { if (!o.p.visible) continue; bb.setFromObject(o.p); if (bb.isEmpty() || bb.max.x - bb.min.x > 7) continue; bb.getCenter(c).setY(0); L.closestPointToPoint(c, true, q); if (q.distanceTo(c) < 1.3 + (bb.max.x - bb.min.x) / 2) { o.p.position.y -= 60; o.p.updateMatrixWorld(true); F.sunk.push(o.p); } } }
 function bossDash(e) { const S = e.w.spots; e.dodge = false; if (!S) return; e.to = S[e.spot++ % S.length]; e.dash = true; e.state = 'walk'; e.t = 0; e.ring = 0; play(e, 'R Pistol Run', { fade: 0.15 }); }
 /* true while he is still standing */
@@ -1518,7 +1520,8 @@ function fireball(p, s, life, delay = 0) {
 function explode(p, atUs) {
   sfx('dynamite', 1, 1, true); shake(atUs ? 0.45 : 0.3); hitStop(0.06); const q = p.clone(); if (q.y < 0.5) q.y = 0.5;
   if (!FXS) { const f0 = new THREE.Sprite(glowMat(0xffe6b8)); f0.position.copy(q); addFx(f0, 0.14, (f, k) => { f0.scale.setScalar(2.5 + k * 3); f0.material.opacity = 1 - k; }); }
-  if (FXS) { fxGY = floorAt(q); FXS.explosion(q.x, q.y, q.z, 0.8, { smoke: 0.8, drift: trainFx.riding && trainFx.v > 1 ? { x: -trainFx.v * 0.9 / FXRATE, z: 0 } : null }); fxGY = -1e6; }   /* a blast beside the moving train is left behind with the desert */
+  if (FXS) { fxGY = floorAt(q); const near = clamp((q.distanceTo(camera.position) - 1.5) / 6, 0.3, 1);   /* 0.24.0: a blast right in front of you is drawn smaller, so it never whites out the screen */
+    FXS.explosion(q.x, q.y, q.z, 0.8 * near, { smoke: 0.8 * near, drift: trainFx.riding && trainFx.v > 1 ? { x: -trainFx.v * 0.9 / FXRATE, z: 0 } : null }); fxGY = -1e6; }   /* a blast beside the moving train is left behind with the desert */
   else {
   fireball(q, 3.4, 0.85); fireball(q.clone().add(new THREE.Vector3(rnd(-0.8, 0.8), rnd(0.1, 0.5), rnd(-0.4, 0.4))), 2.2, 0.7, 0.07); fireball(q.clone().add(new THREE.Vector3(rnd(-0.7, 0.7), rnd(0.3, 0.8), rnd(-0.4, 0.4))), 1.8, 0.65, 0.16);
   for (let i = 0; i < 9; i++) { const sp = sprite('kx_smoke', 0x2a2522, THREE.NormalBlending, 0); sp.position.copy(q); sp.material.rotation = Math.random() * 6; const v = new THREE.Vector3(rnd(-1.5, 1.5), rnd(0.7, 2.3), rnd(-1.2, 1.2)), s0 = rnd(1.0, 1.9); addFx(sp, rnd(1.6, 2.8), (f, k, dt) => { sp.position.addScaledVector(v, dt); v.multiplyScalar(1 - dt * 1.3); sp.scale.setScalar(s0 * (0.6 + k * 1.7)); sp.material.opacity = 0.62 * Math.min(1, k * 9) * (1 - k); }); }
@@ -1526,7 +1529,7 @@ function explode(p, atUs) {
   }
   for (let i = 0; i < 26; i++) { const sp = new THREE.Sprite(glowMat(0xffa040)); sp.position.copy(q); const v = new THREE.Vector3(rnd(-6, 6), rnd(1, 8), rnd(-6, 6)), z = rnd(0.04, 0.1); addFx(sp, rnd(0.6, 1.5), (f, k, dt) => { v.y -= 9 * dt; v.multiplyScalar(1 - dt * 0.8); sp.position.addScaledVector(v, dt); sp.scale.setScalar(z * (1 - k * 0.6)); sp.material.opacity = 1 - k * k; }); }
   if (!FXS) dust(q, 1.6);
-  const L = flashPool[flashI++ % flashPool.length]; L.position.copy(q); L.userData.t = 0.28; L.userData.k = 3;
+  const L = flashPool[flashI++ % flashPool.length]; L.position.copy(q); L.userData.t = 0.28; L.userData.k = 3; L.decay = 2;
   splinters(q, new THREE.Vector3(0, 1, 0), 26, chipM, 0.05);
   if (atUs) { if (COVER && player.cover > 0.5) { sfx('wood', 0.9); return; } if (player.invuln <= 0) hurtPlayer('Boom!'); }
 }
@@ -1702,9 +1705,9 @@ function juggleHit(e, zone, p, sx, sy) {
 let RAG = null;
 function hitEnemy(e, zone, p, sx, sy, blast) {
   const dir = p.clone().sub(camera.position).normalize();
-  if (e.hostile) flinch(e, dir, zone === 'head' ? 0.55 : zone === 'gun' ? 0.2 : 0.4);
+  if (e.hostile && !e.w.boss) flinch(e, dir, zone === 'head' ? 0.55 : zone === 'gun' ? 0.2 : 0.4);
   if (e.w.duel) { if (!duelHit(e, p, dir, sx, sy)) return; zone = 'head'; }
-  if (e.w.boss) { flinch(e, dir, 0.2); impactHit(p, zone === 'head' || zone === 'hat', dir); bossHit(e, zone, p, dir, sx, sy, blast); return; }
+  if (e.w.boss) { flinch(e, dir, 0.12); impactHit(p, zone === 'head' || zone === 'hat', dir); bossHit(e, zone, p, dir, sx, sy, blast); return; }
   impactHit(zone === 'gun' ? e.gun.getWorldPosition(new THREE.Vector3()) : p, zone === 'head' || zone === 'hat', dir); if (e.hostile) e.ringDead = 0.3;
   if (!e.hostile) {
     // a townsperson: never shoot townsfolk
@@ -1741,7 +1744,7 @@ function hitEnemy(e, zone, p, sx, sy, blast) {
    The fifth card completes the hand, and the next time two or more armed men are in view, time slows by itself: every man is marked,
    rounds are free, and a shot near a marked man finds him. It ends after EYE.time seconds, or when nobody in view is left standing. */
 const EYE = { time: 3.4, slow: 0.2, near: 0.085, cards: 5 };
-function dealCard() { if (game.eyeT > 0 || game.eye >= EYE.cards) return; game.eye++; hud.hand(); if (game.eye === EYE.cards) { sfx('sa_cock', 0.8, 0.8); popup(innerWidth / 2, innerHeight * 0.3, "Dead Man's Hand", 'j'); } else sfx('paper', 0.3, 1.8); }
+function dealCard() { if (game.eyeT > 0 || game.eye >= EYE.cards) return; game.eye++; hud.hand(); if (game.eye === EYE.cards) { sfx('sa_cock', 0.8, 0.8); popup(innerWidth / 2, innerHeight * 0.86, "Dead Man's Hand", 'j'); } else sfx('paper', 0.3, 1.8); }
 const _ep = new THREE.Vector3();
 function eyeMen() { return men.filter(e => { if (!e.alive || !e.hostile || !e.armed || !e.g.visible || e.area !== game.area || !/aim|settle|recover|react|walk|rise|throwing|ride|leap/.test(e.state)) return false; e.bones.Spine02.getWorldPosition(_ep).project(camera); return _ep.z < 1 && Math.abs(_ep.x) < 0.95 && Math.abs(_ep.y) < 0.95; }); }
 /* can a bullet reach him from here? */
@@ -1787,7 +1790,20 @@ function floorAt(p) { _fxRay.set(new THREE.Vector3(p.x, p.y + 0.1, p.z), new THR
 function fxTint(inside, dawn) { const c = inside ? [0.62, 0.5, 0.4] : dawn ? [0.8, 0.64, 0.54] : [0.42, 0.34, 0.32]; for (let i = 0; i < 3; i++) FXT[i] = c[i]; }
 function stepFx(dt) {
   for (const l of lampLights) { if (l.dead) { if (l.fl) { l.fl.stop(); l.fl = null; } continue; } if (!l.fl) l.fl = FXS.flame(0, 0, 0, 0.13); l.s.getWorldPosition(_lp); l.fl.move(_lp.x, _lp.y - 0.05, _lp.z); }
+  weather(dt);
   FXS.step(dt * FXRATE, camera);
+}
+/* 0.24.0 weather: ground mist and blown dust on the wind outdoors, a low haze of lamp and gun smoke indoors. Thin, low and mostly past the men, so nobody hides in it. */
+const AIR = { area: -1, t: 0 };
+function airOf(A) { if (!A) return null; if (A.train && A.moving) return null; if (A.inside || !A.train && (game.area < 2 || game.area > 4)) return { n: 6, d: [4, 10], r: 5, y: [2.3, 3.1], s: [3, 4.5], a: 0.075, w: 0.1, life: 14, c: 1.5, sheet: 'cloud', gy: -1e6 };
+  return A.brake ? { n: 16, d: [9, 26], r: 15, y: [0.8, 2], s: [5, 9], a: 0.36, w: 1.6, life: 8, col: [0.95, 0.66, 0.44], sheet: 'cloud', gy: 0 } : { n: 11, d: [8, 22], r: 13, y: [0.4, 1.3], s: [4.5, 8], a: 0.5, w: 0.55, life: 12, col: [0.42, 0.5, 0.68], sheet: 'cloud', gy: -0.6 }; }
+const _wf = new THREE.Vector3(), _wr = new THREE.Vector3();
+function airPuff(K, age) { camera.getWorldDirection(_wf).setY(0).normalize(); _wr.set(-_wf.z, 0, _wf.x); const d = rnd(...K.d), r = rnd(-K.r, K.r) - (age ? 0 : K.w * 2), s = rnd(...K.s), C = K.col || FXT.map(v => v * K.c);
+  const q = FXS.sheets[K.sheet].add({ x: camera.position.x + _wf.x * d + _wr.x * r, y: rnd(...K.y), z: camera.position.z + _wf.z * d + _wr.z * r, wx: _wr.x * K.w / FXRATE, wz: _wr.z * K.w / FXRATE, vr: rnd(-0.03, 0.03), life: K.life * FXRATE * rnd(0.8, 1.2), s0: s, s1: s * 1.35, c: C, a0: Math.min(1, K.a * +(Q.get('air') || 1)), a1: 0, fade: 0.35, gy: K.gy ?? 0 }); if (age && q) q.t = q.life * Math.random() * 0.8; }
+function weather(dt) {
+  if (Q.has('noair')) return; const K = airOf(AREAS[game.area]); if (!K || game.cut && game.cut.phase === 'out') return;
+  if (AIR.area !== game.area) { AIR.area = game.area; AIR.t = 0; for (let i = 0; i < K.n; i++) airPuff(K, true); }
+  if ((AIR.t -= dt) <= 0) { AIR.t = K.life / K.n; airPuff(K, false); }
 }
 const _lp = new THREE.Vector3();
 function addFx(o, life, up) { scene.add(o); fx.push({ o, t: 0, life, up }); }
@@ -1797,7 +1813,7 @@ const flashPool = [0].map(() => { const L = new THREE.PointLight(0xffb060, 0, 7,
 let flashI = 0;
 function muzzleFlash(p, s, d) {
   if (FXS) {   /* 0.22.0: the shared flash won side by side: a hot burst toward you, where ours was a flat pale tongue */
-    const L = flashPool[flashI++ % flashPool.length]; L.position.copy(p); L.userData.t = 0.07; L.userData.k = 1; FXS.muzzle(p.x, p.y, p.z, d || { x: 0, y: 0, z: 1 }, s * 0.8); return; }
+    const L = flashPool[flashI++ % flashPool.length]; L.position.copy(p); if (d) L.position.addScaledVector(d, 0.5); L.position.y += 0.1; L.userData.t = 0.07; L.userData.k = 0.17; L.decay = 1; /* ahead of the gun, weaker but falling off slowly: at the muzzle it burned the shooter's sleeves white */ FXS.muzzle(p.x, p.y, p.z, d || { x: 0, y: 0, z: 1 }, s * 0.8); return; }
   const sp = sprite('muzzle_04', 0xffd29a, THREE.AdditiveBlending); sp.position.copy(p); sp.scale.setScalar(s); sp.material.rotation = Math.random() * 6;
   addFx(sp, 0.07, (f, k) => { sp.material.opacity = 1 - k; });
   const L = flashPool[flashI++ % flashPool.length]; L.position.copy(p); L.userData.t = 0.07; L.userData.k = 1;
@@ -1817,7 +1833,8 @@ function dust(p, s) {
     addFx(sp, life, (f, k, dt) => { sp.position.addScaledVector(v, dt); sp.scale.setScalar(s * (0.4 + k)); sp.material.opacity = 0.5 * (1 - k); });
   }
 }
-const chipGeo = new THREE.BoxGeometry(1, 1, 1), chipM = new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 0.8 });
+/* 0.24.0 splinters: long, pointed at both ends, in real timber (they were plain boxes) */
+const chipGeo = new THREE.CylinderGeometry(0.06, 0.5, 1, 4, 1).rotateX(Math.PI / 2), chipM = new THREE.MeshStandardMaterial({ color: 0xb08a66, roughness: 0.85, map: (() => { const t = texL.load(`${A}tex/planks_col.webp`); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(0.25, 0.5); return t; })() });
 /* thin three-cornered flakes for glass and clay (the wood chips are splinter-shaped boxes) */
 const flakeGeo = (() => { const g = new THREE.CylinderGeometry(0.5, 0.5, 0.12, 3, 1); g.rotateX(Math.PI / 2); return g; })();
 function splinters(p, n, count, mat = chipM, size = 0.03) {
@@ -1825,7 +1842,7 @@ function splinters(p, n, count, mat = chipM, size = 0.03) {
   for (let i = 0; i < count; i++) {
     const m = new THREE.Mesh(flake ? flakeGeo : chipGeo, mat); if (flake) m.scale.set(size * rnd(0.5, 1.3), size * rnd(0.6, 1.9), size); else m.scale.set(size * rnd(0.4, 1.2), size * rnd(0.3, 0.6), size * rnd(1.5, 4)); m.position.copy(p); m.castShadow = false;
     const v = n.clone().multiplyScalar(rnd(1.5, 4)).add(new THREE.Vector3(rnd(-1.6, 1.6), rnd(0.5, 2.6), rnd(-1.4, 1.4))); const w = new THREE.Vector3(rnd(-20, 20), rnd(-20, 20), rnd(-20, 20));
-    addFx(m, rnd(0.9, 1.6), (f, k, dt) => { v.y -= 9.8 * dt; m.position.addScaledVector(v, dt); if (m.position.y < 0.01) { m.position.y = 0.01; v.set(v.x * 0.3, -v.y * 0.2, v.z * 0.3); w.multiplyScalar(0.5); } m.rotation.x += w.x * dt; m.rotation.y += w.y * dt; m.rotation.z += w.z * dt; });
+    addFx(m, rnd(0.9, 1.6), (f, k, dt) => { v.y -= 9.8 * dt; m.position.addScaledVector(v, dt); m.visible = m.position.distanceToSquared(camera.position) > 4;   /* never a slab across the lens */ if (m.position.y < 0.01) { m.position.y = 0.01; v.set(v.x * 0.3, -v.y * 0.2, v.z * 0.3); w.multiplyScalar(0.5); } m.rotation.x += w.x * dt; m.rotation.y += w.y * dt; m.rotation.z += w.z * dt; });
   }
 }
 function sparks(p, n) {
@@ -2308,7 +2325,7 @@ async function boot() {
   { const bb = new THREE.Box3(), cc = new THREE.Vector3(), own = new Set([...men.map(e => e.g), ...trainFx.horses.map(h => h.g), SKY.town, SKY.train]);
     for (const o of [...scene.children]) { if (o.isLight || o.isCamera || own.has(o) || !(o.isMesh || o.isGroup || o.isSprite) || o.target) continue; bb.setFromObject(o); if (bb.isEmpty()) continue; bb.getCenter(cc); if (Math.abs(cc.x - BX) < 11 && cc.z > -26 && cc.z < 8) BANKSET.add(o); }
     scene.add(BANKSET); placeMoon(game.area); }
-  for (const f of fx) scene.remove(f.o); fx.length = 0; if (FXS) FXS.clear();
+  for (const f of fx) scene.remove(f.o); fx.length = 0; if (FXS) FXS.clear(); AIR.area = -1;
   men.forEach(e => { e.g.visible = false; }); resetTrain();
   renderer.shadowMap.needsUpdate = true;   /* draw the room's shadows once, now that it is all placed */
   /* ...and do it NOW, behind the loading screen: on the first frame of the fight it compiled 4 shadow shaders and cost a 35 ms stutter */

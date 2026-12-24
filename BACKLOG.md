@@ -19,7 +19,8 @@ Polish means (Jacob, Dec 12 15:52): check textures for breaks and lighting; chec
 - [ ] Hats that fly off as real props. Tried 24 Dec on branch claude/flying-hats: the hats fly well, but the models have no head under the hat and a made-up one looks like a swimming cap. Needs real hair for all six men, modelled in Blender. Not on the test page.
 - [x] 0.23.0 The Boss and The Duel (test page, Dec 24, 2026). Working names
 - [x] 0.22.0 Dead Eye, automatic (test page, Dec 24, 2026). Working name
-- [ ] 0.24 Atmosphere
+- [ ] 0.24.0 Weather: built and tested on branch claude/atmosphere; goes to the test page once Jacob has played 0.23.0 (Dec 24, 2026). Working name
+- [ ] Light shafts, wind in cloth and a storm over the train (left out of 0.24.0)
 - [x] 0.19.0 UI and menu design pass on the test page — Dec 23, 2026
 - [x] Jacob signed off 0.19.0 and it went live — Dec 23, 2026
 - [ ] Controller support for the light-gun game (menus and play): it has none yet — Dec 23, 2026

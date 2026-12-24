@@ -1,5 +1,12 @@
 # Dead Man's Hand Changelog
 
+## 0.24.0 — 2026-12-24 · Weather (Branch claude/atmosphere, Not On The Test Page Yet)
+Working name. The fourth step of the road to 1.0. Waits for Jacob to play 0.23.0 first.
+- **Weather on PC.** Blue ground mist in the town and at the water stop, blown dust at the engine and in the duel, thin smoke under the ceilings indoors, thicker distance haze outdoors, and a recorded wind. None while the train moves. `?noair` turns it off, `?air=2` doubles it.
+- **Fixes from watching every stop of 0.23.0:** the vault door hangs on its hinges; blasts close to the camera no longer white out the screen; splinters are real planks and never fill the view; the boss flinches once, not twice; no thrower's arm across the screen at the bank; Reload and Dead Man's Hand sit clear of the men; no old body in the duel.
+- **Muzzle flash light** no longer burns the shooter's white sleeves, and the vault lamp is softer.
+- `lib/jss-fx.js` 0.4.0.
+
 ## 0.23.0 — 2026-12-24 · The Boss (Test Page)
 Working name. The third step of the road to 1.0.
 - **One villain for the whole game.** He comes out when the rest are down at The Bank (12 health) and The Vault (16), with two men behind him. Body 1, head 2, gun hand 2, or 3 while he draws, which also stops his shot; dynamite 3. Every few hits he runs to a new spot. Beaten, he gets away.
