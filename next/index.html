@@ -118,6 +118,7 @@ body.touch.cover #cover{display:flex} body.touch #cross{display:none}
   <i style="--i:url(../assets/ui/cowboy-holster.svg)"></i><div><b>Pickups</b><span>Shoot the glowing gun to take it: Winchester, Coach Gun or Dynamite. The green bottle is a life.</span></div>
 </div></div></div><button class="btn" data-back data-first>Back</button></div>
 <div id="news" class="scr sheet"><div class="pp"><h2>What's New</h2><div class="scroll">
+  <h4>0.24.1</h4><p>Still scenery takes less work to draw, and close-up scuffs on wood and metal look softer.</p>
   <h4>0.24.0</h4><p>Ground mist, blown dust and wind outdoors, a haze of smoke indoors.</p><p>Fixes: close blasts no longer white out the screen, real wooden splinters, the vault door's hinges, and Reload no longer covers the men.</p>
   <h4>0.23.0 The Boss</h4><p>One man is behind it all. Beat him at the bank and in the vault, and he gets away. Shoot his gun hand while he draws to stop his shot.</p><p>Then face him in a duel beside the train. Wait for the word. Too soon costs you a star.</p>
   <h4>0.22.0 Dead Eye</h4><p>Head shots and disarms deal you a card. Fill the hand and time slows by itself: every man is marked, rounds are free, and close shots find them. A hit costs you a card.</p>
@@ -248,5 +249,5 @@ body.touch.cover #cover{display:flex} body.touch #cross{display:none}
 })();
 </script>
 <script>/* proto/ sits one folder down, so the Showcase links above point two levels up. The chip gets its own pointer (the game hides it) and keeps its press from firing a shot. */(function(){var s=document.createElement('style');s.textContent='#jssBack{cursor:pointer}';document.head.appendChild(s);var t=setInterval(function(){var a=document.getElementById('jssBack');if(!a)return;clearInterval(t);a.addEventListener('pointerdown',function(e){e.stopPropagation()})},200)})();</script>
-<script type="module" src="main.js?v=0.24.0"></script>
+<script type="module" src="main.js?v=0.24.1"></script>
 </body></html>

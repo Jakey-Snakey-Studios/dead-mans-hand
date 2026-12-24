@@ -1,5 +1,11 @@
 # Dead Man's Hand Changelog
 
+## 0.24.1 — 2026-12-24 · Lighter Scenery (Test Page)
+- **Still scenery is drawn in batches on PC** (`lib/still.js`): up to 40% fewer draws at the stops measured (608 to 371 in The Lobby). A small gain, up to about 0.4 ms a frame. A piece that gets shot or moves goes back to being drawn on its own. `?nostill` turns it off.
+- **Lights that add nothing to a spot are skipped** when shading it. Same picture.
+- `lib/jss-look.js` 0.6.3: softer close-up scuffs. `lib/jss-fx.js` 0.4.2: no loose side fireballs on small blasts.
+- **Correction to 0.24.0: the lobby blast miss was the test's fault.** By the card's own timer, three blasts there cost about 0.1 ms on a typical frame and at most 0.4 ms, inside the 2 ms limit. The same version measured against itself showed the same gap.
+
 ## 0.24.0 — 2026-12-24 · Weather (Test Page)
 Working name. The fourth step of the road to 1.0.
 - **Weather on PC.** Blue ground mist in the town and at the water stop, blown dust at the engine and in the duel, thin smoke under the ceilings indoors, thicker distance haze outdoors, and a recorded wind. None while the train moves. `?noair` turns it off, `?air=2` doubles it.

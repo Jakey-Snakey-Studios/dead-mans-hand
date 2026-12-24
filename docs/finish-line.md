@@ -78,7 +78,7 @@ The settings live in `next/main.js`; `lib/jss-fx.js` is a copy of the studio fil
 | Where | PC only. Phones and tablets keep the old effects until measured. `?fx=1` and `?fx=0` switch them |
 | Muzzle light | half a meter ahead of the gun, strength 5, decay 1 |
 
-Cost at 1080p, 0.3.0 and 0.4.0 drawn in turn inside one page, worst 5% of frames: lobby, 3 blasts 1.6 and 2.6 ms; Main Street, 3 blasts 1.9 and 1.3 ms; Main Street, 9 blasts 1.2 and 0.9 ms. Repeats of the lobby test (0.3.0, then 0.4.0): at 6 m 1.6/2.6, 2.0/3.3 and 1.2/3.0 ms; at 7 m 2.6/3.2 and 1.8/3.2 ms. So 0.4.0 does cost more there and is over the 2 ms limit; an earlier note here called it noise, which was wrong. This test pauses between frames, so the card slows down and every figure reads high. A repeat with the card's own timer is still to do.
+Cost at 1080p by the card's own timer, three blasts in The Lobby at 6 and 7 m, typical and worst 5%: 0.08 to 0.15 ms and 0.14 to 0.43 ms. 0.3.0 and 0.4.2 cost the same; the copy measured second always reads a little slower, even against itself. Screen cover peaks at 6.7 screens (limit 12). Earlier figures here of 1.6 to 3.3 ms came from a test that paused between frames, which lets the card slow down: do not use that method.
 
 ### Weather
 

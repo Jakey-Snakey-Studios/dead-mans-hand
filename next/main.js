@@ -17,9 +17,10 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createLook } from '../lib/jss-look.js';
 import { createRagdolls } from '../lib/jss-ragdoll.js';
 import { createFx } from '../lib/jss-fx.js';
+import { createStill, keepWear, skipDarkLights } from '../lib/still.js';
 import { computeBoundsTree, acceleratedRaycast } from '../lib/three-mesh-bvh/three-mesh-bvh.js';
 
-const VERSION = '0.24.0';
+const VERSION = '0.24.1';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -129,8 +130,9 @@ composer.addPass(new OutputPass());
 const LOOK = FILM ? createLook({ R: renderer, S: scene, cam: camera, mood: { tone: THREE.ACESFilmicToneMapping, exposure: 1.25, bloom: [0.32, 0.55, 1.0], saturation: 1.04, contrast: 1.05, vignette: 0.24, grain: 0.02,
   ao: { radius: 0.7, strength: 0.8, far: 60 }, wear: { rough: 0.25, dirt: 0.1, size: 1.1, scuff: 0, dent: 0 } } }) : null;
 /* the sky dome travels with the camera: at a fixed spot its far side passed the end of the view and left a black hill */
+const STILL_ON = !!LOOK && !Q.has('nostill'); if (STILL_ON) { keepWear(); skipDarkLights(); } let STILL = null;   /* 0.24.1: still scenery drawn in batches, and no work for lights that do not reach a spot. ?nostill turns both off */
 let lampN = 0;   /* a lamp's shadow is the room drawn six more times: every third frame is plenty for it */
-const drawAll = dt => { if (LIT.keyLive && ++lampN % 3 === 0) LIT.key.shadow.needsUpdate = true;  if (SKY.town) { SKY.town.position.set(camera.position.x, 0, camera.position.z); SKY.train.position.copy(SKY.town.position); } if (LOOK) LOOK.comp.render(dt); else if (POST) composer.render(); else renderer.render(scene, camera); };
+const drawAll = dt => { if (STILL) STILL.step(); if (LIT.keyLive && ++lampN % 3 === 0) LIT.key.shadow.needsUpdate = true;  if (SKY.town) { SKY.town.position.set(camera.position.x, 0, camera.position.z); SKY.train.position.copy(SKY.town.position); } if (LOOK) LOOK.comp.render(dt); else if (POST) composer.render(); else renderer.render(scene, camera); };
 function resize() {
   const w = innerWidth, h = innerHeight;
   renderer.setPixelRatio(DPR); composer.setPixelRatio(DPR); renderer.setSize(w, h, false); composer.setSize(w, h); if (LOOK) { LOOK.comp.setPixelRatio(DPR); LOOK.comp.setSize(w, h); }
@@ -177,7 +179,7 @@ const items = (list, z, y, o = {}) => list.map(([x, n, dz = 0]) => ['set:' + n, 
 // place a model by height (h) or by its longest side (size), optionally stretched along x (len) or z (depth)
 /* every bottle, mug and pickup stands on what is really under it: a ray down finds the crate, shelf or ground, so nothing floats or sinks */
 let seatN = 0; const seatLast = ([, a], [, b]) => (a.brk ? 1 : 0) - (b.brk ? 1 : 0);   /* furniture first, then what stands on it */
-const seats = [], seatRay = new THREE.Raycaster();
+const seats = [], seatRay = new THREE.Raycaster(); seatRay.layers.enable(1);
 function seat(p, name) {
   for (; seatN < solids.length; seatN++) solids[seatN].updateWorldMatrix(true, false);
   const y = p.position.y, h = 0.22, X = p.position.x, Z = p.position.z; let hit = null, off = null;
@@ -1265,7 +1267,7 @@ function gripGun(e) {
   _m5.decompose(pv.position, pv.quaternion, pv.scale);
 }
 // fairness (Virtua Cop's rule): nobody starts a shot at you from outside the frame
-const losRay = new THREE.Raycaster();
+const losRay = new THREE.Raycaster(); losRay.layers.enable(1);
 /* nearest solid along a ray, testing props nearest-first and stopping at the first real hit.
    intersectObjects tested every triangle of everything the ray passed (bank, jail and store through the saloon wall): ~10 ms per shot indoors. */
 const _sb = new THREE.Box3(), _sp = new THREE.Vector3(), _sc = [], _sh = [];
@@ -1564,7 +1566,7 @@ function reload() {
   if (player.rounds === T.rounds) return;
   player.rounds = T.rounds; sfx('cyl', 0.9); setTimeout(() => sfx('sa_cock', 0.6), 160); hud.cyl(); hud.reload(false);
 }
-const ray = new THREE.Raycaster(), _ndc = new THREE.Vector2();
+const ray = new THREE.Raycaster(), _ndc = new THREE.Vector2(); ray.layers.enable(1);
 function aimRay(sx, sy) { _ndc.set(sx / innerWidth * 2 - 1, -(sy / innerHeight) * 2 + 1); camera.updateMatrixWorld(); ray.setFromCamera(_ndc, camera); return ray.ray; }
 function shoot(sx, sy) {
   if (game.stop > 0 || game.results) return;
@@ -1783,7 +1785,7 @@ function hitStop(s) { game.stop = Math.max(game.stop, s); }
 const fx = [];
 /* the studio's shared blasts, smoke, dust and flame (lib/jss-fx.js; a copy, never edited here). On for PC; phones and tablets keep the old ones until measured. ?fx=1 on, ?fx=0 off */
 const FXRATE = 1.25;   /* smoke runs a quarter faster than the game, so it clears */
-let FXS = null, fxGY = -1e6; const FX_ON = Q.has('fx') ? Q.get('fx') !== '0' : FILM, FXT = [1, 1, 1], _fxRay = new THREE.Raycaster();
+let FXS = null, fxGY = -1e6; const FX_ON = Q.has('fx') ? Q.get('fx') !== '0' : FILM, FXT = [1, 1, 1], _fxRay = new THREE.Raycaster(); _fxRay.layers.enable(1);
 /* the floor under a point: sprites fade out just above it */
 function floorAt(p) { _fxRay.set(new THREE.Vector3(p.x, p.y + 0.1, p.z), new THREE.Vector3(0, -1, 0)); _fxRay.far = 4; const h = _fxRay.intersectObjects(solids, false)[0]; return h ? h.point.y : 0; }
 /* smoke takes its shade from the air it is in */
@@ -2325,14 +2327,18 @@ async function boot() {
   { const bb = new THREE.Box3(), cc = new THREE.Vector3(), own = new Set([...men.map(e => e.g), ...trainFx.horses.map(h => h.g), SKY.town, SKY.train]);
     for (const o of [...scene.children]) { if (o.isLight || o.isCamera || own.has(o) || !(o.isMesh || o.isGroup || o.isSprite) || o.target) continue; bb.setFromObject(o); if (bb.isEmpty()) continue; bb.getCenter(cc); if (Math.abs(cc.x - BX) < 11 && cc.z > -26 && cc.z < 8) BANKSET.add(o); }
     scene.add(BANKSET); placeMoon(game.area); }
+  if (STILL_ON) { const skip = new Set([...men.map(e => e.g), ...trainFx.horses.map(h => h.g), ...trainFx.world.map(o => o.p), ...streetDoors.map(d => d.piv), ...fx.map(f => f.o), SKY.town, SKY.train]); if (vault.piv) skip.add(vault.piv);
+    for (const b of breakables) for (const o of [b.extra, b.spark]) if (o && o.isObject3D) skip.add(o);   /* bottles and jugs are batched too: the first one shot sends its batch back to single draws */
+    STILL = createStill({ scene, roots: [scene, BANKSET], skip }); }
   for (const f of fx) scene.remove(f.o); fx.length = 0; if (FXS) FXS.clear(); AIR.area = -1;
   men.forEach(e => { e.g.visible = false; }); resetTrain();
   renderer.shadowMap.needsUpdate = true;   /* draw the room's shadows once, now that it is all placed */
   /* ...and do it NOW, behind the loading screen: on the first frame of the fight it compiled 4 shadow shaders and cost a 35 ms stutter */
+  if (STILL) { const v = BANKSET.visible; BANKSET.visible = true; for (const b of STILL.list) b.M.frustumCulled = false; const w = STILL.step; STILL.step = () => {}; drawAll(0); STILL.step = w; for (const b of STILL.list) b.M.frustumCulled = true; BANKSET.visible = v; renderer.shadowMap.needsUpdate = true; }   /* the batches reach the card now, not on their first fight */
   drawAll(0);
   if (Q.has('from')) restart(); else startArea(0);
   $('load').style.opacity = 0; setTimeout(() => $('load').remove(), 700);
-  window.__dm = { startEye, dealCard, muzzleFlash, eyeMen, get FXS() { return FXS; }, explode, smokePuff, dust, get RAG() { return RAG; }, seats, trainFx, LOOK, LIT, THREE, scene, streetDoors, solids, breakables, sticks, tick, render, game, player, men, enemies: men, aim, setAim, shoot, reload, camera, renderer, AREAS, restart, startGame, hud, pause, ready: true };
+  window.__dm = { startEye, dealCard, muzzleFlash, eyeMen, get FXS() { return FXS; }, get STILL() { return STILL; }, explode, smokePuff, dust, get RAG() { return RAG; }, seats, trainFx, LOOK, LIT, THREE, scene, streetDoors, solids, breakables, sticks, tick, render, game, player, men, enemies: men, aim, setAim, shoot, reload, camera, renderer, AREAS, restart, startGame, hud, pause, ready: true };
   requestAnimationFrame(frame);
 }
 boot().catch(e => { $('load').innerHTML = 'Load Error<small>' + e.message + '</small>'; console.error(e); });
