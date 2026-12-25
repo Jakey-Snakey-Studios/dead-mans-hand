@@ -1093,7 +1093,7 @@ async function makeHorses(n, into = trainFx.horses) {
 }
 function mount(e) {
   const h = trainFx.horses.find(q => !q.g.visible) || trainFx.horses.find(q => !q.man || !q.man.alive); if (!h) { e.state = 'off'; e.alive = false; e.g.visible = false; checkClear(); return; }
-  if (h.man) h.man.horse = null; h.man = e; e.horse = h; e.rideIn = false; e.off = null; h.x = e.w.from[0]; h.z = e.w.from[1]; h.tx = e.w.to[0]; h.tz = e.w.to[1]; h.g.visible = true; h.loose = 0; e.g.rotation.x = 0; h.vx = h.vz = 0; h.next = null; h.g.position.set(h.x, 0, h.z); sfx(pick(['whinny1', 'whinny2']), 0.45, rnd(0.92, 1.05));
+  if (h.man && h.man.horse === h) h.man.horse = null; h.man = e; e.horse = h; e.rideIn = false; e.off = null; h.x = e.w.from[0]; h.z = e.w.from[1]; h.tx = e.w.to[0]; h.tz = e.w.to[1]; h.g.visible = true; h.loose = 0; e.g.rotation.x = 0; h.vx = h.vz = 0; h.next = null; h.g.position.set(h.x, 0, h.z); sfx(pick(['whinny1', 'whinny2']), 0.45, rnd(0.92, 1.05));
 }
 function updateHorses(dt) {
   const HS = trainFx.horses; for (let i = 0; i < HS.length; i++) for (let j = i + 1; j < HS.length; j++) { const a = HS[i], b = HS[j]; if (!a.g.visible || !b.g.visible) continue; const dx = a.x - b.x, dz = a.z - b.z; if (Math.abs(dx) > 3.4 || Math.abs(dz) > 1.35) continue;
@@ -2541,7 +2541,7 @@ function restart() {
   for (const h of holes) scene.remove(h); holes.length = 0;
   for (const f of fx) scene.remove(f.o); fx.length = 0;
   for (const s of sticks) scene.remove(s.m); sticks.length = 0; for (const s of tossed) scene.remove(s.g); tossed.length = 0;
-  for (const m of men) { m.state = 'off'; m.alive = false; m.g.visible = false; m.area = -1; }
+  for (const m of men) { m.state = 'off'; m.alive = false; m.g.visible = false; m.area = -1; m.horse = null; }
   game.cut = null; fadeEl.style.opacity = 0; game.cardT = 0; vault.open = vault.want = 0; resetTrain(); if (vault.piv) vault.piv.rotation.y = 0; homeLights();
   $('stagecard').innerHTML = '<small>Stage 1</small><b>The Gilded Spur</b>';
   /* ?from=N starts at stop N (for testing a later stop): the camera waits at the stop before it */
