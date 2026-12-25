@@ -2321,12 +2321,12 @@ function restart() {
   for (const f of fx) scene.remove(f.o); fx.length = 0;
   for (const s of sticks) scene.remove(s.m); sticks.length = 0; for (const s of tossed) scene.remove(s.g); tossed.length = 0;
   for (const m of men) { m.state = 'off'; m.alive = false; m.g.visible = false; m.area = -1; m.horse = null; }
-  game.cut = null; fadeEl.style.opacity = 0; game.cardT = 0; vault.open = vault.want = 0; resetTrain(); if (vault.piv) vault.piv.rotation.y = 0; homeLights();
+  game.cut = null; game.outro = false; game.rail = null; fadeEl.style.opacity = 0; game.cardT = 0; vault.open = vault.want = 0; resetTrain(); if (vault.piv) vault.piv.rotation.y = 0; homeLights();
   $('stagecard').innerHTML = '<small>Stage 1</small><b>The Gilded Spur</b>';
   /* ?from=N starts at stop N (for testing a later stop): the camera waits at the stop before it */
   const F = clamp(+(Q.get('from') || 0), 0, AREAS.length - 1), P0 = AREAS[Math.max(0, F - 1)];
   if (music) { game.area = F; startMusic(); }
-  view.pos.copy(V(P0.pos)); view.look.copy(V(P0.look)); if (F > 0 && P0.key) setLights(P0, true);
+  view.pos.copy(V(P0.pos)); view.look.copy(V(P0.look)); if (F > 0) { if (P0.key) setLights(P0, true); placeMoon(F - 1); }
   hud.lives(); hud.score(); hud.combo(); hud.cyl(); hud.reload(false);
   startArea(F);
 }
