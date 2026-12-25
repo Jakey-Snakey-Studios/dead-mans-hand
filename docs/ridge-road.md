@@ -1,6 +1,6 @@
 # Stage 4: The Ridge Road (Working Name)
 
-First pass, 24 December 2026, branch `claude/ridge-road`. **Nobody has seen it run.** The code passes a syntax check. The marks were measured with a small offline projector (real model shapes, box men), not in the game.
+Built 24 December 2026, first on the test page as 0.29.0 (25 December). Filmed from start to finish with the bot: all five stops clear, no errors, falls and the closing shot checked frame by frame. Not checked: by hand, with sound, on Easy, on phones or with a light gun.
 
 **Story.** Your gang has the gold on a coach and the law wants it back. You ride on its tail, facing back, so they come to you.
 
@@ -41,11 +41,15 @@ The Duel keeps its slow ending through its own `duel` flag, and still gets its S
 
 **Changed for the train too:** a horse that runs off only clears its old rider if he is still on that horse. Horse speed, lean and the closing rules are used on the ridge only.
 
-## Not Tested
+## Changed After The First Look
 
-Everything in motion: loading, frame rate, light and sky, sounds, falls, the cuts, the bot, Easy, phones, and stages 1 to 3 after these edits.
+- The road was a flat strip with hard edges: now ruts and soft edges are drawn into the desert itself (`roadIn`).
+- The hills came out as a blue band like sea: the day sky has its own sandstone hills in haze (`dayK`).
+- More cactus, stones and scrub. The shrub model is four plants with 8,000 triangles, so each spot keeps one.
+- The road stood empty for 7 seconds: riderless horses leave sooner, there are five horses, and the next rider comes when one is left.
+- Riders start 60 m back, inside the haze. The blue oil barrel in the yard is gone. A closing shot after The Marshal (`last`).
 
-## What Looks Risky
+## Still Worth Watching
 
 1. **Daylight.** Exposure was set for night. Sky, sun and fog are guesses and may blow out.
 2. **Men on the wagon.** Their feet are set at 1.2 m by measurement, on a footboard that is narrow. They may float or stand in the bench.
