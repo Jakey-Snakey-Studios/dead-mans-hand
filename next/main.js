@@ -1249,7 +1249,7 @@ const RIDGE_AREAS = [
       { file: 'sheriff', at: 1.2, enter: 'ride', from: [-60, -3.4], to: [-7.4, -2.9] },
       { file: 'young_outlaw', at: 4.6, enter: 'ride', from: [-60, 0.4], to: [-8.0, -0.5] },
       { file: 'pinkerton_heavy', at: 6.6, enter: 'ride', from: [-60, 3.2], to: [-6.4, 1.8] },
-      { file: 'old_gunslinger', at: 8.4, enter: 'ride', from: [-60, -3.0], to: [-6.6, -2.6] },
+      { file: 'gunwoman', at: 8.4, enter: 'ride', from: [-60, -3.0], to: [-6.6, -2.6] },
       { file: 'deputy', at: 10.0, enter: 'ride', from: [-60, 0.8], to: [-7.0, -0.4] },
     ] }, rd),
   /* deck: [forward, up, side] on the wagon; up: when he starts to shoot, once the wagon is there; back: where he waits under the canvas until then */
@@ -1271,7 +1271,7 @@ const RIDGE_AREAS = [
       { file: 'deputy', at: 1.0, enter: 'ride', from: [-60, 0.8], to: [-5.4, 0.75] },
       { file: 'old_gunslinger', at: 1.9, enter: 'ride', from: [-60, -0.8], to: [-7.7, -0.75] },
       { file: 'sheriff', at: 3.0, enter: 'ride', from: [-60, 0.8], to: [-10.0, 0.7] },
-      { file: 'young_outlaw', at: 5.5, enter: 'ride', from: [-60, -0.8], to: [-10.0, 0.7] },
+      { file: 'gunwoman', at: 5.5, enter: 'ride', from: [-60, -0.8], to: [-10.0, 0.7] },
       { file: 'deputy', at: 7.0, enter: 'ride', from: [-60, 0.8], to: [-10.0, 0.7] },
       { file: 'pinkerton_heavy', at: 8.5, enter: 'ride', from: [-60, -0.8], to: [-10.0, 0.7] },
     ] }, rd),
@@ -1280,7 +1280,7 @@ const RIDGE_AREAS = [
     pos: [-2.3, 1.95, 0.2], look: [-8.5, 1.75, 0.5], drift: [-2.3, 2.1, -0.1], driftT: 14,
     rail: [[-2.0, 2.75, 0], [-3.2, 1.6, -1.6], [-3.4, 1.25, -1.5], [-2.3, 1.95, 0.2]], lookRail: [[-9.5, 1.95, 0], [-24, 1.6, 1.8], [-9, 1.7, 2.2], [-8.5, 1.75, 0.5]], railTime: 5.2,
     wave: [
-      { file: 'pinkerton_heavy', name: 'The Marshal', at: 0, boss: 12, show: true, enter: 'ride', from: [-60, 2.6], to: [-6.3, 2.2], spots: [[-6.6, -1.7], [-6.2, 2.2], [-6.4, -1.6], [-6.8, 2.4]] },
+      { file: 'marshal', name: 'The Marshal', at: 0, boss: 12, show: true, enter: 'ride', from: [-60, 2.6], to: [-6.3, 2.2], spots: [[-6.6, -1.7], [-6.2, 2.2], [-6.4, -1.6], [-6.8, 2.4]] },
       { file: 'deputy', at: 0, with: 7, enter: 'ride', from: [-60, -1.0], to: [-8.3, 0.2] },
       { file: 'sheriff', at: 0, with: 13, enter: 'ride', from: [-60, 1.0], to: [-8.5, -0.2] },
     ] }, rd),
@@ -1367,13 +1367,13 @@ function followShow(u) { const e = men.find(q => q.w && q.w.show && q.area === g
 
 // ---------- people: lawmen and townsfolk ----------
 const men = [];   // the pool; a man is reused from area to area
-const CAST = { deputy: 'Deputy', pinkerton: 'Railroad Agent', sheriff: 'Sheriff', sharpshooter: 'Townswoman', outlaw: 'Outlaw', young_outlaw: 'Young Outlaw', old_gunslinger: 'Old Gunslinger', pinkerton_heavy: 'Heavy', crime_boss: 'The Boss' };
+const CAST = { deputy: 'Deputy', pinkerton: 'Railroad Agent', sheriff: 'Sheriff', sharpshooter: 'Townswoman', outlaw: 'Outlaw', young_outlaw: 'Young Outlaw', old_gunslinger: 'Old Gunslinger', pinkerton_heavy: 'Heavy', crime_boss: 'The Boss', marshal: 'The Marshal', gunwoman: 'Sharpshooter' };
 /* two men have no pistol set of their own: they borrow one from a man on the same 26-bone rig, hips scaled to their own height so they neither sink nor float */
 /* 0.14: every man now has his own Mixamo rig and clips; nobody borrows another's set */
 /* he plays another man's clips: whose, and his leg length against theirs (tools/rig/rerig.py prints it) */
 const TORN = new Set(['outlaw', 'old_gunslinger']);   /* coat and poncho tore at the arm; the others are fine as they are */
 const POSE = createPoser({ THREE, side: 0.07 });   /* 0.25.0: how they hold and point a pistol */
-const ANIM_FROM = { crime_boss: ['outlaw', 1.0372] };
+const ANIM_FROM = { crime_boss: ['outlaw', 1.0372], marshal: ['outlaw', 1.0413], gunwoman: ['outlaw', 0.9873] };
 async function makeMan(file) {
   const gltf = await loadGLB(file); const g = skClone(gltf.scene); prep(g, true);
   const bones = {}; g.traverse(o => { if (o.isBone) bones[o.name] = o; });
@@ -2785,7 +2785,7 @@ async function boot() {
     scene.traverse(o => { if (o.isHemisphereLight) o.intensity *= 2.4; else if (o.isDirectionalLight) o.intensity *= 2.0; });
     renderer.toneMappingExposure = 1.75; if (scene.fog) scene.fog.density *= 0.5; }
   /* each man gets his own materials with a flash uniform, so the white hit flash lights only him and never recompiles a shader mid-fight */
-  for (const e of men) { e.flashU = { value: 0 }; e.meltU = { value: 0 }; e.g.traverse(o => { if (!o.isMesh || !o.material) return; const one = m => { const n = m.clone(); n.onBeforeCompile = sh => { sh.uniforms.uFlash = e.flashU; sh.uniforms.uMelt = e.meltU; sh.uniforms.uRough = { value: /crime_boss|pinkerton|old_gunslinger/.test(e.file) ? 0.78 : 0.45 }; sh.fragmentShader = MELT_PARS + sh.fragmentShader.replace('#include <normal_fragment_begin>', () => THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = max(roughnessFactor, uRough);') /* wool, not wet leather: the black coats shone */ /* cloth that folds over when an arm comes up showed its back face, lit the wrong way round: black shards on the coats *//* and the back face is lit as if it faced you: left pointing away, the moon behind the men lit it blue */.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if (!gl_FrontFacing) normal = normalize(vViewPosition);').replace('#include <map_fragment>', '#include <map_fragment>\n' + MELT_FRAG).replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.rgb *= 1.0 + uFlash;'); }; n.customProgramCacheKey = () => 'flash3'; return n; }; o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); }); }
+  for (const e of men) { e.flashU = { value: 0 }; e.meltU = { value: 0 }; e.g.traverse(o => { if (!o.isMesh || !o.material) return; const one = m => { const n = m.clone(); n.onBeforeCompile = sh => { sh.uniforms.uFlash = e.flashU; sh.uniforms.uMelt = e.meltU; sh.uniforms.uRough = { value: /crime_boss|pinkerton|old_gunslinger|marshal/.test(e.file) ? 0.78 : 0.45 }; sh.fragmentShader = MELT_PARS + sh.fragmentShader.replace('#include <normal_fragment_begin>', () => THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = max(roughnessFactor, uRough);') /* wool, not wet leather: the black coats shone */ /* cloth that folds over when an arm comes up showed its back face, lit the wrong way round: black shards on the coats *//* and the back face is lit as if it faced you: left pointing away, the moon behind the men lit it blue */.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if (!gl_FrontFacing) normal = normalize(vViewPosition);').replace('#include <map_fragment>', '#include <map_fragment>\n' + MELT_FRAG).replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.rgb *= 1.0 + uFlash;'); }; n.customProgramCacheKey = () => 'flash3'; return n; }; o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); }); }
   await LOAD.step(0.8, 'Loading The Guns');
   if (HANDS) { HELD = createHeld({ renderer, load: async n => { const g = (await loadGLB(n)).scene.clone(true); prep(g); return g; }, flashTex: fxTex('muzzle_04'), glowTex: glowMat(0xffffff).map }); await HELD.ready; HELD.resize(); HELD.light(scene.environment, 1.5, true); }
   scene.updateMatrixWorld(true); try { planWalks(); } catch (err) { NAV = null; console.warn('walks not planned:', err.message); }
