@@ -4,11 +4,11 @@
    bare: surfaces with no picture on them, by share of the view
    men: height as a share of the screen while aiming, and how often head and chest are both behind scenery
    pickups: what is in view, how far, and where on the screen */
-const T=D.THREE,V=()=>new T.Vector3(),c=D.camera,R=D.renderer,T0=performance.now(),FROM=+(new URLSearchParams(location.search).get('from')||0),LAST=window.__zoneLast??12;
+const T=D.THREE,V=()=>new T.Vector3(),c=D.camera,R=D.renderer,T0=performance.now(),FROM=+(new URLSearchParams(location.search).get('from')||0),LAST=window.__zoneLast??17;
 const Z={},z=()=>Z[D.game.area]||(Z[D.game.area]={name:D.AREAS[D.game.area].name,circ:[],hole:[],bare:{},h:[],hid:0,aim:0,pick:[],walkT:0});
 const W=160,H=90,rt=new T.WebGLRenderTarget(W,H),px=new Uint8Array(W*H*4),black=new T.MeshBasicMaterial({color:0,fog:false}),ray=new T.Raycaster();ray.layers.enable(1);ray.firstHitOnly=true;
 const atlas=document.createElement('canvas');atlas.width=1600;atlas.height=1575;const ax=atlas.getContext('2d');ax.font='13px sans-serif';let nA=0;const hol=document.createElement('canvas');hol.width=1600;hol.height=900;const hx=hol.getContext('2d');hx.font='12px sans-serif';let nH=0;
-const inside=()=>{const A=D.AREAS[D.game.area];return !!A.inside||!A.train&&(D.game.area<2||D.game.area>4)};
+const inside=()=>{const A=D.AREAS[D.game.area];return !!A.inside||!A.train&&!A.ridge&&(D.game.area<2||D.game.area>4)};
 function holes(tag){const hid=[];D.scene.traverse(o=>{if(!o.visible||!(o.isMesh||o.isSprite||o.isPoints||o.isLine))return;const m=Array.isArray(o.material)?o.material[0]:o.material;if(!o.isMesh||o.isSkinnedMesh||m.transparent||m.isShaderMaterial&&o.geometry.type==='SphereGeometry'||m.blending!==T.NormalBlending){hid.push(o);o.visible=false}});
  const bg=D.scene.background,cc=R.getClearColor(new T.Color()),ca=R.getClearAlpha(),sa=R.shadowMap.autoUpdate;R.shadowMap.autoUpdate=false;const old=D.scene.overrideMaterial;D.scene.overrideMaterial=black;D.scene.background=null;R.setRenderTarget(rt);R.setClearColor(0xff00ff,1);R.clear();R.render(D.scene,c);R.readRenderTargetPixels(rt,0,0,W,H,px);D.scene.overrideMaterial=old;D.scene.background=bg;R.setRenderTarget(null);R.setClearColor(cc,ca);R.shadowMap.autoUpdate=sa;for(const o of hid)o.visible=true;
  const inn=inside(),v=V();let n=0,q=0;for(let j=0;j<H;j++)for(let i=0;i<W;i++){if(!inn){v.set((i+.5)/W*2-1,(j+.5)/H*2-1,.5).unproject(c).sub(c.position).normalize();if(v.y>-.012)continue}q++;if(px[(j*W+i)*4]>128)n++}
