@@ -1191,7 +1191,7 @@ async function dressRidge() {
     const w = { p, x0: o.x, x: 0, y: p.position.y, sets: sets.split(' '), on: false }; RIDGE.world.push(w);
     /* the shrub model is a clump of four plants (8,000 triangles): beside the road one plant each is enough, grown to the clump's size and set back on its spot */
     if (n === 'shrub') { const M = []; p.traverse(m => { if (m.isMesh) M.push(m); }); const keep = M[RIDGE.world.length % M.length]; for (const m of M) if (m !== keep) m.removeFromParent();
-      const g = p.children[0], b = new THREE.Box3().setFromObject(p), z = b.getSize(new THREE.Vector3()), k = clamp(o.size * 0.62 / Math.max(z.x, z.y, z.z, 0.01), 1, 2.2); g.scale.multiplyScalar(k); p.updateMatrixWorld(true); b.setFromObject(p); const c = b.getCenter(new THREE.Vector3()), d = p.worldToLocal(new THREE.Vector3(c.x, b.min.y, c.z)); g.position.sub(d); p.updateMatrixWorld(true); }
+      const g = p.children[0], b = new THREE.Box3().setFromObject(p), z = b.getSize(new THREE.Vector3()), k = clamp(o.size * 0.62 / Math.max(z.x, z.y, z.z, 0.01), 1, 1.5); g.scale.multiplyScalar(k); p.updateMatrixWorld(true); b.setFromObject(p); const c = b.getCenter(new THREE.Vector3()), d = p.worldToLocal(new THREE.Vector3(c.x, b.min.y, c.z)); g.position.sub(d); p.updateMatrixWorld(true); }
     if (Math.abs(o.z) > (n === 'boulder' ? 17 : n === 'shrub' ? 6 : 13)) p.traverse(m => { m.castShadow = false; });
     if (charge) { const s = new THREE.Sprite(glowMat(0xffb050)); s.scale.setScalar(0.5); s.position.y = 0.85; p.add(s); w.b = { g: p, kind: 'charge', alive: false, box: new THREE.Box3(), glow: s }; breakables.push(w.b); RIDGE.charges.push(w); }
     else if (n !== 'shrub') solidify(p); }
