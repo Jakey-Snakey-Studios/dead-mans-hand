@@ -2826,7 +2826,7 @@ async function boot() {
   men.forEach(e => { e.g.visible = false; }); resetTrain();
   renderer.shadowMap.needsUpdate = true;   /* draw the room's shadows once, now that it is all placed */
   /* ...and do it NOW, behind the loading screen: on the first frame of the fight it compiled 4 shadow shaders and cost a 35 ms stutter */
-  if (STILL) { const v = BANKSET.visible, vy = YARD.visible; BANKSET.visible = YARD.visible = true; for (const b of STILL.list) b.M.frustumCulled = false; const w = STILL.step; STILL.step = () => {}; drawAll(0); STILL.step = w; for (const b of STILL.list) b.M.frustumCulled = true; BANKSET.visible = v; YARD.visible = vy; renderer.shadowMap.needsUpdate = true; }   /* the batches reach the card now, not on their first fight */
+  if (STILL) { const v = BANKSET.visible, vy = YARD.visible; BANKSET.visible = YARD.visible = true; for (const b of STILL.list) b.M.frustumCulled = false; const w = STILL.step; STILL.step = () => {}; for (const l of [LIT.key, LIT.moon]) if (l && l.shadow) l.shadow.needsUpdate = true; drawAll(0); STILL.step = w; for (const b of STILL.list) b.M.frustumCulled = true; BANKSET.visible = v; YARD.visible = vy; renderer.shadowMap.needsUpdate = true; }   /* the batches reach the card now, not on their first fight */
   drawAll(0);
   if (Q.has('from')) restart(); else startArea(0);
   LOAD.show(1); LOAD.on = false; setTimeout(() => { $('load').classList.add('done'); setTimeout(() => $('load').remove(), 700); }, 180);
