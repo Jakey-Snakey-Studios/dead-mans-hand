@@ -968,18 +968,18 @@ function trainArea(A) { const o = { ...A, pos: tw(A.pos), look: tw(A.look), drif
 const TI = TRAIN.iz, TR = 4.09;   /* the express car's roof walk (measured) */   /* the express car's roof walk */
 const TRAIN_AREAS = [
   trainArea({ name: 'The Water Stop', stage: 'The 4:10 Express', stageNo: 3, cut: { door: [BX + 0.1, 1.64, -17.2], doorLook: [BX, 1.5, -20] },
-    pos: [4.0, 1.64, 2.0], look: [3.6, 2.1, -9.0], drift: [4.2, 1.64, 1.8], driftT: 9,
-    rail: [[3.0, 1.64, 14], [3.6, 1.64, 7], [4.0, 1.64, 2.0]], lookRail: [[2.5, 2.2, -9], [3.0, 2.1, -9], [3.6, 2.1, -9.0]], railTime: 2.6,
+    pos: [4.0, 1.64, 0.9], look: [4.6, 2.0, -9.0], drift: [4.1, 1.64, 0.8], driftT: 9,
+    rail: [[3.0, 1.64, 14], [3.6, 1.64, 7], [4.0, 1.64, 0.9]], lookRail: [[2.5, 2.2, -9], [3.4, 2.1, -9], [4.6, 2.0, -9.0]], railTime: 2.6,
     key: [4.0, 8.0, -1.0], fillAt: [4.0, 3.0, 0.5], fillI: 4, keyI: 45, keyD: 30, keyC: 0xc4ceec, rim: [[6, 5.5, -17], [5, 1, -5]],
     wave: [
       { file: 'deputy', at: 0.6, enter: 'step', roof: true, y: 2.4, from: [10.2, -11.5], path: [[10.2, -10.3, TR], [8.4, -8.3, TR]] },   /* climbs the far side of the express car onto its roof */
-      { file: 'outlaw', at: 1.5, enter: 'step', from: [5.4, -11.9], path: [[1.95, -11.7], [1.95, -7.0]], to: [2.0, -3.4], quick: true },   /* along the far side of the express car and out through the gap */   /* out of the gap behind the tender */
-      { file: 'pinkerton', at: 2.6, enter: 'rise', from: [-0.95, -5.1] },   /* behind the boulder */
-      { file: 'sheriff', at: 3.4, enter: 'step', from: [-18, -6.0], path: [[-8, -5.9]], to: [0.8, -4.2] },   /* round the front of the engine */
+      { file: 'outlaw', at: 1.5, enter: 'step', from: [5.4, -11.9], path: [[1.95, -11.7], [1.95, -7.0]], to: [2.6, -3.1], quick: true },   /* along the far side of the express car and out through the gap */   /* out of the gap behind the tender */
+      { file: 'pinkerton', at: 2.6, enter: 'step', from: [5.4, -11.9], path: [[1.95, -11.7], [1.95, -7.0]], to: [3.0, -1.9] },   /* 0.28.0: out of the gap and right up to you (behind the boulder he was at the picture's edge) */
+      { file: 'sheriff', at: 3.4, enter: 'step', from: [-18, -6.0], path: [[-8, -5.9]], to: [1.4, -4.6] },   /* round the front of the engine */
       { file: 'young_outlaw', at: 4.6, enter: 'rise', from: [8.4, -5.35], throwAfter: true },   /* behind the crates */
       { file: 'old_gunslinger', at: 5.6, enter: 'step', roof: true, y: TR, from: [17.5, -9.0], path: [[13.2, -8.6, TR]], leap: [6.7, -5.6] },   /* across the freight car roof and down */
       { file: 'pinkerton_heavy', at: 6.6, enter: 'step', from: [13.6, -11.9], path: [[12.2, -11.9], [12.2, -6.2]], to: [6.4, -2.8] },   /* through the gap between the cars, right up close */
-      { file: 'deputy', at: 7.8, enter: 'rise', from: [-0.95, -5.1] },
+      { file: 'deputy', at: 7.8, enter: 'step', from: [-18, -6.0], path: [[-8, -5.9]], to: [1.8, -3.6] },
     ] }),
   trainArea({ name: 'The Express Car', inside: true, moving: true, cut: { door: [TX - 7.2, 1.64, -6.2], doorLook: [TX - 7.2, 1.7, -9] },
     pos: [2.3, 1.64, TI + 0.2], look: [-4.7, 1.25, TI], drift: [2.4, 1.64, TI + 0.25], driftT: 9,   /* 0.25.1: 1.3 m further in: the men read small down the length of the car */

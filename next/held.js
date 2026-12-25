@@ -8,7 +8,7 @@ import * as THREE from 'three';
 export const HELD = {
   revolver: { model: 'revolver', len: 0.36, ry: -Math.PI / 2, grip: [0.14, 0.5], at: [0.155, -0.2, -0.4], kick: 26, climb: 0.46, back: 0.07, flash: 0.12 },
   rifle: { model: 'lever_rifle', len: 0.98, ry: -Math.PI / 2, grip: [0.3, 0.5], at: [0.17, -0.2, -0.36], kick: 9, climb: 0.2, back: 0.1, flash: 0.13 },
-  shotgun: { model: 'coach_gun', len: 0.86, ry: -Math.PI / 2, grip: [0.28, 0.5], at: [0.17, -0.2, -0.36], kick: 26, climb: 0.34, back: 0.16, flash: 0.22 },
+  shotgun: { model: 'coach_gun', len: 0.86, ry: Math.PI / 2, grip: [0.28, 0.5], at: [0.17, -0.2, -0.36], kick: 26, climb: 0.34, back: 0.16, flash: 0.22 },
   dynamite: { model: 'dynamite', len: 0.2, ry: 0, grip: [0.5, 0.4], at: [0.2, -0.17, -0.5], stick: true },
 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = k => k * k * (3 - 2 * k);
@@ -46,7 +46,7 @@ export function createHeld({ renderer, load, flashTex, glowTex, kinds = HELD }) 
   }
   function flash(dt) {
     if (!F.visible) return; st.ft -= dt; const k = Math.max(0, st.ft / st.fd), o = 1 - k, s = st.fs;
-    star.material.opacity = Math.min(1, k * 1.6); star.scale.setScalar(s * (1.3 + o * 0.6)); core.material.opacity = k; core.scale.setScalar(s * 0.6 * (1 - o * 0.5)); glow.material.opacity = 0.45 * k; glow.scale.setScalar(s * (3 + o)); light.intensity = 3 * k * k;
+    star.material.opacity = Math.min(1, k * 1.6); star.scale.setScalar(s * (1.3 + o * 0.6)); core.material.opacity = k; core.scale.setScalar(s * 0.6 * (1 - o * 0.5)); glow.material.opacity = 0.16 * k; glow.scale.setScalar(s * (2.2 + o)); light.intensity = 3 * k * k;
     if (st.ft <= 0) { F.visible = false; light.intensity = 0; }
   }
   /* x, y: the crosshair in pixels. on: false while a menu is up or the light gun's border is on. down: 0 to 1, behind cover */
