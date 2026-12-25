@@ -809,7 +809,7 @@ function buildSkies() {
       float az=atan(d.x,d.z),n=sin(az*2.3+.7)+.6*sin(az*5.1+2.)+.3*sin(az*9.7),hz=.022+.05*smoothstep(.5,.7,n)+.008*sin(az*23.)*smoothstep(.5,.7,n)+.005*sin(az*13.);
       float n2=sin(az*3.1+3.)+.5*sin(az*7.3+1.),h2=.012+.026*smoothstep(.7,.85,n2)+.004*sin(az*31.);
       vec3 base=textureLod(t,vec2(u,.06),4.).rgb*tint*gain;
-      if(dayK>.5){hz=hz*1.7+.004;h2*=1.5;float st=.93+.07*sin(d.y*420.+n*3.);
+      if(dayK>.5){hz=hz*1.7+.004;h2*=1.5;float st=.95+.05*sin(d.y*95.+n*1.5);
         c=mix(haze,c,smoothstep(0.,.14,d.y)*.75+.25);
         if(d.y<hz)c=mix(haze,vec3(.60,.42,.36)*st,.48*smoothstep(-.01,.06,d.y)+.10);
         if(d.y<h2)c=mix(haze,vec3(.50,.28,.17)*st,.66*smoothstep(-.012,.03,d.y)+.05);}
