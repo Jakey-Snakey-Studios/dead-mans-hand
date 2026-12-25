@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 
 export const HELD = {
-  revolver: { model: 'revolver', len: 0.36, ry: -Math.PI / 2, grip: [0.14, 0.5], at: [0.155, -0.2, -0.4], kick: 26, climb: 0.46, back: 0.07, flash: 0.12 },
+  revolver: { model: 'colt_walker', len: 0.42, ry: Math.PI, grip: [0.14, 0.45], at: [0.155, -0.2, -0.4], kick: 26, climb: 0.46, back: 0.07, flash: 0.12 },
   rifle: { model: 'lever_rifle', len: 0.98, ry: -Math.PI / 2, grip: [0.3, 0.5], at: [0.17, -0.2, -0.36], kick: 9, climb: 0.2, back: 0.1, flash: 0.13 },
   shotgun: { model: 'coach_gun', len: 0.86, ry: Math.PI / 2, grip: [0.28, 0.5], at: [0.17, -0.2, -0.36], kick: 26, climb: 0.34, back: 0.16, flash: 0.22 },
   dynamite: { model: 'dynamite', len: 0.2, ry: 0, grip: [0.5, 0.4], at: [0.2, -0.17, -0.5], stick: true },

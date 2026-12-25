@@ -23,7 +23,7 @@ Polish means (Jacob, Dec 12 15:52): check textures for breaks and lighting; chec
 - [x] 0.24.1 Speed fix: still scenery drawn in batches (test page, Dec 24, 2026)
 - [x] 0.25.0 Jacob's 0.24.0 notes: arms, wrists and boss hand, walks round scenery, ragdoll with muscles, new breakables (test page, Dec 24, 2026). Working name
 - [ ] Outlaw: a small dark patch shows through the back of his coat when he runs. Heavy pinkerton: his bullet belt stretches under the left arm. Needs a mesh fix in Blender
-- [ ] More horseback sequences as stages are added (Jacob, Review 6: "this looks cool")
+- [ ] More horseback sequences as stages are added (Jacob, Review 6: "this looks cool")  Planned: `docs/next-stages.md`, Stage 4 and Stage 7.
 - [x] jss-look 0.7.0 (0.27.2)
 - [ ] jss-light, once its session releases it
 - [x] 0.26.0 Jacob's Review 6 notes (test page, Dec 24, 2026)

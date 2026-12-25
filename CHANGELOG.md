@@ -1,7 +1,7 @@
 # Dead Man's Hand Changelog
 
 ## 0.28.0 — 2026-12-24 · Gun In Hand (Test Page)
-- "Lets see the high caliber revolver like we do for the rest of the guns" (Jacob). The gun you hold is on screen, low on the right, and its barrel points at the crosshair: revolver, Winchester, Coach Gun and dynamite. Spring recoil, a flash and smoke at the real muzzle, a tip-up reload. Hidden with the light gun's border on. The revolver is still the old model; a better one is chosen.
+- "Lets see the high caliber revolver like we do for the rest of the guns" (Jacob). The gun you hold is on screen, low on the right, and its barrel points at the crosshair: revolver, Winchester, Coach Gun and dynamite. Spring recoil, a flash and smoke at the real muzzle, a tip-up reload. The revolver is a new 1847 Colt Walker, and its cylinder turns and its hammer drops with each shot. Hidden with the light gun's border on.
 - "NPC running in circles" (Jacob). A man only counted as arrived within 5 cm of his mark, while personal space kept him 0.7 m from anyone on it. Now a corner is rounded off, a taken mark is close enough from beside it, and a man who makes no headway stops.
 - "Too many powerups in the wrong places" (Jacob). Eleven down to seven, one gun and one tonic at most per stop, and a gun in use is never replaced.
 - Every stop measured from the player's eye (`tools/qa/zones.js`, results in `docs/stop-review.md`). Men come closer at eight stops. The Floor looks at the batwings. Main Street has its own side, facing the sheriff's office. The Bank and The Lobby stand further back, so nobody is past the edge.
