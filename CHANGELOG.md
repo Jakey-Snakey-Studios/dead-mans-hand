@@ -7,6 +7,8 @@
 - Every stop measured from the player's eye (`tools/qa/zones.js`, results in `docs/stop-review.md`). Men come closer at eight stops. The Floor looks at the batwings. Main Street has its own side, facing the sheriff's office. The Bank and The Lobby stand further back, so nobody is past the edge.
 - The vault wall and door are painted steel (ambientCG PaintedMetal004, recolored) instead of a smear.
 - A distant storm with recorded thunder over the train, moonlight through the windows, curtains that move, and men thrown by blasts who land like people.
+- Camera: smoother moves between stops, the view no longer leans hard into turns, and no man starts to aim until the camera has settled. Each boss gets a short look as he arrives, and the last shot of The Duel draws back past the engine.
+- Main Street's stagecoach no longer carries a real company's name.
 - Controller: sticks aim, right trigger or A fires, X reloads, Start pauses.
 - Plan for the first three stages and the next four: `docs/next-stages.md`.
 
