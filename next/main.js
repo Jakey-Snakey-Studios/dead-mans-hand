@@ -2661,7 +2661,7 @@ const fpsEl = (Q.has('fps') || (/Intel/i.test(GPU) && !TOUCH)) ? Object.assign(d
 if (fpsEl) document.body.appendChild(fpsEl);
 function adapt(dt) {
   if (fpsEl) fpsEl.textContent = `${Math.round(1 / perf.ema)} FPS  ·  ${Math.round(DPR * 100)}% Res  ·  ${gpuName}${/Intel/i.test(GPU) ? '  ·  Slow Chip: Set This Browser To High Performance' : ''}`;
-  perf.age = (perf.age || 0) + dt; if (perf.age < 3) return;   /* skip the load-time stutter */
+  perf.age = (perf.age || 0) + dt; if (perf.age < 3 || Q.has('fullres')) return;   /* ?fullres: never drops sharpness, for speed tests */   /* skip the load-time stutter */
   /* 0.16.2 (no frame lock): the average is time based (about 1/3 s whatever the frame rate), and the target follows the screen.
      The screen's own refresh interval is the shortest frame seen lately; resolution drops when frames run 25% over it or over
      10 ms (100 fps, the PC target), whichever is longer, so a 60 Hz screen is never mistaken for a slow GPU */
