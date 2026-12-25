@@ -24,7 +24,7 @@ import { createNav } from '../lib/jss-nav.js';
 import { createHeld } from './held.js';
 import { computeBoundsTree, acceleratedRaycast } from '../lib/three-mesh-bvh/three-mesh-bvh.js';
 
-const VERSION = '0.28.0';
+const VERSION = '0.29.0';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -1306,7 +1306,7 @@ function updateWagon(dt, a) {
       const w = e.w, k = w.back ? sstep(clamp((game.areaT - w.up) / 0.9, 0, 1)) : 1, b = w.back || w.deck, at = i => b[i] + (w.deck[i] - b[i]) * k; e.g.position.set(RX + W.x + at(0), by + at(1), RZ + at(2)); e.gy = e.g.position.y; }
     if (W.x < -RBACK + 2) { W.on = false; W.p.visible = false; for (const e of men) if (e.deck && !e.alive && e.state !== 'dead') { e.state = 'off'; e.g.visible = false; e.deck = null; } }
   }
-  const mine = !W.on && a.moving && a.cut && (game.rail || game.cut);
+  const mine = !W.on && a.moving && (a.cut && (game.rail || game.cut) || a.last && (game.outro || game.results));
   R.team.forEach((h, i) => { const on = W.on || mine; h.g.visible = on; if (!on) return; const x = W.on ? W.x + 2.35 : 3.7, z = (i ? 0.62 : -0.62); h.g.position.set(RX + x + Math.sin(t * 0.9 + i * 2) * 0.05, 0, RZ + z); h.g.rotation.y = 0; h.A.Gallop.timeScale = clamp((trainFx.v + (W.on ? W.vx : 0)) / 6.71, 0.7, 1.8); h.mixer.update(dt); });
 }
 /* the gates of the Narrows: time runs slower while a loaded gate stands over the riders, long enough to see it and shoot it */

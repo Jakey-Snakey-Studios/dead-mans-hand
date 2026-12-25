@@ -1,5 +1,12 @@
 # Dead Man's Hand Changelog
 
+## 0.29.0 — 2026-12-25 · The Ridge Road (Test Page)
+- Stage 4, five stops, all working names: The Way Station (on foot), The Open Road, The Law Wagon, The Narrows and The Marshal. More horseback, as asked in Review 6 ("this looks cool"). Staging in `docs/ridge-road.md`.
+- New here: full daylight, a country that slides past your coach, men on a moving wagon, riders in single file who move up, dynamite hung on two gates (time slows while a loaded gate is over the riders), and a mounted boss who changes sides.
+- The road is worn into the desert (ruts, soft edges), the horizon is sandstone hills in haze, and the next rider comes as soon as only one is left, so the road is never empty for long.
+- A closing shot of the coach running free, then the results.
+- Fixed: starting over in the middle of a ride could leave a man tied to a hidden horse, so a later stop never cleared.
+
 ## 0.28.0 — 2026-12-24 · Gun In Hand (Test Page)
 - "Lets see the high caliber revolver like we do for the rest of the guns" (Jacob). The gun you hold is on screen, low on the right, and its barrel points at the crosshair: revolver, Winchester, Coach Gun and dynamite. Spring recoil, a flash and smoke at the real muzzle, a tip-up reload. The revolver is a new 1847 Colt Walker, and its cylinder turns and its hammer drops with each shot. Hidden with the light gun's border on.
 - "NPC running in circles" (Jacob). A man only counted as arrived within 5 cm of his mark, while personal space kept him 0.7 m from anyone on it. Now a corner is rounded off, a taken mark is close enough from beside it, and a man who makes no headway stops.
