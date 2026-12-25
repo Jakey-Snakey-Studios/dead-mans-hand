@@ -1,5 +1,8 @@
 # Dead Man's Hand Changelog
 
+## Live — 2026-12-25 · 0.29.1 Goes Public
+- The public game moves from 0.19.0 to 0.29.1, on Jacob's word. It carries everything listed as Test Page from 0.20.0 to 0.29.1.
+
 ## 0.29.1 — 2026-12-25 · Wheels And Faces (Test Page)
 - The coach's and the law wagon's wheels turn at ground speed. Each was one mesh: the loose pieces that lie inside a wheel are lifted out at load and hung on their hub (`hangWheels`; `tools/qa/pieces.mjs` lists a model's pieces).
 - Two faces from our own library, given the gunmen's skeleton with `tools/rig/rerig.py`: The Marshal (`marshal.glb`, from the unused railroad agent) and a gunwoman (`gunwoman.glb`, working name Sharpshooter) in The Open Road and The Narrows.

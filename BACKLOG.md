@@ -12,6 +12,7 @@ Polish means (Jacob, Dec 12 15:52): check textures for breaks and lighting; chec
 
 
 ## Overhaul: First-Person Light-Gun Shooter (plan: docs/overhaul-plan.md, rev 3)
+- [x] 0.29.1 public, on Jacob's word (Dec 25, 2026). His play-through is still to come
 - [ ] 0.20.0 Full Steam on the test page: moving train, riders, film look, two guns, single breakables, new pickups (Dec 23, 2026). Next steps to 1.0 are in docs/finish-line.md
 - [x] 0.21.0 Ragdolls, dynamite throws men, no stall on a shot, last stop starts at once (test page, Dec 23, 2026)
 - [x] 0.21.1 Shared studio effects (jss-fx 0.2.0) on PC (test page, Dec 24, 2026)
