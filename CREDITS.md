@@ -75,3 +75,4 @@ From Pixabay Music, under the Pixabay Content License (free for games, no attrib
 - Paintings (public domain, Wikimedia Commons): Cliffs of Green River, Wyoming (Thomas Moran); The Fall of the Cowboy (Frederic Remington); Cowboys in the Bad Lands (Thomas Eakins); Buccaroos (Charles M. Russell, 1902).
 - Vault steel: ambientCG PaintedMetal004 (CC0), recolored dark green.
 - Held revolver: "Colt Walker 1847 Revolver" by Eduardo Kuhn, CC BY 4.0, sketchfab.com/3d-models/8bbd34cb73704dbab754897bec33eeaf, split into moving parts, textures reduced.
+- Stagecoach: the Meshy model with the express company lettering painted out (`stagecoach_plain.glb`).
