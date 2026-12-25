@@ -792,7 +792,7 @@ function storm(dt) { const S = STORM, az = SKY.night && game.area >= 8 && !Q.has
   if (S.boom > 0 && (S.boom -= dt) <= 0) sfx('thunder', 0.3 * S.k * (AREAS[game.area].moving ? 0.6 : 1), rnd(0.85, 1.05));
   const t = S.t, f = S.k * (Math.exp(-Math.max(0, t) * 9) + (t > 0.22 ? 0.75 * Math.exp(-(t - 0.22) * 4.2) : 0)) * Math.min(1, t * 24); S.u.sFl.value = f; if (LIT.hemi) LIT.hemi.intensity = S.hemi * (1 + 0.22 * f); }
 function buildSkies() {
-  const mat = (file, turn, gain, tint) => { const t = tex(file); t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 4; return new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: true, fog: false, uniforms: { t: { value: t }, turn: { value: turn }, gain: { value: gain }, tint: { value: new THREE.Color(tint) }, ...STORM.u },
+  const mat = (file, turn, gain, tint) => { const t = file.isTexture ? file : tex(file); t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 4; return new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: true, fog: false, uniforms: { t: { value: t }, turn: { value: turn }, gain: { value: gain }, tint: { value: new THREE.Color(tint) }, ...STORM.u },
     vertexShader: 'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `uniform sampler2D t;uniform float turn,gain,sOn,sAz,sFl,sAt,sT;uniform vec3 tint;varying vec3 vP;
     float sH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -813,21 +813,24 @@ function buildSkies() {
       gl_FragColor=vec4(c,1.);}` }); };
   SKY.night = { m: mat('sky_night', 0.455, 0.42, 0xa6bbea), fog: 0x1d2b44, den: 0.018, env: 1.0 };
   SKY.dawn = { m: mat('sky_dawn', -0.35, 0.95, 0xffd2b4), fog: 0xa8805f, den: 0.019, env: 0.8 };
+  /* the ridge road, full morning: the same photographed sky turned so the sun is up behind the coach and lights the men's faces, brighter and less red. Its picture is shared with first light */
+  SKY.day = { m: mat(SKY.dawn.m.uniforms.t.value, 0.02, 1.4, 0xfff0e4), fog: 0xc6ae91, den: 0.021, env: 1.0 };
   SKY.warm = scene.environment;
   const geo = new THREE.SphereGeometry(74, 48, 24);
   SKY.town = new THREE.Mesh(geo, SKY.night.m); SKY.town.position.set(0, 0, -8); SKY.train = new THREE.Mesh(geo, SKY.night.m); SKY.train.position.set(TX, 0, TZ - 8); SKY.train.renderOrder = SKY.town.renderOrder = -1;
   scene.add(SKY.town, SKY.train); LIT.sky.visible = false; if (trainFx.sky) trainFx.sky.visible = false;
 }
 function bakeSkies() { const pm = new THREE.PMREMGenerator(renderer), es = new THREE.Scene(), b = new THREE.Mesh(new THREE.SphereGeometry(5, 32, 16), SKY.night.m); es.add(b); es.add(new THREE.Mesh(new THREE.CircleGeometry(4.9, 24).rotateX(-Math.PI / 2).translate(0, -0.3, 0), new THREE.MeshBasicMaterial({ color: 0x3a2f26 })));
-  for (const k of ['night', 'dawn']) { b.material = SKY[k].m; SKY[k].tex = pm.fromScene(es, 0.02).texture; } pm.dispose(); }
+  for (const k of ['night', 'dawn', 'day']) { b.material = SKY[k].m; SKY[k].tex = pm.fromScene(es, 0.02).texture; } pm.dispose(); }
 /* each stop's air: which sky, how much of it lights things, and the haze colour */
 const BANKSET = new THREE.Group();
 function setAir(A, i) {
-  BANKSET.visible = !A.train && i > 4; if (LIT.rim) { const b = !A.train && i > 4; LIT.rim.intensity = b ? 14 : 45; LIT.rimC ??= LIT.rim.color.getHex(); LIT.rim.color.set(b ? 0xffd6a6 : LIT.rimC); }   /* 0.25.1: warm in the bank: the cool one left a blue patch on the polished counter */
-  if (!SKY.night || !SKY.night.tex) return; const dawn = A.train && (A.moving || A.brake) && !A.inside, inside = A.inside || (!A.train && (i < 2 || i > 4)), S = dawn ? SKY.dawn : SKY.night;
-  scene.environment = inside ? SKY.warm : S.tex; scene.environmentIntensity = inside ? 0.7 : S.env; scene.fog.color.set(inside ? 0x1e1a1c : S.fog); scene.fog.density = inside ? 0.008 : S.den; SKY.train.material = S.m; SKY.town.visible = !A.train && i < 5; SKY.train.visible = !!A.train;   /* each dome is 148 m across: the town's one cut through the bank and stood black over the water stop */
-  fxTint(inside, dawn); if (HELD) HELD.light(scene.environment, inside ? 1.5 : 1.1, inside || dawn);
-  if (LIT.hemi) { LIT.hemi.intensity = inside ? 0.9 : dawn ? 0.45 : 0.9; LIT.hemi.color.set(inside ? 0x8a84a0 : dawn ? 0xffc8a0 : 0x7f97c4); LIT.hemi.groundColor.set(inside ? 0x3a2416 : 0x2a2018); }
+  YARD.visible = !!A.ridge && !A.moving; ROAD.visible = !!A.ridge && !!A.moving; if (trainFx.ties) trainFx.ties.visible = !A.ridge;   /* each set is only there while you are in it */
+  BANKSET.visible = !A.train && !A.ridge && i > 4; if (LIT.rim) { const b = !A.train && !A.ridge && i > 4; LIT.rim.intensity = b ? 14 : 45; LIT.rimC ??= LIT.rim.color.getHex(); LIT.rim.color.set(b ? 0xffd6a6 : LIT.rimC); }   /* 0.25.1: warm in the bank: the cool one left a blue patch on the polished counter */
+  if (!SKY.night || !SKY.night.tex) return; const dawn = A.train && (A.moving || A.brake) && !A.inside, day = !!A.ridge, inside = A.inside || (!A.train && !day && (i < 2 || i > 4)), S = day ? SKY.day : dawn ? SKY.dawn : SKY.night;
+  scene.environment = inside ? SKY.warm : S.tex; scene.environmentIntensity = inside ? 0.7 : S.env; scene.fog.color.set(inside ? 0x1e1a1c : S.fog); scene.fog.density = inside ? 0.008 : S.den; SKY.train.material = S.m; SKY.town.visible = !A.train && i < 5; SKY.train.visible = !!A.train || day;   /* each dome is 148 m across: the town's one cut through the bank and stood black over the water stop */
+  fxTint(inside, dawn, day); if (HELD) HELD.light(scene.environment, inside ? 1.5 : 1.1, inside || dawn || day);
+  if (LIT.hemi) { LIT.hemi.intensity = inside ? 0.9 : day ? 0.8 : dawn ? 0.45 : 0.9; LIT.hemi.color.set(inside ? 0x8a84a0 : day ? 0xdfe6f0 : dawn ? 0xffc8a0 : 0x7f97c4); LIT.hemi.groundColor.set(inside ? 0x3a2416 : day ? 0x8a6a4a : 0x2a2018); }
   if (LIT.hemi) STORM.hemi = LIT.hemi.intensity;
   if (LIT.front) LIT.front.intensity = inside ? 0.9 : dawn ? 0.5 : 0.7;
 }
@@ -837,9 +840,9 @@ float gN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gH(i)
 void main() {`).replace('#include <map_fragment>', '#include <map_fragment>\n float gp=gN(vMapUv*.9)*.55+gN(vMapUv*.23)*.45; diffuseColor.rgb*=mix(.62,1.22,gp);'); }; m.customProgramCacheKey = () => 'patchy'; return m; }
 /* 0.20.0 where the moon hangs for each stop: street, train, or off */
 function placeMoon(i) { const m = LIT.moon, A = AREAS[i]; if (!m || !A) return; setAir(A, i);
-  const at = A.train ? (A.inside ? null : [[TX + 16, 24, TZ + 12], [TX + (A.riders ? -8 : 0), 0, TZ - 9]]) : i < 5 ? [[-16, 24, -6], [0.5, 0, -27]] : null;
-  const dawn = A.train && (A.moving || A.brake); if (dawn && at) { at[0] = [TX - 95, 34, TZ + 26]; at[1] = [TX + (A.riders ? -5 : 6), 1, TZ - 9]; } m.color.set(dawn ? 0xffb67e : 0xb4c6f2); m.angle = dawn ? 0.42 : 1.0; m.shadow.needsUpdate = true;
-  m.intensity = at ? (dawn ? 3.0 : A.train ? 3.4 : 3.6) : 0; LIT.keyLive = !at; LIT.key.shadow.autoUpdate = false; LIT.key.shadow.needsUpdate = true; m.shadow.autoUpdate = !!at && (i > 1); if (!at) return;
+  const at = A.ridge ? [[...A.sun[0]], [...A.sun[1]]] : A.train ? (A.inside ? null : [[TX + 16, 24, TZ + 12], [TX + (A.riders ? -8 : 0), 0, TZ - 9]]) : i < 5 ? [[-16, 24, -6], [0.5, 0, -27]] : null;
+  const dawn = A.train && (A.moving || A.brake); if (dawn && at) { at[0] = [TX - 95, 34, TZ + 26]; at[1] = [TX + (A.riders ? -5 : 6), 1, TZ - 9]; } m.color.set(A.ridge ? 0xfff0d6 : dawn ? 0xffb67e : 0xb4c6f2); m.angle = A.ridge ? 0.34 : dawn ? 0.42 : 1.0; m.shadow.needsUpdate = true;
+  m.intensity = at ? (A.ridge ? 4.2 : dawn ? 3.0 : A.train ? 3.4 : 3.6) : 0; LIT.keyLive = !at; LIT.key.shadow.autoUpdate = false; LIT.key.shadow.needsUpdate = true; m.shadow.autoUpdate = !!at && (i > 1); if (!at) return;
   m.position.set(...at[0]); m.target.position.set(...at[1]); m.target.updateMatrixWorld(); m.shadow.needsUpdate = true; }
 function homeLights() { if (!LIT.home) return; const [k, f, r, rt, fi] = LIT.home; LIT.key.position.copy(k); LIT.fill.position.copy(f); LIT.rim.position.copy(r); LIT.rim.target.position.copy(rt); LIT.rim.target.updateMatrixWorld(); LIT.fill.intensity = fi; LIT.key.intensity = LIT.home[5]; LIT.key.distance = LIT.home[6]; LIT.key.color.set(LIT.home[7]); LIT.want = null; renderer.shadowMap.needsUpdate = true; }
 /* the walk up the bank steps, the dip to black, and the cut inside; nobody moves until the picture is back */
@@ -873,6 +876,8 @@ const TX = 150, TZ = 0, MX = -1, TRAIN = { rail: 0.43, tz: -9, loco: -6.25, car1
 /* MX = -1 mirrors the set east-west (all its numbers are written engine-west): the scanned engine's clean LIBERTY 14 side then faces us */
 const tw = a => a.length === 3 ? [MX * a[0] + TX, a[1], a[2] + TZ] : [MX * a[0] + TX, a[1] + TZ];
 const trainFx = { smokeT: 0, stack: null, lamp: null, v: 0, want: 0, dist: 0, world: [], slide: [], ties: null, lamps: [], horses: [], puffT: 0, sway: { r: 0, x: 0, y: 0 } };
+/* the middle of the running line and how far back a dropped horse is let go: the train's track, or the ridge road (rideOn switches it with the stage) */
+const ORG = { x: TX, z: TZ - 9, back: 52, ridge: false };
 const TRAIN_V = 12, WRAP = 110;   /* 0.20.0: the express runs at 12 m/s (a hard gallop); the train stays put and the desert slides past, repeating every 110 m */
 function buildTrain() {
   const M = (n, color, rough = 0.85, s = [1, 1]) => { const m = new THREE.MeshStandardMaterial({ map: tex(n + '_col', true, s), normalMap: tex(n + '_nrm', false, s), roughnessMap: tex(n + '_rgh', false, s), color, roughness: rough }); m.userData.tiled = true; return m; };
@@ -1044,14 +1049,14 @@ function layWorld() {
 }
 /* what the train is doing when the picture comes up on a stop: running for the car and the riders, braking for the engine */
 function trainArrive(A) {
-  const F = trainFx; if (!A.train) return;
+  const F = trainFx; if (A.ridge) return ridgeArrive(A, true); if (!A.train) return;
   if (A.moving) { F.v = F.want = TRAIN_V; F.riding = !A.inside; if (F.dist < 60) F.dist = 60; layWorld(); }
   else if (A.halt) { if (F.v > 0.5) sfx('train_stop', 1); F.v = F.want = 0; F.riding = false; F.dist = WRAP * Math.ceil(F.dist / WRAP); layWorld(); }   /* she has stopped by the time the picture is back: you stand on the ground here */
   else if (A.brake && F.v > 0.5) { const a = 3.4, D = F.v * F.v / (2 * a); F.riding = false; F.dist = WRAP * Math.ceil((F.dist + D) / WRAP) - D; F.want = 0; layWorld(); sfx('train_stop', 1); }   /* she comes to rest exactly where the set was built */
 }
-function resetTrain() { const F = trainFx; for (const p of F.sunk || []) p.position.y += 60; F.sunk = []; F.v = F.want = F.dist = 0; F.riding = false; F.smokeT = 0; F.sway.r = F.sway.x = F.sway.y = 0; for (const h of F.horses) { h.man = null; h.g.visible = false; } for (const o of F.world) o.p.visible = !o.ride; layWorld(); }
+function resetTrain() { const F = trainFx; resetRidge(); for (const p of F.sunk || []) p.position.y += 60; F.sunk = []; F.v = F.want = F.dist = 0; F.riding = false; F.smokeT = 0; F.sway.r = F.sway.x = F.sway.y = 0; for (const h of F.horses) { h.man = null; h.g.visible = false; } for (const o of F.world) o.p.visible = !o.ride; layWorld(); }
 function updateTrain(dt) {
-  const F = trainFx, a = AREAS[game.area]; trainSound(a); if (!a || !a.train || !F.stack) return;
+  const F = trainFx, a = AREAS[game.area]; trainSound(a); if (a && a.ridge) return updateRidge(dt, a); if (!a || !a.train || !F.stack) return;
   F.v += clamp(F.want - F.v, -3.4 * dt, 1.6 * dt); if (F.want === 0 && F.v < 0.02) F.v = 0;
   if (F.v > 0) { F.dist += F.v * dt; layWorld(); }
   const m = F.v / TRAIN_V, t = game.t;
@@ -1073,31 +1078,32 @@ function loopSfx(n, vol) {
   if (vol > 0.01 && AC.currentTime > L.next - 1.6) { const s = AC.createBufferSource(), e = AC.createGain(), t0 = Math.max(AC.currentTime, L.next - 1.5), D = b.duration; s.buffer = b; s.connect(e); e.connect(L.g); e.gain.setValueAtTime(0, t0); e.gain.linearRampToValueAtTime(1, t0 + 1.5); e.gain.setValueAtTime(1, t0 + D - 1.5); e.gain.linearRampToValueAtTime(0, t0 + D); s.start(t0); L.next = t0 + D; }
 }
 function trainSound(a) {
-  { const out = a && !game.results && !(a.inside || !a.train && (game.area < 2 || game.area > 4)); loopSfx('wind', out ? a.duel ? 0.3 : 0.16 : 0); }   /* 0.24.0 recorded wind outdoors, a little stronger at the duel */
+  { const out = a && !game.results && !(a.inside || !a.train && !a.ridge && (game.area < 2 || game.area > 4)); loopSfx('wind', out ? a.duel ? 0.3 : a.ridge && a.moving ? 0.26 : 0.16 : 0); }   /* 0.24.0 recorded wind outdoors, a little stronger at the duel */
   const m = a && a.train && !game.results ? trainFx.v / TRAIN_V : 0, near = trainFx.horses.some(h => h.g.visible && h.man && h.man.alive);
-  loopSfx('train_run', m * (a.inside ? 0.25 : 0.75)); loopSfx('train_in', a.inside ? m * 0.9 : 0); loopSfx('gallop', near ? 0.7 : 0);
+  loopSfx('train_run', m * (a.inside ? 0.25 : 0.75)); loopSfx('train_in', a.inside ? m * 0.9 : 0); loopSfx('gallop', near ? 0.7 : a && a.ridge && !game.results && trainFx.v > 3 ? 0.4 : 0);   /* the coach's own team is always running on the ridge road */
 }
 /* ---------- 0.20.0 riders: lawmen on horseback who chase the express ----------
    Horse: "Midnight" by Hoodbooger420 (Sketchfab, CC BY 4.0), its own recorded gallop. The man sits on the saddle bone, so he rises and
    falls with the horse; his knees and boots are set from the saddle, his body twists toward us and his arms use the same aim as on foot. */
-async function makeHorses(n) {
+async function makeHorses(n, into = trainFx.horses) {
   const gltf = await loadGLB('midnight');
   for (let i = 0; i < n; i++) { const g = skClone(gltf.scene), bones = {}; g.traverse(o => { if (o.isBone) bones[o.name] = o; if (o.isMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; o.material = o.material.clone(); o.material.envMapIntensity = 0.8; o.material.color.setHex([0xffffff, 0xd9b48c, 0xf0e2d0, 0xb99a80][i % 4]); } });
     const piv = new THREE.Group(); piv.add(g); piv.visible = false; scene.add(piv); const mixer = new THREE.AnimationMixer(g), A = {}; for (const c of gltf.animations) A[c.name] = mixer.clipAction(c); A.Gallop.play(); A.Gallop.time = i * 0.17;
-    trainFx.horses.push({ g: piv, seat: Object.values(bones).find(b => /^Saddle/.test(b.name)), mixer, A, man: null, x: 0, z: 0, tx: 0, tz: 0, ph: i * 2.1, puff: 0 }); }
+    into.push({ g: piv, seat: Object.values(bones).find(b => /^Saddle/.test(b.name)), mixer, A, man: null, x: 0, z: 0, tx: 0, tz: 0, ph: i * 2.1, puff: 0 }); }
 }
 function mount(e) {
   const h = trainFx.horses.find(q => !q.g.visible) || trainFx.horses.find(q => !q.man || !q.man.alive); if (!h) { e.state = 'off'; e.alive = false; e.g.visible = false; checkClear(); return; }
-  if (h.man) h.man.horse = null; h.man = e; e.horse = h; e.rideIn = false; e.off = null; h.x = e.w.from[0]; h.z = e.w.from[1]; h.tx = e.w.to[0]; h.tz = e.w.to[1]; h.g.visible = true; h.loose = 0; e.g.rotation.x = 0; h.vx = 0; h.g.position.set(h.x, 0, h.z); sfx(pick(['whinny1', 'whinny2']), 0.45, rnd(0.92, 1.05));
+  if (h.man) h.man.horse = null; h.man = e; e.horse = h; e.rideIn = false; e.off = null; h.x = e.w.from[0]; h.z = e.w.from[1]; h.tx = e.w.to[0]; h.tz = e.w.to[1]; h.g.visible = true; h.loose = 0; e.g.rotation.x = 0; h.vx = h.vz = 0; h.next = null; h.g.position.set(h.x, 0, h.z); sfx(pick(['whinny1', 'whinny2']), 0.45, rnd(0.92, 1.05));
 }
 function updateHorses(dt) {
   const HS = trainFx.horses; for (let i = 0; i < HS.length; i++) for (let j = i + 1; j < HS.length; j++) { const a = HS[i], b = HS[j]; if (!a.g.visible || !b.g.visible) continue; const dx = a.x - b.x, dz = a.z - b.z; if (Math.abs(dx) > 3.4 || Math.abs(dz) > 1.35) continue;
     const s = dz < 0 ? -1 : 1, q = (1.35 - Math.abs(dz)) * dt * 5 * (1 - Math.abs(dx) / 3.6); a.z += s * q; b.z -= s * q; const f = dx < 0 ? -1 : 1; a.x += f * dt * (b.loose || a.loose ? 1.6 : 0.6); b.x -= f * dt * (b.loose || a.loose ? 1.6 : 0.6); }
   for (const h of trainFx.horses) { if (!h.g.visible) continue; const e = h.man;
-    if (h.loose) { h.loose += dt; h.vx += (-6.5 - h.vx) * Math.min(1, dt * 0.8); { const side = h.z > TZ - 9 ? 1 : -1, near = trainFx.horses.some(q => q !== h && q.g.visible && Math.abs(q.x - h.x) < 3.4 && (q.z - h.z) * side > 0 && Math.abs(q.z - h.z) < 2.6); if (!near) h.z += side * 1.7 * dt; } if (h.x < TX - 52) { h.g.visible = false; if (e) e.horse = null; continue; } }   /* no rider: he drops back and peels away from the line */
+    if (h.loose) { h.loose += dt; h.vx += (-6.5 - h.vx) * Math.min(1, dt * 0.8); { const side = h.z > ORG.z ? 1 : -1, near = trainFx.horses.some(q => q !== h && q.g.visible && Math.abs(q.x - h.x) < 3.4 && (q.z - h.z) * side > 0 && Math.abs(q.z - h.z) < 2.6); if (!near) h.z += side * 1.7 * dt; } if (ORG.ridge) ridgeLoose(h, e); if (h.x < ORG.x - ORG.back) { h.g.visible = false; if (e && e.horse === h) e.horse = null; continue; } }   /* no rider: he drops back and peels away from the line */
+    else if (ORG.ridge) ridgeRide(h, e, dt);
     else { const want = clamp((h.tx - h.x) * 1.1, -6, 6.5); h.vx += (want - h.vx) * Math.min(1, dt * 2.5); h.z += (h.tz - h.z) * Math.min(1, dt * 1.2); if (e && Math.abs(h.tx - h.x) < 0.6) e.rideIn = true; }
     h.x += h.vx * dt; const t = game.t + h.ph, live = h.loose ? 0 : 1;
-    h.g.position.set(h.x + live * Math.sin(t * 0.7) * 0.5, 0, h.z + live * Math.sin(t * 0.43) * 0.22); h.g.rotation.y = h.loose ? (h.z > TZ - 9 ? -0.22 : 0.22) : Math.sin(t * 0.43 + 1.5) * 0.03;
+    h.g.position.set(h.x + live * Math.sin(t * 0.7) * 0.5, 0, h.z + live * Math.sin(t * 0.43) * 0.22); h.g.rotation.y = h.loose ? (h.z > ORG.z ? -0.22 : 0.22) : Math.sin(t * 0.43 + 1.5) * 0.03 + (ORG.ridge ? -Math.atan2(h.vz || 0, 11) : 0);
     h.A.Gallop.timeScale = clamp((trainFx.v + h.vx) / 6.71, 0.7, 1.7); h.mixer.update(dt); h.g.updateMatrixWorld(true);
     if ((h.puff -= dt) <= 0) { h.puff = 0.1; streamPuff(new THREE.Vector3(h.g.position.x - 0.6, 0.15, h.g.position.z + rnd(-0.25, 0.25)), 0x8d7a64, rnd(0.5, 0.8), rnd(0.7, 1.1), trainFx.v * 0.75, 0.7, 0.3); }
   }
@@ -1109,7 +1115,7 @@ function rideMan(e, dt) {
   if (e.state === 'dead') {   /* shot out of the saddle: he drops, hits the dirt and is left behind */
     if (!e.off) { e.off = { y: g.position.y, vy: 1.1, vx: 0.5, tip: 0 }; g.rotation.order = 'YXZ'; } const o = e.off; o.tip += ((o.y > 0 ? -1.15 : 0) - o.tip) * Math.min(1, dt * (o.y > 0 ? 5 : 3.2)); g.rotation.x = o.tip; if (e.cur) e.cur.timeScale = o.y > 0 ? 1.7 : 1; o.vy -= 9.8 * dt; o.y = Math.max(0, o.y + o.vy * dt); o.vx += ((o.y > 0 ? trainFx.v * 0.55 : trainFx.v) - o.vx) * Math.min(1, dt * 5);
     if (o.y === 0 && !o.hit) { o.hit = true; dust(g.position.clone().setY(0.1), 1.2); sfx('wood', 0.5, 0.55); }
-    g.position.x -= o.vx * dt; g.position.y = o.y; g.position.z += (h.z > TZ - 9 ? 0.5 : -0.5) * dt * (o.y > 0 ? 1 : 0); e.gy = g.position.y; if (g.position.x < TX - 50) { g.visible = false; e.state = 'off'; e.horse = null; } return; }
+    g.position.x -= o.vx * dt; g.position.y = o.y; g.position.z += (h.z > ORG.z ? 0.5 : -0.5) * dt * (o.y > 0 ? 1 : 0); e.gy = g.position.y; if (g.position.x < ORG.x - ORG.back + 2) { g.visible = false; e.state = 'off'; e.horse = null; } return; }
   /* horse faces world +x; the man's model faces +z at rotation 0 */
   const hy = h.g.rotation.y + Math.PI / 2; let d = Math.atan2(camera.position.x - g.position.x, camera.position.z - g.position.z) - hy; d = Math.atan2(Math.sin(d), Math.cos(d));
   g.rotation.y = hy + clamp(d, -0.45, 0.45); h.seat.getWorldPosition(_seat); g.updateMatrixWorld(true); B.Hips.getWorldPosition(_hp); g.position.add(_k.copy(_seat).sub(_hp)); g.position.y += SEAT_Y; g.updateMatrixWorld(true); e.gy = g.position.y;
@@ -1120,6 +1126,206 @@ function rideMan(e, dt) {
 }
 const SEAT_Y = 0.08;
 for (const A of TRAIN_AREAS) A.train = true;
+
+/* ---------- Stage 4, The Ridge Road (working name) ----------
+   Your gang has the gold on a stagecoach and is running for the ridge; the law wants it back. One stop on foot at a way station, then four from the back
+   of your own coach, facing back down the road. Two sets of their own, 300 m east of the saloon: the yard at z 0 and the road at z 120. On the road the
+   coach stands still and the country slides past, as it does for the train: riders face world +x and close in from -x. docs/ridge-road.md has the staging. */
+const RX = 300, RZ = 120, YX = 300, YZ = 0, RWRAP = 110, RBACK = 74;
+const YARD = new THREE.Group(), ROAD = new THREE.Group(); scene.add(YARD, ROAD);
+const RIDGE = { dist: 0, mode: 'road', run: false, world: [], slide: [], team: [], coach: null, wagon: null, charges: [], dustT: 0, slow: false };
+/* what stands in the yard, in its own coordinates: x across, z toward us */
+const yardLay = () => [
+  ['general_store', { h: 5.4, x: -3.4, z: -9.5 }],
+  ['stagecoach', { h: 2.8, x: 4.7, z: -6.9, ry: 2.75 }], ['horse', { h: 1.75, x: 7.9, z: -7.6, ry: 1.2 }], ['horse', { h: 1.75, x: 8.4, z: -6.3, ry: 1.2 }],   /* your coach, team hitched, ready to go */
+  ['strongbox', { h: 0.55, x: 3.05, z: -5.0, ry: 0.35 }], ['gold_crate', { h: 0.3, x: 4.1, z: -4.6, ry: -0.3 }], ['gold_crate', { h: 0.3, x: 4.05, z: -4.62, y: 0.3, ry: 0.1 }],   /* the last of the gold */
+  ['hay_bales', { h: 1.2, x: -0.75, z: -3.6, ry: 0.15 }], ['crates', { h: 1.3, x: 1.9, z: -4.15, ry: -0.2 }],
+  ['barrels', { h: 1.05, x: -5.6, z: -4.2, ry: 0.5 }], ['water_trough', { h: 0.7, x: 6.9, z: -3.6, ry: 0.1 }], ['hitching_post', { h: 1.1, x: -8.3, z: -3.9, ry: 0.1 }], ['horse', { h: 1.75, x: -8.4, z: -5.3, ry: 1.7 }],
+  ['outhouse', { h: 2.4, x: 2.2, z: -13.2, ry: -0.25 }], ['wanted_board', { h: 2.1, x: -6.9, z: -2.6, ry: 0.55 }], ['barrel', { h: 0.95, x: 4.9, z: -3.3 }],
+  ['boulder', { h: 5.5, x: 13, z: -19, ry: 1 }], ['boulder', { h: 7.5, x: -16, z: -24, ry: 2.4 }], ['boulder', { h: 4, x: 5, z: -27, ry: 0.4 }], ['cactus', { h: 2.8, x: 10.5, z: -12, ry: 1 }], ['cactus', { h: 2.2, x: -12, z: -10, ry: 2 }], ['shrub', { size: 1.6, x: 8.6, z: -10.4, ry: 1 }], ['shrub', { size: 1.4, x: -10.2, z: -3.2, ry: 2 }],
+  ['telegraph_pole', { h: 6.5, x: 1.2, z: -16.5, ry: 0.2 }], ['telegraph_pole', { h: 6.5, x: 14, z: -14.5, ry: 0.2 }],
+  ['lever_rifle', { size: 1.0, x: 4.9, z: -3.3, y: 0.97, ry: 0.4, brk: 'rifle' }], ['set:wine3', { x: -5.6, z: -4.2, y: 1.05, brk: 'life' }],
+  ['set:whiskey', { x: 1.75, z: -4.1, y: 1.3, ry: 1, brk: 'glass', item: 'whiskey' }], ['set:wine1', { x: 2.05, z: -4.2, y: 1.3, ry: 2, brk: 'glass', item: 'wine1' }], ['set:jug', { x: -0.95, z: -3.6, y: 1.2, ry: 3, brk: 'clay', item: 'jug' }], ['set:milkjug', { x: 6.1, z: -2.9, y: 0, ry: 1, brk: 'knock', item: 'milkjug' }],
+];
+/* the road's country: [model, placing, which stretches it belongs to]. One pass is 110 m long, then it repeats; x runs -74 to 36 */
+function roadLay() {
+  let q = 11; const R = () => (q = (q * 16807) % 2147483647) / 2147483647, L = [];
+  for (let i = 0; i < 34; i++) { const near = i % 3 === 0, s = i % 2 ? 1 : -1, n = ['shrub', 'shrub', 'cactus', 'shrub', 'boulders', 'boulder'][i % 6]; L.push([n, { [n === 'shrub' || n === 'boulders' ? 'size' : 'h']: { shrub: 2.4, boulders: 2.2, cactus: 2.5, boulder: 1.6 }[n] * (0.8 + R() * 0.6), x: i * RWRAP / 34 + R() * 2, z: s * (near ? 4.6 + R() * 1.4 : 9 + R() * 22), ry: R() * 6.28 }, 'road top']); }
+  for (let i = 0; i < 4; i++) L.push(['telegraph_pole', { h: 6.8, x: i * 27.5 + 4, z: -7.4, ry: Math.PI / 2 }, 'road']);
+  /* the ridge top: open sky, big stones well back from the road */
+  for (let i = 0; i < 8; i++) L.push(['boulder', { h: 3.2 + R() * 3, x: i * 13.7 + R() * 5, z: (i % 2 ? 1 : -1) * (15 + R() * 9), ry: R() * 6.28 }, 'top']);
+  /* the Narrows: two walls of rock, the road 8 m wide between them */
+  for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1; L.push(['boulder', { h: 7.4 + R() * 1.6, x: (i >> 1) * RWRAP / 13 + (s > 0 ? 4 : 0) + R(), z: s * (9.4 + R() * 0.7), ry: R() * 6.28 }, 'narrow']); }
+  for (let i = 0; i < 8; i++) L.push(['boulders', { size: 2 + R() * 0.8, x: i * 13.75 + R() * 4, z: (i % 2 ? 1 : -1) * (4.1 + R() * 0.4), ry: R() * 6.28 }, 'narrow']);
+  /* two timber gates left from the old toll road, a bundle of dynamite hung either side of the middle */
+  for (const x of [22, 77]) { L.push(['hitching_post', { h: 5.2, x, z: 0, ry: Math.PI / 2 }, 'narrow']); for (const z of [-1.15, 1.15]) L.push(['dynamite', { h: 0.8, x, z, y: 2.72, ry: z }, 'narrow', 'charge']); }
+  return L;
+}
+async function dressRidge() {
+  /* the ground: the train's desert, its pictures shared, with a worn road down the middle */
+  const src = trainFx.slide[0][0].material, own = [], ground = (w, d, x, y, z, color, slide) => {
+    const m = src.clone(); m.defines = { ...src.defines }; m.color.set(color); if (FILM) patchy(m);
+    for (const k of ['map', 'normalMap', 'roughnessMap']) if (src[k]) { m[k] = src[k].clone(); m[k].repeat.set(w / 4, d / 4); own.push(m[k]); }
+    const g = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); g.rotation.x = -Math.PI / 2; g.position.set(x, y, z); g.receiveShadow = true; (slide ? ROAD : YARD).add(g); solids.push(g); if (slide) RIDGE.slide.push(m); };
+  ground(150, 120, YX, -0.02, YZ - 14, 0xd2c4ae); ground(170, 150, RX - 20, -0.02, RZ, 0xd2c4ae, true); ground(170, 6.4, RX - 20, 0.0, RZ, 0xa8937a, true);
+  /* the store's real door, measured on the same building in Main Street */
+  { const leafM = new THREE.MeshStandardMaterial({ map: tex('planks_col', true, [0.35, 0.8]), color: 0x8a5d3b, roughness: 0.8 }), pnl = doorPanelM.clone(); pnl.map = leafM.map; pnl.color = new THREE.Color(0x5a3a24);
+    const n = scene.children.length; addDoor(YX - 3.4, 0.46, 2.25, 0.94, YZ - 7.335, leafM, { pnl, knob: doorKnobM, hole: doorwayM }); YARD.add(...scene.children.slice(n)); }
+  const settle = (p, o, n) => { if (o.brk) { const b = { g: p, kind: o.brk, alive: true, box: new THREE.Box3().setFromObject(p) }; if (GUNS[o.brk] || o.brk === 'life') pickup(b); else YARD.add(p); if (o.item) b.item = o.item; breakables.push(b); } else { YARD.add(p); if (n !== 'shrub') solidify(p); } };
+  for (const [n, o] of yardLay().sort(seatLast)) settle(await place(n, { ...o, x: YX + o.x, z: YZ + o.z }), o, n);
+  for (const [n, o, sets, charge] of roadLay()) { const p = await place(n, { ...o, x: RX + o.x, z: RZ + o.z }); ROAD.add(p);
+    const w = { p, x0: o.x, x: 0, y: p.position.y, sets: sets.split(' '), on: false }; RIDGE.world.push(w);
+    if (Math.abs(o.z) > 13 && n !== 'boulder') p.traverse(m => { m.castShadow = false; });
+    if (charge) { const s = new THREE.Sprite(glowMat(0xffb050)); s.scale.setScalar(0.5); s.position.y = 0.85; p.add(s); w.b = { g: p, kind: 'charge', alive: false, box: new THREE.Box3(), glow: s }; breakables.push(w.b); RIDGE.charges.push(w); }
+    else if (n !== 'shrub') solidify(p); }
+  /* your coach (its own front is at -x, so it is turned round) and the law's wagon. Neither stops a bullet: the men are what you shoot at */
+  RIDGE.coach = await place('stagecoach', { h: 2.8, x: RX, z: RZ, ry: Math.PI }); ROAD.add(RIDGE.coach);
+  const W = await place('covered_wagon', { h: 3.2, x: RX, z: RZ, ry: Math.PI }); ROAD.add(W); RIDGE.wagon = { p: W, x: -64, vx: 0, on: false, there: false, leave: false, puff: 0 };
+  for (const t of own) t.needsUpdate = true;
+}
+/* the road stops are written from the middle of the coach: x back down the road is negative, z is left and right (the player's right is -z) */
+const rd = a => a.length === 3 ? [a[0] + RX, a[1], a[2] + RZ] : [a[0] + RX, a[1] + RZ], yd = a => a.length === 3 ? [a[0] + YX, a[1], a[2] + YZ] : [a[0] + YX, a[1] + YZ];
+function ridgeArea(A, at) { const o = { ...A, ridge: true, wave: A.wave.map(w => ({ ...w, from: at(w.from), to: w.to && at(w.to), spots: w.spots && w.spots.map(at), path: w.path && w.path.map(p => p.length === 3 ? [...at([p[0], p[1]]), p[2]] : at(p)) })) };
+  for (const k of ['pos', 'look', 'drift', 'key', 'fillAt']) o[k] = at(A[k]); for (const k of ['rail', 'lookRail', 'rim', 'sun']) o[k] = A[k].map(at); if (A.cut) o.cut = A.cut; return o; }
+const DAY = { keyI: 16, keyD: 22, keyC: 0xfff2dc, fillI: 2 }, ROADLIGHT = { ...DAY, key: [-3.5, 4.8, 2.4], fillAt: [-3, 3.2, -1], rim: [[-17, 6, -5], [-7, 1.5, 0]], sun: [[52, 42, 30], [-22, 0, 0]] };
+const RIDGE_AREAS = [
+  /* on foot, the only stop that stands still. The gang is loading the last of the gold when the law comes out of the store, round both its corners and up from behind the hay */
+  ridgeArea({ name: 'The Way Station', stage: 'The Ridge Road', stageNo: 4, cut: { door: [TX - 1.0, 2.3, 1.4], doorLook: [TX + 3.2, 1.0, -3.8] }, ...DAY,
+    pos: [0.3, 1.6, 1.5], look: [-0.9, 1.45, -6.5], drift: [0.1, 1.6, 1.1], driftT: 10,
+    rail: [[8.6, 3.6, 3.6], [5.0, 2.7, 4.4], [1.8, 1.9, 3.2], [0.3, 1.6, 1.5]], lookRail: [[4.6, 1.2, -6.5], [2.4, 1.4, -7], [-1.8, 1.6, -7.2], [-0.9, 1.45, -6.5]], railTime: 3.6,
+    key: [1.5, 4.8, 1.0], fillAt: [-1, 3.0, 0], rim: [[-2, 6, -13], [-1, 1.2, -4]], sun: [[36, 46, 44], [-1, 0, -8]],
+    wave: [
+      { file: 'deputy', at: 1.9, enter: 'doors', y: 0.46, from: [-3.4, -7.75], path: [[-3.4, -5.9, 0.46], [-3.3, -4.7, 0]], to: [-2.2, -3.9] },   /* out of the store and down the steps */
+      { file: 'sheriff', at: 3.2, enter: 'step', from: [0.8, -15.2], path: [[0.85, -8.6], [0.55, -5.9]], to: [0.6, -3.6] },   /* round the store's right corner */
+      { file: 'pinkerton_heavy', at: 4.4, enter: 'rise', from: [-0.8, -4.45] },   /* behind the hay */
+      { file: 'deputy', at: 5.4, enter: 'step', from: [-8.4, -9.6], path: [[-7.5, -6.4], [-4.4, -4.6]], to: [-2.9, -3.2] },   /* round the store's left corner */
+      { file: 'old_gunslinger', at: 6.6, enter: 'throw', from: [1.9, -5.05] },   /* behind the crates by your coach, with a lit stick */
+      { file: 'sheriff', at: 7.8, enter: 'doors', y: 0.46, from: [-3.4, -7.75], path: [[-3.4, -5.9, 0.46], [-3.3, -4.7, 0]], to: [-1.7, -2.8] },
+      { file: 'deputy', at: 8.8, enter: 'step', from: [0.8, -15.2], path: [[0.85, -8.6], [0.55, -5.9]], to: [1.0, -2.9] },
+      { file: 'pinkerton_heavy', at: 9.8, enter: 'doors', y: 0.46, from: [-3.4, -7.75], path: [[-3.4, -5.9, 0.46], [-3.3, -4.7, 0]], to: [-0.6, -2.7] },   /* the last one comes right up to you */
+    ] }, yd),
+  /* the picture opens beside the team and slides back along the coach to your place on its tail. Riders close on both sides */
+  ridgeArea({ name: 'The Open Road', set: 'road', moving: true, speed: 12, cut: { door: [YX + 2.6, 1.8, YZ - 2.4], doorLook: [YX + 4.6, 1.6, YZ - 7] }, ...ROADLIGHT,
+    pos: [-2.2, 2.45, 0.6], look: [-9, 1.65, -0.5], drift: [-2.2, 2.35, 0.4], driftT: 12,
+    rail: [[8.4, 1.5, 5.4], [3.6, 1.9, 5.6], [-1.6, 2.4, 3.6], [-2.2, 2.45, 0.6]], lookRail: [[1.6, 1.4, 0], [-1.5, 1.5, 0.2], [-9, 1.6, 0.4], [-9, 1.65, -0.5]], railTime: 4.0,
+    wave: [
+      { file: 'deputy', at: 0.2, enter: 'ride', from: [-46, 2.8], to: [-6.8, 1.9] },
+      { file: 'sheriff', at: 1.2, enter: 'ride', from: [-50, -3.4], to: [-7.4, -2.9] },
+      { file: 'young_outlaw', at: 4.6, enter: 'ride', from: [-52, 0.4], to: [-8.0, -0.5] },
+      { file: 'pinkerton_heavy', at: 6.6, enter: 'ride', from: [-50, 3.2], to: [-6.4, 1.8] },
+      { file: 'old_gunslinger', at: 8.4, enter: 'ride', from: [-50, -3.0], to: [-6.6, -2.6] },
+      { file: 'deputy', at: 10.0, enter: 'ride', from: [-52, 0.8], to: [-7.0, -0.4] },
+    ] }, rd),
+  /* deck: [forward, up, side] on the wagon; up: when he starts to shoot, once the wagon is there; back: where he waits under the canvas until then */
+  ridgeArea({ name: 'The Law Wagon', set: 'road', moving: true, speed: 12, wagon: -8.7, ...ROADLIGHT,
+    pos: [-2.2, 2.2, -0.75], look: [-9, 2.0, 0.35], drift: [-2.2, 2.3, -0.5], driftT: 12,
+    rail: [[-2.2, 2.45, 0.6], [-2.4, 3.2, 0.1], [-2.2, 2.2, -0.75]], lookRail: [[-9, 1.65, -0.5], [-34, 1.4, 0.2], [-9, 2.0, 0.35]], railTime: 4.4,
+    wave: [
+      { file: 'sheriff', at: 0, up: 0, enter: 'deck', deck: [0.72, 1.2, -0.48], from: [-64, 0] },
+      { file: 'deputy', at: 0, up: 6.8, enter: 'deck', deck: [0.72, 1.2, 0.48], from: [-64, 0] },
+      { file: 'pinkerton_heavy', at: 0, up: 9.5, enter: 'deck', deck: [0.7, 1.2, 0], back: [-0.9, 0.98, 0], from: [-64, 0] },   /* under the canvas until there is room at the front */
+      { file: 'young_outlaw', at: 3.0, enter: 'ride', from: [-52, -3.4], to: [-7.3, -2.45] },
+      { file: 'deputy', at: 7.6, enter: 'ride', from: [-52, 3.4], to: [-7.2, 2.95] },
+    ] }, rd),
+  /* file: where the riders sit nose to tail, front man first; as he falls the next one moves up */
+  ridgeArea({ name: 'The Narrows', set: 'narrow', moving: true, speed: 8, file: [[-5.4, 0.75], [-7.7, -0.75], [-10.0, 0.7]], ...ROADLIGHT, sun: [[26, 72, 9], [-22, 0, 0]],
+    pos: [-2.0, 2.75, 0], look: [-9.5, 1.95, 0], drift: [-2.0, 2.65, 0.1], driftT: 12,
+    rail: [[-2.2, 2.2, -0.75], [-2.0, 2.9, -0.4], [-2.0, 2.75, 0]], lookRail: [[-9, 2.0, 0.35], [-12, 4.6, 3.2], [-9.5, 1.95, 0]], railTime: 3.6,
+    wave: [
+      { file: 'deputy', at: 1.0, enter: 'ride', from: [-46, 0.8], to: [-5.4, 0.75] },
+      { file: 'old_gunslinger', at: 1.9, enter: 'ride', from: [-49, -0.8], to: [-7.7, -0.75] },
+      { file: 'sheriff', at: 3.0, enter: 'ride', from: [-52, 0.8], to: [-10.0, 0.7] },
+      { file: 'young_outlaw', at: 5.5, enter: 'ride', from: [-52, -0.8], to: [-10.0, 0.7] },
+      { file: 'deputy', at: 7.0, enter: 'ride', from: [-52, 0.8], to: [-10.0, 0.7] },
+      { file: 'pinkerton_heavy', at: 8.5, enter: 'ride', from: [-52, -0.8], to: [-10.0, 0.7] },
+    ] }, rd),
+  /* show: he rides in while the camera hangs low off the coach to watch him, and he can't be hit until it is back. spots: his places, one side then the other */
+  ridgeArea({ name: 'The Marshal', set: 'top', moving: true, speed: 13, show: true, ...ROADLIGHT,
+    pos: [-2.3, 1.95, 0.2], look: [-8.5, 1.75, 0.5], drift: [-2.3, 2.1, -0.1], driftT: 14,
+    rail: [[-2.0, 2.75, 0], [-3.2, 1.6, -1.6], [-3.4, 1.25, -1.5], [-2.3, 1.95, 0.2]], lookRail: [[-9.5, 1.95, 0], [-24, 1.6, 1.8], [-9, 1.7, 2.2], [-8.5, 1.75, 0.5]], railTime: 5.2,
+    wave: [
+      { file: 'pinkerton_heavy', name: 'The Marshal', at: 0, boss: 12, show: true, enter: 'ride', from: [-50, 2.6], to: [-6.3, 2.2], spots: [[-6.6, -1.7], [-6.2, 2.2], [-6.4, -1.6], [-6.8, 2.4]] },
+      { file: 'deputy', at: 0, with: 7, enter: 'ride', from: [-52, -1.0], to: [-8.3, 0.2] },
+      { file: 'sheriff', at: 0, with: 13, enter: 'ride', from: [-52, 1.0], to: [-8.5, -0.2] },
+    ] }, rd),
+];
+/* set the country out for the distance run. all: every piece at once (the picture is black); otherwise a piece only joins or leaves behind the camera, so nothing pops */
+function layRidge(all, turn) {
+  const R = RIDGE;
+  for (const o of R.world) { const x = ((o.x0 - R.dist + RBACK) % RWRAP + RWRAP) % RWRAP - RBACK, round = x > o.x + RWRAP / 2, was = o.on; o.x = x;
+    if (all || round || turn && x > 9) { o.on = o.sets.includes(R.mode); if (o.b) { o.b.alive = o.on; } }
+    if (!o.on && !was && !all) continue;   /* put away under the ground, where no ray or sight line can find it */
+    o.p.visible = o.on && !(o.b && !o.b.alive); o.p.position.set(RX + x, o.on ? o.y : -200, o.p.position.z); o.p.updateMatrixWorld(true);
+    if (o.b && o.on) { const c = o.p.position; o.b.box.min.set(c.x - 0.4, c.y - 0.15, c.z - 0.4); o.b.box.max.set(c.x + 0.4, c.y + 0.95, c.z + 0.4); } }
+  for (const m of R.slide) for (const k of ['map', 'normalMap', 'roughnessMap']) if (m[k]) m[k].offset.x = R.dist / 4;
+}
+function ridgeArrive(A, cut) {
+  const R = RIDGE, F = trainFx; ORG.x = RX; ORG.z = RZ; ORG.back = RBACK; ORG.ridge = true; if (F.sky) F.sky.position.set(A.moving ? RX : YX, 0, A.moving ? RZ : YZ - 8);
+  if (!A.moving) { F.v = F.want = 0; F.riding = false; return; }
+  const all = cut || !R.run; R.mode = A.set; R.run = true; F.riding = true; F.want = A.speed; if (all) F.v = A.speed; layRidge(all, true);
+  if (A.wagon) Object.assign(R.wagon, { x: -64, vx: 12, on: true, there: false, leave: false });
+}
+function resetRidge() {
+  const R = RIDGE, F = trainFx; ORG.x = TX; ORG.z = TZ - 9; ORG.back = 52; ORG.ridge = false; R.run = R.slow = false; R.dist = 0; if (F.sky) F.sky.position.set(TX, 0, TZ - 8);
+  if (R.wagon) { R.wagon.on = false; R.wagon.p.visible = false; } for (const h of R.team) h.g.visible = false; for (const o of R.world) { o.on = false; o.x = 0; o.p.visible = false; o.p.position.y = -200; o.p.updateMatrixWorld(true); if (o.b) o.b.alive = false; }
+}
+function updateRidge(dt, a) {
+  const R = RIDGE, F = trainFx, t = game.t; if (!ORG.ridge) return updateHorses(dt);   /* still on the last picture of the duel, on the way to black */
+  F.v += clamp(F.want - F.v, -3.4 * dt, 2.4 * dt); if (F.v > 0 && R.run) { R.dist += F.v * dt; layRidge(); }
+  /* the coach rocks on its straps: a third of what a saddle would do, and never a roll, so the horizon stays level */
+  const m = R.run && a.moving ? Math.min(1, F.v / 12) : 0; F.sway.r = 0; F.sway.x = m * (Math.sin(t * 2.3) * 0.016 + Math.sin(t * 3.9 + 1) * 0.007); F.sway.y = m * (Math.sin(t * 6.4) * 0.011 + Math.sin(t * 10.1 + 2) * 0.005);
+  if (R.coach) { R.coach.position.y = m * Math.sin(t * 6.4 + 0.5) * 0.015; R.coach.rotation.z = m * Math.sin(t * 4.7) * 0.006; }
+  if (m > 0 && (R.dustT -= dt) <= 0) { R.dustT = 0.13; streamPuff(new THREE.Vector3(RX - 1.4, 0.1, RZ + (Math.random() < 0.5 ? -1 : 1) * rnd(0.8, 1.1)), 0xb59a78, rnd(0.4, 0.7), rnd(0.8, 1.2), F.v * 0.85, 0.5, 0.2); }   /* low, off the back wheels: it stays under the riders' faces */
+  if (a.file) men.filter(e => e.horse && e.alive && e.area === game.area).sort((p, q) => q.horse.x - p.horse.x).forEach((e, i) => { const s = a.file[Math.min(i, a.file.length - 1)]; e.horse.tx = RX + s[0]; e.horse.tz = RZ + s[1]; });
+  updateHorses(dt); updateWagon(dt, a); updateGates(a);
+}
+/* a team of two: in front of your coach while the camera is out there to see it, in front of the law's wagon otherwise */
+function updateWagon(dt, a) {
+  const R = RIDGE, W = R.wagon, t = game.t; if (!W) return; const gang = men.filter(e => e.w && e.w.enter === 'deck' && e.area === game.area);
+  if (W.on) {
+    if (!W.leave && game.areaT > 0.5 && !(a.wagon && gang.some(e => e.alive))) W.leave = true;   /* nobody left to fight on it: it drops back into the dust */
+    const tx = a.wagon || -8.7, want = W.leave ? -7.5 : clamp((tx - W.x) * 0.9, -6, 12.5); W.vx += (want - W.vx) * Math.min(1, dt * (W.leave ? 0.9 : 2.5)); W.x += W.vx * dt; if (!W.leave && Math.abs(tx - W.x) < 0.7) W.there = true;
+    const by = Math.sin(t * 8.3) * 0.018 + Math.sin(t * 13.1 + 1) * 0.009; W.p.visible = true; W.p.position.set(RX + W.x, by, RZ); W.p.rotation.x = Math.sin(t * 5.2) * 0.008;
+    if ((W.puff -= dt) <= 0) { W.puff = 0.1; streamPuff(new THREE.Vector3(RX + W.x - 0.8, 0.12, RZ + (Math.random() < 0.5 ? -1 : 1) * 1.0), 0xb59a78, rnd(0.6, 0.9), rnd(0.8, 1.2), trainFx.v * 0.75, 0.7, 0.3); }
+    for (const e of gang) { if (!e.deck || !(e.alive || e.state === 'disarmed' || e.ragIn)) continue;
+      const w = e.w, k = w.back ? sstep(clamp((game.areaT - w.up) / 0.9, 0, 1)) : 1, b = w.back || w.deck, at = i => b[i] + (w.deck[i] - b[i]) * k; e.g.position.set(RX + W.x + at(0), by + at(1), RZ + at(2)); e.gy = e.g.position.y; }
+    if (W.x < -RBACK + 2) { W.on = false; W.p.visible = false; for (const e of men) if (e.deck && !e.alive && e.state !== 'dead') { e.state = 'off'; e.g.visible = false; e.deck = null; } }
+  }
+  const mine = !W.on && a.moving && a.cut && (game.rail || game.cut);
+  R.team.forEach((h, i) => { const on = W.on || mine; h.g.visible = on; if (!on) return; const x = W.on ? W.x + 2.35 : 3.7, z = (i ? 0.62 : -0.62); h.g.position.set(RX + x + Math.sin(t * 0.9 + i * 2) * 0.05, 0, RZ + z); h.g.rotation.y = 0; h.A.Gallop.timeScale = clamp((trainFx.v + (W.on ? W.vx : 0)) / 6.71, 0.7, 1.8); h.mixer.update(dt); });
+}
+/* the gates of the Narrows: time runs slower while a loaded gate stands over the riders, long enough to see it and shoot it */
+function updateGates(a) {
+  const R = RIDGE; let hot = false;
+  for (const o of R.charges) if (o.on && o.b.alive) { o.b.glow.material.opacity = 0.55 + 0.35 * Math.sin(game.t * 9 + o.x0); if (a.file && !game.rail && !game.cleared && o.x < -3.4 && o.x > -11 && men.some(e => e.alive && e.horse && e.area === game.area && Math.abs(e.horse.x - RX - o.x) < 4)) hot = true; }
+  if (game.eyeT > 0 || game.cleared) { R.slow = false; return; } if (hot !== R.slow) { R.slow = hot; game.slowTarget = hot ? 0.45 : 1; }
+}
+/* shot: the bundle goes, its neighbour with it, and the blast takes every rider near the gate */
+function blowCharge(b, sx, sy) {
+  const c = b.box.getCenter(new THREE.Vector3()), at = c.clone().setY(1.5); let n = 0; explode(c, false); game.stats.hits++; scorePts(800, sx, sy, 'Dynamite!', 'j');
+  for (const o of RIDGE.charges) if (o.b !== b && o.b.alive && Math.abs(o.p.position.x - c.x) < 1) { o.b.alive = false; o.p.visible = false; explode(o.b.box.getCenter(new THREE.Vector3()), false); }
+  for (const e of men) if (e.alive && e.hostile && e.g.visible && e.state !== 'wait') { const q = e.bones.Spine02.getWorldPosition(new THREE.Vector3()); if (Math.hypot(q.x - c.x, q.z - RZ) < 4.4) { const [x, y] = toScreen(q); hitEnemy(e, 'chest', q, x, y, at); n++; } }
+  if (n > 1) popup(sx, sy - 40, n + ' In One!', 'j');
+}
+/* a rider on the ridge road: he closes faster than on the train line, leans his horse into a sideways move, and can be sent round behind the coach (next) */
+function ridgeRide(h, e, dt) {
+  if (h.next && (h.via -= dt) <= 0) { h.tx = h.next[0]; h.next = null; }
+  const want = clamp((h.tx - h.x) * 1.1, -6, 13), lat = clamp((h.tz - h.z) * 1.3, -3.4, 3.4); h.vx += (want - h.vx) * Math.min(1, dt * 2.5); h.vz = (h.vz || 0) + (lat - (h.vz || 0)) * Math.min(1, dt * 3); h.z += h.vz * dt;
+  if (e && !h.next && Math.abs(h.tx - h.x) < 0.7 && Math.abs(h.tz - h.z) < 0.9) e.rideIn = true;
+}
+/* a horse with no rider: kept off the rock in the Narrows; a man who gave up goes with it */
+function ridgeLoose(h, e) { if (RIDGE.mode === 'narrow') h.z = clamp(h.z, RZ - 2.7, RZ + 2.7); if (e && e.horse === h && !e.alive && h.x < ORG.x - ORG.back) { e.g.visible = false; e.state = 'off'; } }
+/* the Marshal changes sides: he drops back, crosses behind the coach and comes up the other side */
+function swapSide(e, s) { const h = e.horse; e.to = null; e.dash = false; e.state = 'ride'; e.rideIn = false; e.t = 0; e.ring = 0; h.next = s; h.via = 1.0; h.tx = RX - 10.5; h.tz = s[1]; play(e, 'P Pistol Idle', { fade: 0.25 }); }
+/* on the ridge road nobody in a saddle or on the wagon draws on you from beyond 9 m */
+const inRange = e => !ORG.ridge || !(e.horse || e.deck) || e.g.position.distanceTo(camera.position) < 9.4;
+/* no clear line to a mounted man: he edges in toward the middle of the road, he never vanishes */
+function closeIn(e) { const h = e.horse; e.t = 0; e.losAt = -9; if (!h) return; h.tz += (RZ - h.tz) * 0.35; h.tx = Math.max(h.tx, RX - 7.5); }
+/* phones and tablets have no physics: off the wagon on his recorded fall, down to the road and left behind */
+function deckFall(e, dt) { const o = e.fall, p = e.g.position; if (!o) { e.deck = null; return; } o.y -= 9.8 * dt; p.y = Math.max(0, p.y + o.y * dt); const on = p.y <= 0; if (on && !o.hit) { o.hit = true; o.z = 0; dust(p.clone().setY(0.1), 1.2); sfx('wood', 0.5, 0.55); }
+  o.x += ((on ? -trainFx.v : -trainFx.v * 0.4) - o.x) * Math.min(1, dt * 4); p.x += o.x * dt; p.z += o.z * dt; e.gy = p.y; if (p.x < ORG.x - ORG.back + 2) { e.g.visible = false; e.state = 'off'; e.deck = null; } }
+/* the arrival shot keeps him in the middle of the picture, then lets go as the camera settles */
+function followShow(u) { const e = men.find(q => q.w && q.w.show && q.area === game.area && q.g.visible); if (!e) return; const k = sstep(clamp(u / 0.3, 0, 1)) * (1 - sstep(clamp((u - 0.72) / 0.28, 0, 1))); view.look.lerp(e.bones.Spine02.getWorldPosition(cam.v2), k * 0.9); }
 
 // ---------- people: lawmen and townsfolk ----------
 const men = [];   // the pool; a man is reused from area to area
@@ -1281,11 +1487,12 @@ const AREAS = [
       { file: 'deputy', at: 0, with: 8, enter: 'step', from: [5.8, -31.0], to: [2.3, -27.4] },
     ] },
 ];
-AREAS.push(...BANK_AREAS, ...TRAIN_AREAS);   /* 0.17.0 (next): Stage 2, the Bank Vault, follows the street */
+AREAS.push(...BANK_AREAS, ...TRAIN_AREAS, ...RIDGE_AREAS);   /* 0.17.0 (next): Stage 2, the Bank Vault, follows the street */
 function spawn(e, w) {
   if (e.rag) RAG.free(e); e.ragIn = null; e.push = null;
   if (e.meltU) e.meltU.value = 0; e.route = null; e.trail = null; e.waitT = 0; e.w = w; e.state = 'wait'; e.t = 0; e.ring = 0; e.alive = true; e.armed = w.enter !== 'run'; e.hostile = w.enter !== 'run'; e.hits = 0; e.g.visible = false;
-  e.gy = w.y || 0; e.pi = 0; e.lp = null; e.to = null; e.losAt = -9; e.vt = 0; e.juggle = 0; e.fl = null; e.vy = 0; e.lift = 0; e.hatGone = false; e.gaveUp = false; e.dash = e.dodge = e.said = false; e.bossAt = 0; e.round = 0; e.low = 0; e.threw = false; e.fired = false; e.area = game.area;
+  e.gy = w.y || 0; e.pi = 0; e.lp = null; e.to = null; e.losAt = -9; e.vt = 0; e.juggle = 0; e.fl = null; e.vy = 0; e.lift = 0; e.hatGone = false; e.gaveUp = false; e.dash = e.dodge = e.said = false; e.bossAt = 0; e.round = 0; e.low = 0; e.threw = false; e.fired = false; e.area = game.area; e.deck = null;
+  if (e.horse && AREAS[game.area].ridge) { e.horse.man = null; e.horse.loose = e.horse.loose || 0.001; e.horse = null; }
   if (e.gun.parent !== e.holder) e.holder.add(e.gun);
   e.g.rotation.x = 0; e.gun.position.set(0, 0.07, 0.02); e.gun.rotation.set(0, Math.PI, 0); e.gun.visible = e.armed;
   e.g.position.set(w.from[0], w.y || 0, w.from[1]); faceUs(e, 1);
@@ -1403,17 +1610,20 @@ function updateEnemy(e, dt) {
   switch (e.state) {
     case 'wait':
       if (w.duel && game.cut && game.cut.phase === 'out') break;
+      if (w.enter === 'ride' && AREAS[game.area].ridge && (game.cut && game.cut.phase === 'out' || !trainFx.horses.some(h => !h.g.visible) || AREAS[game.area].file && men.filter(o => o.horse && o.alive && o.area === game.area).length >= AREAS[game.area].file.length)) break;   /* no horse free yet: he waits, a loose one is never pulled out of the picture */
+      if (w.enter === 'deck' && !(RIDGE.wagon && RIDGE.wagon.on)) break;
       if (w.boss || w.with) {   /* the boss comes when the rest are down; his men follow him */
         const B = men.find(o => o.area === game.area && o.w && o.w.boss);
-        if (w.boss ? game.rail || game.cut || game.areaT < 2 || men.some(o => o !== e && o.area === game.area && o.hostile && o.alive && !o.w.with) : !B || !B.bossAt || game.areaT < B.bossAt + w.with) break;
+        if (w.boss ? w.show ? game.cut : game.rail || game.cut || game.areaT < 2 || men.some(o => o !== e && o.area === game.area && o.hostile && o.alive && !o.w.with) : !B || !B.bossAt || game.areaT < B.bossAt + w.with) break;
         if (w.boss) { e.bossAt = game.areaT; bossUp(e); }
       }
       if (game.areaT >= w.at) {
         if (w.duel) { e.g.visible = true; e.low = 1; clearLane(e); nextDraw(e); play(e, e.act.Stand ? 'Stand' : 'P Pistol Idle', { fade: 0 }); break; }
         /* 0.20.0: his spot is still taken (a man giving up, a body): wait for it to clear, 4 s at most */
-        if (e.waitT < 4 && men.some(o => o !== e && o.g.visible && o.state !== 'off' && Math.hypot(o.g.position.x - w.from[0], o.g.position.z - w.from[1]) < 0.75 && Math.abs((o.gy || 0) - (w.y || 0)) < 1.2)) { e.waitT += dt; break; }
+        if (e.waitT < 4 && w.enter !== 'deck' && men.some(o => o !== e && o.g.visible && o.state !== 'off' && Math.hypot(o.g.position.x - w.from[0], o.g.position.z - w.from[1]) < 0.75 && Math.abs((o.gy || 0) - (w.y || 0)) < 1.2)) { e.waitT += dt; break; }
         e.g.visible = true; e.t = 0;
         if (w.roof) { e.state = 'rise'; play(e, 'P Crouch Idle', { fade: 0 }); }
+        else if (w.enter === 'deck') { e.state = 'ride'; e.rideIn = false; e.deck = w.deck; play(e, 'P Pistol Idle', { fade: 0 }); }
         else if (w.enter === 'ride') { e.state = 'ride'; play(e, 'P Pistol Idle', { fade: 0 }); mount(e); }
         else if (w.enter === 'doors') { e.state = 'walk'; e.walkL = undefined; play(e, 'R Pistol Walk', { fade: 0 }); sfx(pick(['creak1', 'creak2']), 0.7); }
         else if (w.enter === 'step') { e.state = 'walk'; e.walkL = undefined; play(e, 'R Pistol Run', { fade: 0 }); sfx(pick(['creak1', 'creak2']), 0.6); }
@@ -1427,6 +1637,7 @@ function updateEnemy(e, dt) {
       if (e.t >= e.drawAt) { e.said = false; hud.stamp(true, 'Draw!'); game.drawT = 0.7; sfx('lever1', 0.9, 1.3, true); e.state = 'aim'; e.t = 0; e.ring = 0; e.ringTime = DUEL[e.round] * T.ring / 1.45; play(e, 'P Pistol Aim Neutral', { fade: 0.1 }); }
       break;
     case 'ride':
+      if (e.deck) { faceUs(e, 1); if (!e.alive || !RIDGE.wagon.there || game.areaT < (w.up || 0)) break; e.rideIn = true; }
       if (e.rideIn) { e.state = 'settle'; e.t = 0; }
       break;
     case 'walk': {
@@ -1478,8 +1689,9 @@ function updateEnemy(e, dt) {
       faceUs(e, Math.min(1, dt * 6));
       if (w.throwAfter && !e.threw && e.t > 0.25) { e.state = 'throwing'; e.t = 0; e.gun.visible = false; play(e, 'Crouch Pull and Throw', { fade: 0.2, once: true }); break; }
       if (e.armed && !e.gun.visible && e.gun.parent === e.holder) e.gun.visible = true;   /* hit mid-throw: the pistol comes back out */
-      if (e.t > (w.quick ? 0.15 : 0.45) && ringsActive() < T.maxRings && !game.rail && inView(e)) startAim(e);
+      if (e.t > (w.quick ? 0.15 : 0.45) && ringsActive() < T.maxRings && !game.rail && inRange(e) && inView(e)) startAim(e);
       /* safety net: a man with no clear shot for 3 s ducks away and counts as gone, so an area can never stall */
+      else if (e.deck || ORG.ridge && e.horse) { if (!game.rail && e.t > 2 && !inView(e)) closeIn(e); }
       else if (!game.rail && !e.horse && e.t > 1.5 && !e.to && !inView(e) && onScreen(e.g.position.clone().setY(e.gy + 1.2))) sidestep(e);   /* 0.16.0: blocked but on screen: he steps into the open */
       else if (!game.rail && !e.horse && e.t > 3 && !inView(e) && !onScreen(e.g.position.clone().setY(e.gy + 1.2))) { e.state = 'off'; e.g.visible = false; e.alive = false; checkClear(); }
       break;
@@ -1491,7 +1703,8 @@ function updateEnemy(e, dt) {
     case 'recover':
       faceUs(e, Math.min(1, dt * 6));
       if (e.armed && !e.gun.visible && e.gun.parent === e.holder) e.gun.visible = true;
-      if (e.t > e.wait && ringsActive() < T.maxRings && inView(e)) startAim(e);
+      if (e.t > e.wait && ringsActive() < T.maxRings && inRange(e) && inView(e)) startAim(e);
+      else if (e.deck || ORG.ridge && e.horse) { if (!game.rail && e.t > e.wait + 1.5 && !inView(e)) closeIn(e); }
       else if (!game.rail && e.t > e.wait + 3 && !inView(e)) { e.state = 'off'; e.g.visible = false; e.alive = false; checkClear(); }   /* same safety net as settle: never stall an area */
       break;
     case 'react':
@@ -1503,9 +1716,9 @@ function updateEnemy(e, dt) {
       if (e.t > 0.8) { e.state = 'walk'; e.walkL = undefined; play(e, 'Run', { fade: 0.2 }); }
       break;
     case 'disarmed':
-      if (w.boss && e.t > 0.6) { flee(e); break; }
+      if (w.boss && e.t > 0.6 && !e.horse) { flee(e); break; }
       if (e.t > 1.0 && !e.gaveUp) { e.gaveUp = true; play(e, 'P Crouch Idle', { fade: 0.5 }); }
-      if (e.t > 1.7 && w.enter !== 'ride') flee(e);
+      if (e.t > 1.7 && w.enter !== 'ride' && w.enter !== 'deck') flee(e);
       break;
     case 'flee': {
       /* 0.20.0: a beaten man gets up and runs back the way he came in (or ducks behind the cover he rose from) instead of blinking out */
@@ -1527,8 +1740,9 @@ function updateEnemy(e, dt) {
       break;
   }
   /* his recorded fall plays for a beat so the hit reads, then his own weight takes over (a blast throws him at once) */
-  if (e.ragIn && !e.rag && e.state === 'dead') { if (e.ragIn.blast || e.t > (e.ragIn.clip ? 0.03 : 0.13)) { if (e.horse) e.horse.loose = e.horse.loose || 0.001; RAG.start(e, e.ragIn); e.ragIn = null; e.horse = null; } else RAG.track(e, dt); }
+  if (e.ragIn && !e.rag && e.state === 'dead') { if (e.ragIn.blast || e.t > (e.ragIn.clip ? 0.03 : 0.13)) { if (e.horse) e.horse.loose = e.horse.loose || 0.001; RAG.start(e, e.ragIn); e.ragIn = null; e.horse = null; e.deck = null; } else RAG.track(e, dt); }
   if (e.rag) { if (e.rag.clip) RAG.follow(e, dt, d => { e.mixer.update(d * ((e.rag.fall || 1) > 0.9 ? e.fallRate || 1 : 1.2)); return e.cur.time / e.cur.getClip().duration; }); RAG.pose(e); if (e.rag.done && e.rag.low && groundV() > 1) e.g.position.x -= groundV() * dt; e.key.visible = false; if (e.ringDead > 0) e.ringDead -= dt; return; }
+  if (e.state === 'dead' && e.deck && !e.ragIn) deckFall(e, dt);
   if (e.push) { e.g.position.addScaledVector(e.push, dt); e.push.multiplyScalar(Math.max(0, 1 - dt * 2.2)); }
   giveRoom(e, dt); e.mixer.update(dt); applyFlinch(e, dt); if (e.horse) rideMan(e, dt);
   if (e.ringDead > 0) e.ringDead -= dt;
@@ -1541,16 +1755,21 @@ function updateEnemy(e, dt) {
 /* 0.23.0 The Boss (working name). He ends the first two stages and the game. Body shots chip him, head shots count double, and his gun hand
    is the weak point: hit it while he draws and the shot is stopped. Every few hits he runs to a new spot. Beaten, he gets away, until the duel. */
 const DUEL = [1.15, 0.95, 0.8];   /* his draw in each round, in seconds (Easy is slower) */
-function bossUp(e) { const w = e.w; e.hp = e.hpMax = w.boss || w.duel; e.since = 0; e.spot = 0; e.dodge = false; hud.boss(e); if (w.boss) { sfx('creak1', 1, 0.5); popup(innerWidth / 2, innerHeight * 0.4, CAST[e.file], 'j'); } }
+const nameOf = e => e.w && e.w.name || CAST[e.file];
+function bossUp(e) { const w = e.w; e.hp = e.hpMax = w.boss || w.duel; e.since = 0; e.spot = 0; e.dodge = false; hud.boss(e); if (w.boss) { if (w.enter !== 'ride') sfx('creak1', 1, 0.5); popup(innerWidth / 2, innerHeight * 0.4, nameOf(e), 'j'); } }
 /* the ground between you and him is bare: anything standing there goes under until the next game */
 function clearLane(e) { for (const o of men) if (o !== e && o.g.visible) { if (o.rag) RAG.free(o); o.state = 'off'; o.alive = false; o.g.visible = false; if (o.gun.parent === scene) o.gun.visible = false; }
   const F = trainFx, a = V(AREAS[game.area].pos), b = e.g.position, c = new THREE.Vector3(), bb = new THREE.Box3(), L = new THREE.Line3(a.clone().setY(0), b.clone().setY(0)), q = new THREE.Vector3(); F.sunk = F.sunk || [];
   for (const o of F.world) { if (!o.p.visible) continue; bb.setFromObject(o.p); if (bb.isEmpty() || bb.max.x - bb.min.x > 7) continue; bb.getCenter(c).setY(0); L.closestPointToPoint(c, true, q); if (q.distanceTo(c) < 1.3 + (bb.max.x - bb.min.x) / 2) { o.p.position.y -= 60; o.p.updateMatrixWorld(true); F.sunk.push(o.p); } } }
-function bossDash(e) { const S = e.w.spots; e.dodge = false; if (!S) return; e.to = S[e.spot++ % S.length]; e.trail = trailTo(e, e.to); e.dash = true; e.state = 'walk'; e.walkL = undefined; e.t = 0; e.ring = 0; play(e, 'R Pistol Run', { fade: 0.15 }); }
+function bossDash(e) { const S = e.w.spots; e.dodge = false; if (!S) return; if (e.horse) return swapSide(e, S[e.spot++ % S.length]); e.to = S[e.spot++ % S.length]; e.trail = trailTo(e, e.to); e.dash = true; e.state = 'walk'; e.walkL = undefined; e.t = 0; e.ring = 0; play(e, 'R Pistol Run', { fade: 0.15 }); }
 /* true while he is still standing */
 function bossHit(e, zone, p, dir, sx, sy, blast) {
   const drawing = e.state === 'aim', weak = zone === 'gun', dmg = blast ? 3 : weak ? drawing ? 3 : 2 : zone === 'head' || zone === 'hat' ? 2 : 1;
   game.stats.hits++; game.hitsRow++; if (game.hitsRow % 2 === 0) game.combo = Math.min(8, game.combo + 1); hud.combo(); e.hp -= dmg; e.since += dmg; hud.boss(e);
+  if (e.hp <= 0 && e.horse) {   /* the Marshal: the last shot takes him out of the saddle, like any rider (hitEnemy carries on from here) */
+    game.stats.hits--; for (const o of men) if (o.area === game.area && o.w && o.w.with && o.state === 'wait') { o.state = 'off'; o.alive = false; }
+    hitStop(0.12); scorePts(5000, sx, sy, 'Boss Beaten', 'j'); setTimeout(() => hud.boss(null), 900); return true;
+  }
   if (e.hp <= 0) {
     if (e.gun.parent === e.holder) flyGun(e, dir); e.armed = false; e.alive = false; e.state = 'disarmed'; e.gaveUp = true; e.t = 0; e.ring = 0; e.dash = false; e.to = null; play(e, 'R Standing React Large From Front', { fade: 0.08, once: true });
     hitStop(0.12); sfx('ricochet1', 0.9); for (const o of men) if (o.area === game.area && o.w && o.w.with && o.state === 'wait') { o.state = 'off'; o.alive = false; }
@@ -1576,7 +1795,7 @@ let NAV = null; const BODY = 0.3, LEAF = [];
 /* porches and steps: his feet follow the floor map */
 function onGround(e, dt) { if (!NAV || !e.w.ground) return; const y = e.g.position.y, f = NAV.floor(e.g.position.x, e.g.position.z); e.g.position.y = y + clamp(f - y, -2.4 * dt, 2.4 * dt); }
 function planWalks() {
-  const flat = w => w.enter !== 'ride' && !w.roof, pts = w => [w.from, ...(w.path || []), ...(w.to ? [w.to] : []), ...(w.spots || [])], moving = new Set(); for (const o of trainFx.world) o.p.traverse(q => moving.add(q));
+  const flat = w => w.enter !== 'ride' && w.enter !== 'deck' && !w.roof, pts = w => [w.from, ...(w.path || []), ...(w.to ? [w.to] : []), ...(w.spots || [])], moving = new Set(); for (const o of [...trainFx.world, ...RIDGE.world]) o.p.traverse(q => moving.add(q));
   NAV = createNav({ THREE, solids, skip: m => moving.has(m), near: AREAS.flatMap(A => A.wave.filter(flat).flatMap(pts)), decks: streetDoors.filter(d => d.cx < 40 && d.z < ROOM.z0 - 2 && d.y > 0.1).map(d => ({ x: d.cx, z: d.z + 0.3, y: d.y })), open: [...streetDoors.map(d => ({ x: d.cx, z: d.z, r: 0.55 })), { x: 0, z: ROOM.z0, r: 0.7 }] });
   const rep = NAV.report = [], room = (p, max) => NAV.gap(p[0], p[1]) >= 0.34 ? p : (q => q ? [q[0], q[1], ...p.slice(2)] : p)(NAV.near(p[0], p[1], 0.36, max));
   for (const A of AREAS) for (const w of A.wave) { if (!flat(w)) continue; if (w.spots) w.spots = w.spots.map(s => room(s, 0.6)); if (w.to) w.to = room(w.to, 0.9); else if (w.enter === 'rise' || w.enter === 'throw') w.from = room(w.from, 0.35);
@@ -1783,7 +2002,7 @@ function resolveShot(r) {
   for (const s of sticks) { if (!s.alive) continue; _s.center.copy(s.m.position); _s.radius = (TOUCH ? 0.45 : 0.38) * MODES[MODE].hit; const p = r.intersectSphere(_s, new THREE.Vector3()); if (p) consider(p.distanceTo(r.origin) - 0.3, { stick: s, point: p }); }
   for (const e of men) {
     const falling = !e.alive && e.state === 'dead' && (e.t < 1.5 || (e.lift || 0) > 0.05) && (e.juggle || 0) < 8 && e.hostile;   /* arcade multi-hit: keep shooting a falling man */
-    if ((!e.alive && !falling) || !e.g.visible || !e.hostile) continue; e.g.updateMatrixWorld(true);   /* townsfolk can't be hit (Jacob): bullets pass through them */
+    if ((!e.alive && !falling) || !e.g.visible || !e.hostile || e.w.show && game.rail) continue; e.g.updateMatrixWorld(true);   /* show: his arrival is a picture, not a target */   /* townsfolk can't be hit (Jacob): bullets pass through them */
     for (const [zone, bone, up, rad] of ZONES) {
       if ((zone === 'gun' || zone === 'hand') && (falling || !e.armed || !e.gun.visible)) continue;
       if (falling && zone === 'hat') continue;
@@ -1860,7 +2079,7 @@ function hitEnemy(e, zone, p, sx, sy, blast) {
   const dir = p.clone().sub(camera.position).normalize();
   if (e.hostile && !e.w.boss) flinch(e, dir, zone === 'head' ? 0.55 : zone === 'gun' ? 0.2 : 0.4);
   if (e.w.duel) { if (!duelHit(e, p, dir, sx, sy)) return; zone = 'head'; }
-  if (e.w.boss) { flinch(e, dir, 0.12); impactHit(p, zone === 'head' || zone === 'hat', dir); bossHit(e, zone, p, dir, sx, sy, blast); return; }
+  if (e.w.boss) { flinch(e, dir, 0.12); impactHit(p, zone === 'head' || zone === 'hat', dir); if (!bossHit(e, zone, p, dir, sx, sy, blast)) return; zone = 'chest'; }
   impactHit(zone === 'gun' ? e.gun.getWorldPosition(new THREE.Vector3()) : p, zone === 'head' || zone === 'hat', dir); if (e.hostile) e.ringDead = 0.3;
   if (!e.hostile) {
     // a townsperson: never shoot townsfolk
@@ -1885,8 +2104,9 @@ function hitEnemy(e, zone, p, sx, sy, blast) {
   if (zone === 'leg' && game.weapon === 'revolver') { e.hits++; e.state = 'react'; e.t = 0; e.ring = 0; play(e, 'R Standing React Large From Front', { fade: 0.06, once: true }); blood(p, dir, 0.6); scorePts(150, sx, sy); if (e.hits < 2) return; }
   e.alive = false; e.state = 'dead'; e.ring = 0;
   const head = zone === 'head' || zone === 'hat'; if (head) { game.stats.heads++; dealCard(); }
-  const fell = playFall(e, head, blast ? p.clone().sub(blast).setY(0).normalize() : dir, !!(blast || e.horse));
-  e.ragIn = RAG ? { dir: dir.clone(), point: p.clone(), force: (GUNS[game.weapon] && game.weapon === 'shotgun' ? 2.1 : game.weapon === 'rifle' ? 1.35 : 1) * (head ? 0.85 : 1), tone: head ? 0 : 1, blast, clip: fell, air: !!e.horse } : null;
+  const fell = playFall(e, head, blast ? p.clone().sub(blast).setY(0).normalize() : dir, !!(blast || e.horse || e.deck));
+  if (e.deck) e.fall = { x: -1.4, y: 1.6, z: (e.w.deck[2] || rnd(-1, 1)) < 0 ? -2.7 : 2.7 };   /* off the side of the wagon and left behind on the road */
+  e.ragIn = RAG ? { vel: e.deck ? new THREE.Vector3(e.fall.x, e.fall.y, e.fall.z) : undefined, dir: dir.clone(), point: p.clone(), force: (GUNS[game.weapon] && game.weapon === 'shotgun' ? 2.1 : game.weapon === 'rifle' ? 1.35 : 1) * (head ? 0.85 : 1), tone: head ? 0 : 1, blast, clip: fell, air: !!e.horse || !!e.deck } : null;
   if (blast && !RAG) { e.vy = 4.2; e.push = dir.clone().setY(0).normalize().multiplyScalar(3); }   /* no physics on phones: thrown up and back on his recorded fall */
   blood(p, dir, head ? 1.2 : 1); sfx('wood', 0.25, 0.7);
   scorePts(SCORE[zone], sx, sy, head ? 'Headshot' : '', head ? 'j' : '');
@@ -1928,7 +2148,7 @@ function checkClear() {
   if (hostilesLeft() || game.cleared) return;
   game.cleared = true; game.clearT = 0;
   endEye();
-  if (game.area === AREAS.length - 1) game.slowTarget = 0.22;   /* the stage's last man falls in slow motion; between stops the camera just moves on */
+  if (game.area === AREAS.length - 1 || AREAS[game.area].duel) game.slowTarget = 0.22;   /* the stage's last man falls in slow motion; between stops the camera just moves on */
 }
 function hitStop(s) { game.stop = Math.max(game.stop, s); }
 
@@ -1940,7 +2160,7 @@ let FXS = null, fxGY = -1e6; const FX_ON = Q.has('fx') ? Q.get('fx') !== '0' : F
 /* the floor under a point: sprites fade out just above it */
 function floorAt(p) { _fxRay.set(new THREE.Vector3(p.x, p.y + 0.1, p.z), new THREE.Vector3(0, -1, 0)); _fxRay.far = 4; const h = _fxRay.intersectObjects(solids, false)[0]; return h ? h.point.y : 0; }
 /* smoke takes its shade from the air it is in */
-function fxTint(inside, dawn) { const c = inside ? [0.62, 0.5, 0.4] : dawn ? [0.8, 0.64, 0.54] : [0.42, 0.34, 0.32]; for (let i = 0; i < 3; i++) FXT[i] = c[i]; }
+function fxTint(inside, dawn, day) { const c = inside ? [0.62, 0.5, 0.4] : day ? [1.0, 0.86, 0.7] : dawn ? [0.8, 0.64, 0.54] : [0.42, 0.34, 0.32]; for (let i = 0; i < 3; i++) FXT[i] = c[i]; }
 function stepFx(dt) {
   for (const l of lampLights) { if (l.dead) { if (l.fl) { l.fl.stop(); l.fl = null; } continue; } if (!l.fl) l.fl = FXS.flame(0, 0, 0, 0.13); l.s.getWorldPosition(_lp); l.fl.move(_lp.x, _lp.y - 0.05, _lp.z); }
   weather(dt); storm(dt); drapes(dt);
@@ -1948,7 +2168,7 @@ function stepFx(dt) {
 }
 /* 0.24.0 weather: ground mist and blown dust on the wind outdoors, a low haze of lamp and gun smoke indoors. Thin, low and mostly past the men, so nobody hides in it. */
 const AIR = { area: -1, t: 0 };
-function airOf(A) { if (!A) return null; if (A.train && A.moving) return null; if (A.inside || !A.train && (game.area < 2 || game.area > 4)) return { n: 6, d: [4, 10], r: 5, y: [2.3, 3.1], s: [3, 4.5], a: 0.075, w: 0.1, life: 14, c: 1.5, sheet: 'cloud', gy: -1e6 };
+function airOf(A) { if (!A) return null; if ((A.train || A.ridge) && A.moving) return null; if (A.ridge) return { n: 8, d: [9, 24], r: 14, y: [0.4, 1.4], s: [4, 7], a: 0.2, w: 1.4, life: 8, col: [1.0, 0.86, 0.66], sheet: 'cloud', gy: 0 }; if (A.inside || !A.train && (game.area < 2 || game.area > 4)) return { n: 6, d: [4, 10], r: 5, y: [2.3, 3.1], s: [3, 4.5], a: 0.075, w: 0.1, life: 14, c: 1.5, sheet: 'cloud', gy: -1e6 };
   return A.brake ? { n: 16, d: [9, 26], r: 15, y: [0.8, 2], s: [5, 9], a: 0.36, w: 1.6, life: 8, col: [0.95, 0.66, 0.44], sheet: 'cloud', gy: 0 } : { n: 11, d: [8, 22], r: 13, y: [0.4, 1.3], s: [4.5, 8], a: 0.5, w: 0.55, life: 12, col: [0.42, 0.5, 0.68], sheet: 'cloud', gy: -0.6 }; }
 const _wf = new THREE.Vector3(), _wr = new THREE.Vector3();
 function airPuff(K, age) { camera.getWorldDirection(_wf).setY(0).normalize(); _wr.set(-_wf.z, 0, _wf.x); const d = rnd(...K.d), r = rnd(-K.r, K.r) - (age ? 0 : K.w * 2), s = rnd(...K.s), C = K.col || FXT.map(v => v * K.c);
@@ -2034,7 +2254,7 @@ function sparks(p, n) {
 const holes = [];
 function impact(p, n) {
   dust(p.clone().addScaledVector(n, 0.03), 0.35); splinters(p, n, 6, chipM, 0.025); sfx('wood', 0.5, rnd(0.9, 1.2));
-  if (p.y < 0.6 && p.x > TX - 60 && trainFx.v > 0) return;   /* the desert is sliding past: no bullet hole can stay on it */
+  if (p.y < (ORG.ridge ? 99 : 0.6) && p.x > TX - 60 && trainFx.v > 0) return;   /* the desert is sliding past: no bullet hole can stay on it */
   const d = sprite('scorch_01', 0x111111, THREE.NormalBlending, 0.85); d.position.copy(p).addScaledVector(n, 0.01); d.scale.setScalar(0.06); scene.add(d); holes.push(d);
 }
 const bloodM = new THREE.MeshBasicMaterial({ color: 0x3a0503 });
@@ -2053,6 +2273,7 @@ function breakIt(b, p, sx, sy, silent) {
   const c = b.box.getCenter(new THREE.Vector3());
   if (b.kind === 'pane') { splinters(c, new THREE.Vector3(0, 0.3, 1), 30, paneShardM, 0.06); sfx('glass1', 1, rnd(0.85, 0.95)); if (!silent) scorePts(100, sx, sy); return; }
   if (GUNS[b.kind]) { const G = GUNS[b.kind]; takePickup(b); game.weapon = b.kind; game.rifle = G.n; game.fireCool = 0.25; sfx(b.kind === 'dynamite' ? 'paper' : 'lever1', 1); setTimeout(() => sfx(b.kind === 'shotgun' ? 'shells1' : 'lever_cyc', 0.8), 200); hud.cyl(); hud.reload(false); popup(sx, sy - 30, G.name + '!', 'j'); return; }
+  if (b.kind === 'charge') return blowCharge(b, sx, sy);
   if (b.kind === 'life') { takePickup(b); player.lives = Math.min(T.lives, player.lives + 1); hud.lives(); sfx('glass1', 0.6, 1.3); sparks(c, 12); popup(sx, sy - 30, 'Extra Life!', 'j'); return; }
   if (b.item) { smash(b, c, p); if (!silent) { game.smash = game.t - (game.smashT || -9) < 1.6 ? (game.smash || 1) + 1 : 1; game.smashT = game.t; scorePts(100 * game.smash, sx, sy, game.smash > 2 ? game.smash + ' In A Row' : ''); } return; }
   splinters(c, new THREE.Vector3(0, 0.6, 0.5), 22, glassM, 0.035); sfx('glass1', 0.9, rnd(0.92, 1.08));
@@ -2078,12 +2299,12 @@ function smash(b, c, p) {
   sparks(c, 5); sfx(pick(['ricochet1', 'ricochet2']), 0.4, 1.2); sfx('metal2', 0.7, rnd(1, 1.3));
 }
 function flyGun(e, dir) {
-  const g = e.gun; scene.attach(g); const v = dir.clone().multiplyScalar(-1.2).add(new THREE.Vector3(rnd(-1.5, 1.5), 3.2, 0)); const w = new THREE.Vector3(rnd(-6, 6), rnd(-14, 14), rnd(-20, 20)); const floorY = (e.gy || 0) + 0.04;
-  addFx(g, 3, (f, k, dt) => { if (g.position.y > floorY) { v.y -= 9.8 * dt; g.position.addScaledVector(v, dt); g.rotation.x += w.x * dt; g.rotation.y += w.y * dt; g.rotation.z += w.z * dt; } else { g.position.y = floorY; if (!f.landed) { f.landed = 1; sfx('metal1', 0.5, 1.2); } } });
+  const g = e.gun; scene.attach(g); const v = dir.clone().multiplyScalar(-1.2).add(new THREE.Vector3(rnd(-1.5, 1.5), 3.2, 0)); const w = new THREE.Vector3(rnd(-6, 6), rnd(-14, 14), rnd(-20, 20)); const run = ORG.ridge && (e.horse || e.deck), floorY = run ? 0.04 : (e.gy || 0) + 0.04;
+  addFx(g, 3, (f, k, dt) => { if (g.position.y > floorY) { v.y -= 9.8 * dt; g.position.addScaledVector(v, dt); g.rotation.x += w.x * dt; g.rotation.y += w.y * dt; g.rotation.z += w.z * dt; } else { g.position.y = floorY; if (!f.landed) { f.landed = 1; sfx('metal1', 0.5, 1.2); } if (run) g.position.x -= groundV() * dt; } });
   fx[fx.length - 1].keep = true;
 }
 function dropGun(e) {
-  const g = e.gun, base = e.w && e.w.enter === 'ride' ? 0 : e.gy || 0, floorY = base + 0.04, onDirt = base < 0.3; let lay = null; setTimeout(() => { if (g.parent === scene || e.alive || !e.g.visible) return; scene.attach(g); const v = new THREE.Vector3(rnd(-0.5, 0.5), 0.5, rnd(-0.3, 0.3)); addFx(g, 3, (f, k, dt) => { if (g.position.y > floorY) { v.y -= 9.8 * dt; g.position.addScaledVector(v, dt); g.rotation.z += 6 * dt; } else { g.position.y = floorY; if (!lay) lay = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd(0, 6.28)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2)); g.quaternion.slerp(lay, Math.min(1, dt * 14)); }
+  const g = e.gun, base = e.w && (e.w.enter === 'ride' || e.w.enter === 'deck') ? 0 : e.gy || 0, floorY = base + 0.04, onDirt = base < 0.3; let lay = null; setTimeout(() => { if (g.parent === scene || e.alive || !e.g.visible) return; scene.attach(g); const v = new THREE.Vector3(rnd(-0.5, 0.5), 0.5, rnd(-0.3, 0.3)); addFx(g, 3, (f, k, dt) => { if (g.position.y > floorY) { v.y -= 9.8 * dt; g.position.addScaledVector(v, dt); g.rotation.z += 6 * dt; } else { g.position.y = floorY; if (!lay) lay = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd(0, 6.28)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2)); g.quaternion.slerp(lay, Math.min(1, dt * 14)); }
     if (onDirt) g.position.x -= groundV() * dt; }); fx[fx.length - 1].keep = true;   /* 0.25.1: it lies on its side, and beside a moving train it stays with the ground instead of keeping up with us */ }, 350);
 }
 function flyHat(e, dir) {
@@ -2107,7 +2328,7 @@ const hud = {
     el.innerHTML = s; el.style.transform = `rotate(${(T.rounds - player.rounds) * 60}deg)`;
   },
   /* the hand being dealt: aces and eights, and the fifth card nobody knows */
-  boss(e) { const b = $('boss'); b.classList.toggle('on', !!e); if (e) { b.firstElementChild.textContent = CAST[e.file]; b.lastElementChild.firstElementChild.style.width = Math.max(0, e.hp / e.hpMax * 100) + '%'; } },
+  boss(e) { const b = $('boss'); b.classList.toggle('on', !!e); if (e) { b.firstElementChild.textContent = nameOf(e); b.lastElementChild.firstElementChild.style.width = Math.max(0, e.hp / e.hpMax * 100) + '%'; } },
   hand() { const n = game.eyeT > 0 ? 5 : game.eye || 0; $('hand').classList.toggle('full', n === 5); [...$('hand').children].forEach((c, i) => c.classList.toggle('up', i < n)); },
   reload(on) { const auto = MODES[MODE].autoReload; if (on) { $('reload').firstElementChild.textContent = auto ? 'Reloading' : 'Reload'; $('reload').classList.toggle('auto', !!auto); } $('reload').classList.toggle('on', on); },
   stamp(on, text) { if (text) $('stamp').textContent = text; $('stamp').classList.toggle('on', on); $('stamp').classList.toggle('hi', !!(AREAS[game.area] || {}).duel); },
@@ -2274,7 +2495,7 @@ function startArea(i) {
   const rp = A0.rail && A0.rail.map(V), rl = A0.lookRail && A0.lookRail.map(V); if (rp && i > 0) { rp[0].copy(view.pos); rl[0].copy(view.look); }
   game.rail = A0.rail ? { pos: new THREE.CatmullRomCurve3(rp), look: new THREE.CatmullRomCurve3(rl), t: 0, T: A0.railTime } : null; game.stopT = 0; if (i === 0) cam.frame.set(0, 0, 0);
   if (A0.cut) { game.cut = { t: 0, phase: 'out', A: A0 }; game.rail = { pos: new THREE.CatmullRomCurve3([view.pos.clone(), V(A0.cut.door)]), look: new THREE.CatmullRomCurve3([view.look.clone(), V(A0.cut.doorLook)]), t: 0, T: 1.5 }; }
-  else { if (A0.key) setLights(A0, false); placeMoon(i); }
+  else { if (A0.key) setLights(A0, false); placeMoon(i); if (A0.ridge) ridgeArrive(A0, false); }
   if (A0.cut && A0.inside && A0.train) { trainFx.want = TRAIN_V; sfx('train_couple', 0.8); sfx('train_go', 0.9); }   /* she pulls out as you climb aboard */
   game.blowAt = A0.blow ? 0.15 : null;
   const used = new Set();
@@ -2390,9 +2611,10 @@ function tick(dtReal) {
     const r = game.rail; r.t += dt; const u = sstep(clamp(r.t / r.T, 0, 1));
     view.pos.copy(r.pos.getPoint(u)); view.look.copy(r.look.getPoint(u));
     const walk = Math.sin(u * Math.PI); view.pos.y += Math.abs(Math.sin(r.t * 7.5)) * 0.035 * walk; view.pos.x += Math.sin(r.t * 3.75) * 0.02 * walk;
+    if (AREAS[game.area].show) followShow(u);
     if (r.t >= r.T) game.rail = null;
     /* bank into the turn: roll with how fast the view is swinging, like a camera operator leaning into a whip pan */
-    const yaw = Math.atan2(view.look.x - view.pos.x, view.look.z - view.pos.z); if (cam.yaw != null && dt > 0) { let dy = yaw - cam.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); cam.rollT = clamp(-dy / dt * 0.035, -0.07, 0.07); } cam.yaw = yaw;
+    const yaw = Math.atan2(view.look.x - view.pos.x, view.look.z - view.pos.z); if (cam.yaw != null && dt > 0) { let dy = yaw - cam.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); cam.rollT = (AREAS[game.area] || {}).ridge ? 0 : clamp(-dy / dt * 0.035, -0.07, 0.07); } cam.yaw = yaw;   /* on the coach the horizon stays level */
     cam.frame.copy(view.look);
   } else {
     cam.yaw = null; cam.rollT = 0; game.stopT = (game.stopT || 0) + dt; if (cam.frame.lengthSq() < 1e-6) cam.frame.copy(view.look);
@@ -2414,7 +2636,7 @@ function tick(dtReal) {
   camera.position.x += Math.sin(game.t * 1.1) * 0.005 + w1 * sh * 0.04;
   camera.position.y += Math.sin(game.t * 1.7) * 0.003 + w2 * sh * 0.035;
   const look = view.look.clone(); look.y += player.kick * 0.25 - ce * 0.9; look.x += ce * 0.6;
-  { const W = trainFx.sway, on = (AREAS[game.area] || {}).train ? 1 : 0; camera.position.y += W.y * on; camera.position.z += W.x * on; look.z += W.x * on * 0.6; look.y += W.y * on * 0.5; if (on) camera.rotation.z = 0; }
+  { const W = trainFx.sway, A = AREAS[game.area] || {}, on = A.train || A.ridge ? 1 : 0; camera.position.y += W.y * on; camera.position.z += W.x * on; look.z += W.x * on * 0.6; look.y += W.y * on * 0.5; if (on) camera.rotation.z = 0; }
   camera.lookAt(look); camera.rotateZ(ce * 0.05 + cam.roll + ((AREAS[game.area] || {}).train ? trainFx.sway.r : 0) + w1 * sh * 0.008);
   camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
   if (FXS) stepFx(dt);
@@ -2509,7 +2731,7 @@ async function boot() {
   const need = {}; AREAS.forEach((a, i) => { const c = {}; for (const w of [...a.wave, ...(AREAS[i + 1] ? AREAS[i + 1].wave : [])]) c[w.file] = (c[w.file] || 0) + 1; for (const f in c) need[f] = Math.max(need[f] || 0, c[f]); });
   const jobs = []; for (const f in need) for (let i = 0; i < need[f]; i++) { LOAD.start(); jobs.push(makeMan(f).then(() => LOAD.tick())); }
   LOAD.show(0.05, 'Loading The Town');
-  await Promise.all([dressRoom(), dressBank(), dressTrain(), makeHorses(4), loadSfx(), ...jobs]);
+  await Promise.all([dressRoom(), dressBank(), dressTrain(), makeHorses(4), dressRidge(), makeHorses(2, RIDGE.team), loadSfx(), ...jobs]);
   game.stats = newStats();
   hud.lives(); hud.score(); hud.cyl(); setAim(innerWidth / 2, innerHeight * 0.45);
   const loadUnits = LOAD.done; await LOAD.step(0.76, 'Lighting The Lamps'); await hangDrapes();
@@ -2523,7 +2745,7 @@ async function boot() {
   await LOAD.step(0.8, 'Loading The Guns');
   if (HANDS) { HELD = createHeld({ renderer, load: async n => { const g = (await loadGLB(n)).scene.clone(true); prep(g); return g; }, flashTex: fxTex('muzzle_04'), glowTex: glowMat(0xffffff).map }); await HELD.ready; HELD.resize(); HELD.light(scene.environment, 1.5, true); }
   scene.updateMatrixWorld(true); try { planWalks(); } catch (err) { NAV = null; console.warn('walks not planned:', err.message); }
-  if (FILM && !Q.has('noragdoll')) { const moving = new Set(); for (const o of trainFx.world) o.p.traverse(q => moving.add(q)); if (vault.piv) vault.piv.traverse(q => moving.add(q)); scene.updateMatrixWorld(true); RAG = await createRagdolls({ THREE, solids, skip: m => moving.has(m) }); }
+  if (FILM && !Q.has('noragdoll')) { const moving = new Set(); for (const o of [...trainFx.world, ...RIDGE.world]) o.p.traverse(q => moving.add(q)); if (vault.piv) vault.piv.traverse(q => moving.add(q)); scene.updateMatrixWorld(true); RAG = await createRagdolls({ THREE, solids, skip: m => moving.has(m) }); }
   /* bullets and lines of sight find their triangle through a tree (three-mesh-bvh, MIT): testing all of them stalled a shot by up to 33 ms */
   for (const m of solids) if (m.isMesh && !m.isInstancedMesh && !m.isSkinnedMesh) { const g = m.geometry, n = g.index ? g.index.count : g.attributes.position.count; if (n < 900) continue; try { if (!g.boundsTree) computeBoundsTree.call(g, { indirect: true }); m.raycast = acceleratedRaycast; } catch (err) { console.info('no tree:', err.message); } }
   scene.updateMatrixWorld(true);   // everything placed, so rays see it before the first frame renders
@@ -2535,7 +2757,7 @@ async function boot() {
     muzzleFlash(p, 0.5); impactHit(p); smokePuff(p, 0.3); dust(p, 0.3); splinters(p, n, 2); splinters(p, n, 2, glassM, 0.03); splinters(p, n, 2, bloodM, 0.02); splinters(p, n, 2, paneShardM, 0.03); sparks(p, 2); blood(p, n, 1);
     fireball(p, 1, 1); for (const t of ['kx_fire', 'kx_smoke', 'scorch_01', 'explflip']) { const s = sprite(t, 0xffffff); s.position.copy(p); addFx(s, 1, () => {}); }
     const st = new THREE.Mesh(stickGeo, stickM); st.position.copy(p); addFx(st, 1, () => {}); }
-  men.forEach((e, i) => { e.g.visible = true; e.g.position.set(-3 + i * 0.8, 0, -5); }); for (const h of trainFx.horses) { h.g.visible = true; h.g.position.set(0, 0, -8); } for (const o of trainFx.world) o.p.visible = true;
+  men.forEach((e, i) => { e.g.visible = true; e.g.position.set(-3 + i * 0.8, 0, -5); }); for (const h of [...trainFx.horses, ...RIDGE.team]) { h.g.visible = true; h.g.position.set(0, 0, -8); } for (const o of trainFx.world) o.p.visible = true;
   camera.position.copy(view.pos); camera.lookAt(view.look); camera.updateMatrixWorld();
   /* draw EVERYTHING once, street included: textures reach the GPU on first draw, and an unseen street prop would otherwise upload mid-stage (a 137 ms hitch) */
   if (FXS) FXS.warm();
@@ -2546,22 +2768,22 @@ async function boot() {
   if (LOOK) renderer.setRenderTarget(LOOK.comp.renderTarget1); renderer.compile(scene, camera); renderer.setRenderTarget(null); drawAll(0);
   for (const o of culled) o.frustumCulled = true;
   /* the bank's rooms stand on their own out past the town: kept in one group so they are only there while you are inside */
-  { const bb = new THREE.Box3(), cc = new THREE.Vector3(), own = new Set([...men.map(e => e.g), ...trainFx.horses.map(h => h.g), SKY.town, SKY.train]);
+  { const bb = new THREE.Box3(), cc = new THREE.Vector3(), own = new Set([...men.map(e => e.g), ...trainFx.horses.map(h => h.g), ...RIDGE.team.map(h => h.g), YARD, ROAD, SKY.town, SKY.train]);
     for (const o of [...scene.children]) { if (o.isLight || o.isCamera || own.has(o) || !(o.isMesh || o.isGroup || o.isSprite) || o.target) continue; bb.setFromObject(o); if (bb.isEmpty()) continue; bb.getCenter(cc); if (Math.abs(cc.x - BX) < 11 && cc.z > -26 && cc.z < 8) BANKSET.add(o); }
     scene.add(BANKSET); placeMoon(game.area); }
   await LOAD.step(0.95);
-  if (STILL_ON) { const skip = new Set([...men.map(e => e.g), ...trainFx.horses.map(h => h.g), ...trainFx.world.map(o => o.p), ...streetDoors.map(d => d.piv), ...fx.map(f => f.o), SKY.town, SKY.train]); if (vault.piv) skip.add(vault.piv);
+  if (STILL_ON) { const skip = new Set([...men.map(e => e.g), ...trainFx.horses.map(h => h.g), ...RIDGE.team.map(h => h.g), YARD, ROAD, ...trainFx.world.map(o => o.p), ...streetDoors.map(d => d.piv), ...fx.map(f => f.o), SKY.town, SKY.train]); if (vault.piv) skip.add(vault.piv);
     for (const b of breakables) for (const o of [b.extra, b.spark]) if (o && o.isObject3D) skip.add(o);   /* bottles and jugs are batched too: the first one shot sends its batch back to single draws */
-    STILL = createStill({ scene, roots: [scene, BANKSET], skip }); }
+    skip.delete(YARD); STILL = createStill({ scene, roots: [scene, BANKSET, YARD], skip }); }
   for (const f of fx) scene.remove(f.o); fx.length = 0; if (FXS) FXS.clear(); AIR.area = -1;
   men.forEach(e => { e.g.visible = false; }); resetTrain();
   renderer.shadowMap.needsUpdate = true;   /* draw the room's shadows once, now that it is all placed */
   /* ...and do it NOW, behind the loading screen: on the first frame of the fight it compiled 4 shadow shaders and cost a 35 ms stutter */
-  if (STILL) { const v = BANKSET.visible; BANKSET.visible = true; for (const b of STILL.list) b.M.frustumCulled = false; const w = STILL.step; STILL.step = () => {}; drawAll(0); STILL.step = w; for (const b of STILL.list) b.M.frustumCulled = true; BANKSET.visible = v; renderer.shadowMap.needsUpdate = true; }   /* the batches reach the card now, not on their first fight */
+  if (STILL) { const v = BANKSET.visible, vy = YARD.visible; BANKSET.visible = YARD.visible = true; for (const b of STILL.list) b.M.frustumCulled = false; const w = STILL.step; STILL.step = () => {}; drawAll(0); STILL.step = w; for (const b of STILL.list) b.M.frustumCulled = true; BANKSET.visible = v; YARD.visible = vy; renderer.shadowMap.needsUpdate = true; }   /* the batches reach the card now, not on their first fight */
   drawAll(0);
   if (Q.has('from')) restart(); else startArea(0);
   LOAD.show(1); LOAD.on = false; setTimeout(() => { $('load').classList.add('done'); setTimeout(() => $('load').remove(), 700); }, 180);
-  window.__dm = { get HELD() { return HELD; }, blastMan: (e, p) => hitEnemy(e, 'chest', e.bones.Spine02.getWorldPosition(new THREE.Vector3()), 0, 0, p), padS, STORM, DRAPES, BEAMS, loadUnits, startEye, dealCard, muzzleFlash, eyeMen, get FXS() { return FXS; }, get STILL() { return STILL; }, explode, smokePuff, dust, get RAG() { return RAG; }, get NAV() { return NAV; }, LEAF, seats, trainFx, LOOK, LIT, THREE, scene, streetDoors, solids, breakables, sticks, tick, render, game, player, men, enemies: men, aim, setAim, shoot, reload, camera, renderer, AREAS, restart, startGame, hud, pause, ready: true };
+  window.__dm = { get HELD() { return HELD; }, blastMan: (e, p) => hitEnemy(e, 'chest', e.bones.Spine02.getWorldPosition(new THREE.Vector3()), 0, 0, p), padS, STORM, DRAPES, BEAMS, loadUnits, startEye, dealCard, muzzleFlash, eyeMen, get FXS() { return FXS; }, get STILL() { return STILL; }, explode, smokePuff, dust, RIDGE, ORG, get RAG() { return RAG; }, get NAV() { return NAV; }, LEAF, seats, trainFx, LOOK, LIT, THREE, scene, streetDoors, solids, breakables, sticks, tick, render, game, player, men, enemies: men, aim, setAim, shoot, reload, camera, renderer, AREAS, restart, startGame, hud, pause, ready: true };
   requestAnimationFrame(frame);
 }
 boot().catch(e => { console.error(e); LOAD.on = false; window.__loadFail(); });
