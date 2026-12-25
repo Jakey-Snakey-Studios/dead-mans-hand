@@ -2197,7 +2197,7 @@ function padTick(dt) {
   const p = !DEMO && window.JSSPAD && JSSPAD.pad(); if (!p) { if (padS.on) { padOn(false); aim.held = false; } return; }
   const b = i => !!(p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > 0.35)), fire = b(7) || b(5) || b(0), rel = b(2) || b(4), start = b(9);
   const dead = (x, y) => { const m = Math.hypot(x, y); if (m < 0.16) return [0, 0]; const q = Math.min(1, (m - 0.16) / 0.8); return [x / m * q, y / m * q]; }, [lx, ly] = dead(p.axes[0] || 0, p.axes[1] || 0), [rx2, ry2] = dead(p.axes[2] || 0, p.axes[3] || 0);
-  let x = Math.abs(lx) + Math.abs(ly) > Math.abs(rx2) + Math.abs(ry2) ? lx : rx2, y = x === lx ? ly : ry2; if (b(14)) x = -0.6; if (b(15)) x = 0.6; if (b(12)) y = -0.6; if (b(13)) y = 0.6;
+  const left = Math.abs(lx) + Math.abs(ly) > Math.abs(rx2) + Math.abs(ry2); let x = left ? lx : rx2, y = left ? ly : ry2; if (b(14)) x = -0.6; if (b(15)) x = 0.6; if (b(12)) y = -0.6; if (b(13)) y = 0.6;
   if (inMenu()) { padS.wait = true; padS.start = start; aim.held = false; return; }
   if (padS.wait) { if (!fire && !rel) padS.wait = false; padS.fire = fire; padS.rel = rel; }   /* the press that chose a menu button is not a shot */
   if (x || y || fire && !padS.fire || rel && !padS.rel) { padOn(true); aim.out = false; aim.down = false; }
