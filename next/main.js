@@ -1156,7 +1156,7 @@ function roadLay() {
   for (let i = 0; i < 8; i++) L.push(['boulder', { h: 3.2 + R() * 3, x: i * 13.7 + R() * 5, z: (i % 2 ? 1 : -1) * (15 + R() * 9), ry: R() * 6.28 }, 'top']);
   /* the Narrows: two walls of rock, the road 8 m wide between them */
   for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1; L.push(['boulder', { h: 7.4 + R() * 1.6, x: (i >> 1) * RWRAP / 13 + (s > 0 ? 4 : 0) + R(), z: s * (9.4 + R() * 0.7), ry: R() * 6.28 }, 'narrow']); }
-  for (let i = 0; i < 8; i++) L.push(['boulders', { size: 2 + R() * 0.8, x: i * 13.75 + R() * 4, z: (i % 2 ? 1 : -1) * (4.1 + R() * 0.4), ry: R() * 6.28 }, 'narrow']);
+  for (let i = 0; i < 8; i++) L.push(['boulders', { size: 2 + R() * 0.8, x: i * 13.75 + R() * 4, z: (i % 2 ? 1 : -1) * (4.6 + R() * 0.4), ry: R() * 6.28 }, 'narrow']);
   /* two timber gates left from the old toll road, a bundle of dynamite hung either side of the middle */
   for (const x of [22, 77]) { L.push(['hitching_post', { h: 5.2, x, z: 0, ry: Math.PI / 2 }, 'narrow']); for (const z of [-1.15, 1.15]) L.push(['dynamite', { h: 0.8, x, z, y: 2.72, ry: z }, 'narrow', 'charge']); }
   return L;
@@ -1287,7 +1287,7 @@ function updateWagon(dt, a) {
     const tx = a.wagon || -8.7, want = W.leave ? -7.5 : clamp((tx - W.x) * 0.9, -6, 12.5); W.vx += (want - W.vx) * Math.min(1, dt * (W.leave ? 0.9 : 2.5)); W.x += W.vx * dt; if (!W.leave && Math.abs(tx - W.x) < 0.7) W.there = true;
     const by = Math.sin(t * 8.3) * 0.018 + Math.sin(t * 13.1 + 1) * 0.009; W.p.visible = true; W.p.position.set(RX + W.x, by, RZ); W.p.rotation.x = Math.sin(t * 5.2) * 0.008;
     if ((W.puff -= dt) <= 0) { W.puff = 0.1; streamPuff(new THREE.Vector3(RX + W.x - 0.8, 0.12, RZ + (Math.random() < 0.5 ? -1 : 1) * 1.0), 0xb59a78, rnd(0.6, 0.9), rnd(0.8, 1.2), trainFx.v * 0.75, 0.7, 0.3); }
-    for (const e of gang) { if (!e.deck || !(e.alive || e.state === 'disarmed' || e.ragIn)) continue;
+    for (const e of men) { if (!e.deck || !(e.alive || e.state === 'disarmed' || e.ragIn)) continue;
       const w = e.w, k = w.back ? sstep(clamp((game.areaT - w.up) / 0.9, 0, 1)) : 1, b = w.back || w.deck, at = i => b[i] + (w.deck[i] - b[i]) * k; e.g.position.set(RX + W.x + at(0), by + at(1), RZ + at(2)); e.gy = e.g.position.y; }
     if (W.x < -RBACK + 2) { W.on = false; W.p.visible = false; for (const e of men) if (e.deck && !e.alive && e.state !== 'dead') { e.state = 'off'; e.g.visible = false; e.deck = null; } }
   }
@@ -2610,7 +2610,7 @@ function tick(dtReal) {
   if (game.rail) {
     const r = game.rail; r.t += dt; const u = sstep(clamp(r.t / r.T, 0, 1));
     view.pos.copy(r.pos.getPoint(u)); view.look.copy(r.look.getPoint(u));
-    const walk = Math.sin(u * Math.PI); view.pos.y += Math.abs(Math.sin(r.t * 7.5)) * 0.035 * walk; view.pos.x += Math.sin(r.t * 3.75) * 0.02 * walk;
+    const walk = AREAS[game.area].ridge && AREAS[game.area].moving ? 0 : Math.sin(u * Math.PI); view.pos.y += Math.abs(Math.sin(r.t * 7.5)) * 0.035 * walk; view.pos.x += Math.sin(r.t * 3.75) * 0.02 * walk;
     if (AREAS[game.area].show) followShow(u);
     if (r.t >= r.T) game.rail = null;
     /* bank into the turn: roll with how fast the view is swinging, like a camera operator leaning into a whip pan */
