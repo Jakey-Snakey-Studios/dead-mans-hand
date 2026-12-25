@@ -792,9 +792,9 @@ function storm(dt) { const S = STORM, az = SKY.night && game.area >= 8 && !Q.has
   if (S.boom > 0 && (S.boom -= dt) <= 0) sfx('thunder', 0.3 * S.k * (AREAS[game.area].moving ? 0.6 : 1), rnd(0.85, 1.05));
   const t = S.t, f = S.k * (Math.exp(-Math.max(0, t) * 9) + (t > 0.22 ? 0.75 * Math.exp(-(t - 0.22) * 4.2) : 0)) * Math.min(1, t * 24); S.u.sFl.value = f; if (LIT.hemi) LIT.hemi.intensity = S.hemi * (1 + 0.22 * f); }
 function buildSkies() {
-  const mat = (file, turn, gain, tint) => { const t = file.isTexture ? file : tex(file); t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 4; return new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: true, fog: false, uniforms: { t: { value: t }, turn: { value: turn }, gain: { value: gain }, tint: { value: new THREE.Color(tint) }, ...STORM.u },
+  const mat = (file, turn, gain, tint) => { const t = file.isTexture ? file : tex(file); t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 4; return new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: true, fog: false, uniforms: { t: { value: t }, turn: { value: turn }, gain: { value: gain }, tint: { value: new THREE.Color(tint) }, dayK: { value: 0 }, haze: { value: new THREE.Color(0xffffff) }, ...STORM.u },
     vertexShader: 'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `uniform sampler2D t;uniform float turn,gain,sOn,sAz,sFl,sAt,sT;uniform vec3 tint;varying vec3 vP;
+    fragmentShader: `uniform sampler2D t;uniform float turn,gain,sOn,sAz,sFl,sAt,sT,dayK;uniform vec3 tint,haze;varying vec3 vP;
     float sH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
     float sN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(sH(i),sH(i+vec2(1,0)),f.x),mix(sH(i+vec2(0,1)),sH(i+vec2(1,1)),f.x),f.y);}
     void main(){vec3 d=normalize(vP);float e=asin(clamp(d.y,-1.,1.)),u=atan(d.z,d.x)/6.2831853+.5+turn;
@@ -809,12 +809,16 @@ function buildSkies() {
       float az=atan(d.x,d.z),n=sin(az*2.3+.7)+.6*sin(az*5.1+2.)+.3*sin(az*9.7),hz=.022+.05*smoothstep(.5,.7,n)+.008*sin(az*23.)*smoothstep(.5,.7,n)+.005*sin(az*13.);
       float n2=sin(az*3.1+3.)+.5*sin(az*7.3+1.),h2=.012+.026*smoothstep(.7,.85,n2)+.004*sin(az*31.);
       vec3 base=textureLod(t,vec2(u,.06),4.).rgb*tint*gain;
-      if(d.y<hz)c=mix(base*.62,c,.12);if(d.y<h2)c=mix(base*.34,c,.05);
+      if(dayK>.5){hz=hz*1.7+.004;h2*=1.5;float st=.93+.07*sin(d.y*420.+n*3.);
+        c=mix(haze,c,smoothstep(0.,.14,d.y)*.75+.25);
+        if(d.y<hz)c=mix(haze,vec3(.60,.42,.36)*st,.48*smoothstep(-.01,.06,d.y)+.10);
+        if(d.y<h2)c=mix(haze,vec3(.50,.28,.17)*st,.66*smoothstep(-.012,.03,d.y)+.05);}
+      else{if(d.y<hz)c=mix(base*.62,c,.12);if(d.y<h2)c=mix(base*.34,c,.05);}
       gl_FragColor=vec4(c,1.);}` }); };
   SKY.night = { m: mat('sky_night', 0.455, 0.42, 0xa6bbea), fog: 0x1d2b44, den: 0.018, env: 1.0 };
   SKY.dawn = { m: mat('sky_dawn', -0.35, 0.95, 0xffd2b4), fog: 0xa8805f, den: 0.019, env: 0.8 };
   /* the ridge road, full morning: the same photographed sky turned so the sun is up behind the coach and lights the men's faces, brighter and less red. Its picture is shared with first light */
-  SKY.day = { m: mat(SKY.dawn.m.uniforms.t.value, 0.02, 1.4, 0xfff0e4), fog: 0xc6ae91, den: 0.021, env: 1.0 };
+  SKY.day = { m: mat(SKY.dawn.m.uniforms.t.value, 0.02, 1.4, 0xfff0e4), fog: 0xc6ae91, den: 0.021, env: 1.0 }; SKY.day.m.uniforms.dayK.value = 1; SKY.day.m.uniforms.haze.value.set(SKY.day.fog);
   SKY.warm = scene.environment;
   const geo = new THREE.SphereGeometry(74, 48, 24);
   SKY.town = new THREE.Mesh(geo, SKY.night.m); SKY.town.position.set(0, 0, -8); SKY.train = new THREE.Mesh(geo, SKY.night.m); SKY.train.position.set(TX, 0, TZ - 8); SKY.train.renderOrder = SKY.town.renderOrder = -1;
@@ -838,6 +842,12 @@ function setAir(A, i) {
 function patchy(m) { m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('void main() {', `float gH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float gN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gH(i),gH(i+vec2(1,0)),f.x),mix(gH(i+vec2(0,1)),gH(i+vec2(1,1)),f.x),f.y);}
 void main() {`).replace('#include <map_fragment>', '#include <map_fragment>\n float gp=gN(vMapUv*.9)*.55+gN(vMapUv*.23)*.45; diffuseColor.rgb*=mix(.62,1.22,gp);'); }; m.customProgramCacheKey = () => 'patchy'; return m; }
+/* a wagon road worn into a patchy ground: two wheel ruts, a paler crown, edges that wander. len: how many times the picture repeats across the ground (4 m each) */
+function roadIn(m, len) { const first = m.onBeforeCompile; m.onBeforeCompile = sh => { first(sh); sh.fragmentShader = sh.fragmentShader.replace('diffuseColor.rgb*=mix(.62,1.22,gp);', `diffuseColor.rgb*=mix(.62,1.22,gp);
+  float rz=(vMapUv.y-${(len / 2).toFixed(3)})*4.+(gN(vec2(vMapUv.x*.37,3.))-.5)*.7,ra=abs(rz),rn=gN(vMapUv*3.1)*.6+gN(vMapUv*9.)*.4,rk=1.-smoothstep(1.7,3.9,ra+(rn-.5)*1.6);
+  float rt=exp(-pow((ra-.86+(gN(vec2(vMapUv.x*1.3,7.))-.5)*.16)/.2,2.)),rc=exp(-pow(ra/.42,2.));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.34)))*vec3(1.16,.95,.76)*(.92+.2*rn),rk*.62);
+  diffuseColor.rgb*=1.-rk*(.36*rt*(.7+.5*rn))+rk*.10*rc;`); }; m.customProgramCacheKey = () => 'patchyroad' + len; m.needsUpdate = true; return m; }
 /* 0.20.0 where the moon hangs for each stop: street, train, or off */
 function placeMoon(i) { const m = LIT.moon, A = AREAS[i]; if (!m || !A) return; setAir(A, i);
   const at = A.ridge ? [[...A.sun[0]], [...A.sun[1]]] : A.train ? (A.inside ? null : [[TX + 16, 24, TZ + 12], [TX + (A.riders ? -8 : 0), 0, TZ - 9]]) : i < 5 ? [[-16, 24, -6], [0.5, 0, -27]] : null;
@@ -1099,7 +1109,7 @@ function updateHorses(dt) {
   const HS = trainFx.horses; for (let i = 0; i < HS.length; i++) for (let j = i + 1; j < HS.length; j++) { const a = HS[i], b = HS[j]; if (!a.g.visible || !b.g.visible) continue; const dx = a.x - b.x, dz = a.z - b.z; if (Math.abs(dx) > 3.4 || Math.abs(dz) > 1.35) continue;
     const s = dz < 0 ? -1 : 1, q = (1.35 - Math.abs(dz)) * dt * 5 * (1 - Math.abs(dx) / 3.6); a.z += s * q; b.z -= s * q; const f = dx < 0 ? -1 : 1; a.x += f * dt * (b.loose || a.loose ? 1.6 : 0.6); b.x -= f * dt * (b.loose || a.loose ? 1.6 : 0.6); }
   for (const h of trainFx.horses) { if (!h.g.visible) continue; const e = h.man;
-    if (h.loose) { h.loose += dt; h.vx += (-6.5 - h.vx) * Math.min(1, dt * 0.8); { const side = h.z > ORG.z ? 1 : -1, near = trainFx.horses.some(q => q !== h && q.g.visible && Math.abs(q.x - h.x) < 3.4 && (q.z - h.z) * side > 0 && Math.abs(q.z - h.z) < 2.6); if (!near) h.z += side * 1.7 * dt; } if (ORG.ridge) ridgeLoose(h, e); if (h.x < ORG.x - ORG.back) { h.g.visible = false; if (e && e.horse === h) e.horse = null; continue; } }   /* no rider: he drops back and peels away from the line */
+    if (h.loose) { h.loose += dt; h.vx += ((ORG.ridge ? -9.5 : -6.5) - h.vx) * Math.min(1, dt * (ORG.ridge ? 1.3 : 0.8)); { const side = h.z > ORG.z ? 1 : -1, near = trainFx.horses.some(q => q !== h && q.g.visible && Math.abs(q.x - h.x) < 3.4 && (q.z - h.z) * side > 0 && Math.abs(q.z - h.z) < 2.6); if (!near) h.z += side * 1.7 * dt; } if (ORG.ridge) ridgeLoose(h, e); if (h.x < ORG.x - (ORG.ridge ? 62 : ORG.back)) { h.g.visible = false; if (e && e.horse === h) e.horse = null; continue; } }   /* no rider: he drops back and peels away from the line */
     else if (ORG.ridge) ridgeRide(h, e, dt);
     else { const want = clamp((h.tx - h.x) * 1.1, -6, 6.5); h.vx += (want - h.vx) * Math.min(1, dt * 2.5); h.z += (h.tz - h.z) * Math.min(1, dt * 1.2); if (e && Math.abs(h.tx - h.x) < 0.6) e.rideIn = true; }
     h.x += h.vx * dt; const t = game.t + h.ph, live = h.loose ? 0 : 1;
@@ -1141,8 +1151,8 @@ const yardLay = () => [
   ['strongbox', { h: 0.55, x: 3.05, z: -5.0, ry: 0.35 }], ['gold_crate', { h: 0.3, x: 4.1, z: -4.6, ry: -0.3 }], ['gold_crate', { h: 0.3, x: 4.05, z: -4.62, y: 0.3, ry: 0.1 }],   /* the last of the gold */
   ['hay_bales', { h: 1.2, x: -0.75, z: -3.6, ry: 0.15 }], ['crates', { h: 1.3, x: 1.9, z: -4.15, ry: -0.2 }],
   ['barrels', { h: 1.05, x: -5.6, z: -4.2, ry: 0.5 }], ['water_trough', { h: 0.7, x: 6.9, z: -3.6, ry: 0.1 }], ['hitching_post', { h: 1.1, x: -8.3, z: -3.9, ry: 0.1 }], ['horse', { h: 1.75, x: -8.4, z: -5.3, ry: 1.7 }],
-  ['outhouse', { h: 2.4, x: 2.2, z: -13.2, ry: -0.25 }], ['wanted_board', { h: 2.1, x: -6.9, z: -2.6, ry: 0.55 }], ['barrel', { h: 0.95, x: 4.9, z: -3.3 }],
-  ['boulder', { h: 5.5, x: 13, z: -19, ry: 1 }], ['boulder', { h: 7.5, x: -16, z: -24, ry: 2.4 }], ['boulder', { h: 4, x: 5, z: -27, ry: 0.4 }], ['cactus', { h: 2.8, x: 10.5, z: -12, ry: 1 }], ['cactus', { h: 2.2, x: -12, z: -10, ry: 2 }], ['shrub', { size: 1.6, x: 8.6, z: -10.4, ry: 1 }], ['shrub', { size: 1.4, x: -10.2, z: -3.2, ry: 2 }],
+  ['outhouse', { h: 2.4, x: 2.2, z: -13.2, ry: -0.25 }], ['wanted_board', { h: 2.1, x: -6.9, z: -2.6, ry: 0.55 }], ['barrels', { h: 0.95, x: 4.9, z: -3.3, ry: 0.3 }],
+  ['boulder', { h: 5.5, x: 13, z: -19, ry: 1 }], ['boulder', { h: 7.5, x: -16, z: -24, ry: 2.4 }], ['boulder', { h: 4, x: 5, z: -27, ry: 0.4 }], ['cactus', { h: 2.8, y: -0.1, x: 10.5, z: -12, ry: 1 }], ['cactus', { h: 2.2, y: -0.1, x: -12, z: -10, ry: 2 }], ['shrub', { size: 1.6, x: 8.6, z: -10.4, ry: 1 }], ['shrub', { size: 1.4, x: -10.2, z: -3.2, ry: 2 }],
   ['telegraph_pole', { h: 6.5, x: 1.2, z: -16.5, ry: 0.2 }], ['telegraph_pole', { h: 6.5, x: 14, z: -14.5, ry: 0.2 }],
   ['lever_rifle', { size: 1.0, x: 4.9, z: -3.3, y: 0.97, ry: 0.4, brk: 'rifle' }], ['set:wine3', { x: -5.6, z: -4.2, y: 1.05, brk: 'life' }],
   ['set:whiskey', { x: 1.75, z: -4.1, y: 1.3, ry: 1, brk: 'glass', item: 'whiskey' }], ['set:wine1', { x: 2.05, z: -4.2, y: 1.3, ry: 2, brk: 'glass', item: 'wine1' }], ['set:jug', { x: -0.95, z: -3.6, y: 1.2, ry: 3, brk: 'clay', item: 'jug' }], ['set:milkjug', { x: 6.1, z: -2.9, y: 0, ry: 1, brk: 'knock', item: 'milkjug' }],
@@ -1150,15 +1160,19 @@ const yardLay = () => [
 /* the road's country: [model, placing, which stretches it belongs to]. One pass is 110 m long, then it repeats; x runs -74 to 36 */
 function roadLay() {
   let q = 11; const R = () => (q = (q * 16807) % 2147483647) / 2147483647, L = [];
-  for (let i = 0; i < 34; i++) { const near = i % 3 === 0, s = i % 2 ? 1 : -1, n = ['shrub', 'shrub', 'cactus', 'shrub', 'boulders', 'boulder'][i % 6]; L.push([n, { [n === 'shrub' || n === 'boulders' ? 'size' : 'h']: { shrub: 2.4, boulders: 2.2, cactus: 2.5, boulder: 1.6 }[n] * (0.8 + R() * 0.6), x: i * RWRAP / 34 + R() * 2, z: s * (near ? 4.6 + R() * 1.4 : 9 + R() * 22), ry: R() * 6.28 }, 'road top']); }
+  for (let i = 0; i < 34; i++) { const near = i % 3 === 0, s = i % 2 ? 1 : -1, n = ['shrub', 'shrub', 'cactus', 'shrub', 'boulders', 'boulder'][i % 6]; L.push([n, { [n === 'shrub' || n === 'boulders' ? 'size' : 'h']: { shrub: 2.4, boulders: 2.2, cactus: 2.5, boulder: 1.6 }[n] * (0.8 + R() * 0.6), y: n === 'cactus' ? -0.1 : 0, x: i * RWRAP / 34 + R() * 2, z: s * (near ? 4.6 + R() * 1.4 : 9 + R() * 22), ry: R() * 6.28 }, 'road top']); }
   for (let i = 0; i < 4; i++) L.push(['telegraph_pole', { h: 6.8, x: i * 27.5 + 4, z: -7.4, ry: Math.PI / 2 }, 'road']);
+  /* thicker scrub close by, where it passes quickest, and big stones and tall cactus further off to give the plain some depth */
+  for (let i = 0; i < 36; i++) { const s = i % 2 ? 1 : -1; L.push(['shrub', { size: 0.8 + R() * 1.3, x: i * RWRAP / 36 + R() * 2.5, z: s * (4.3 + R() * R() * 12), ry: R() * 6.28 }, i % 3 ? 'road top' : 'road top narrow']); }
+  for (let i = 0; i < 9; i++) { const s = i % 2 ? 1 : -1; L.push(['boulder', { h: 2.4 + R() * 3.4, x: i * RWRAP / 9 + R() * 7, z: s * (15 + R() * 13), ry: R() * 6.28 }, 'road']); L.push(['cactus', { h: 2.6 + R() * 1.6, y: -0.12, x: i * RWRAP / 9 + 5 + R() * 5, z: -s * (6.5 + R() * 11), ry: R() * 6.28 }, 'road']); }
+  for (let i = 0; i < 6; i++) L.push(['boulders', { size: 1.6 + R() * 1.4, x: i * RWRAP / 6 + R() * 9, z: (i % 2 ? -1 : 1) * (5.2 + R() * 4), ry: R() * 6.28 }, 'road top']);
   /* the ridge top: open sky, big stones well back from the road */
   for (let i = 0; i < 8; i++) L.push(['boulder', { h: 3.2 + R() * 3, x: i * 13.7 + R() * 5, z: (i % 2 ? 1 : -1) * (15 + R() * 9), ry: R() * 6.28 }, 'top']);
   /* the Narrows: two walls of rock, the road 8 m wide between them */
   for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1; L.push(['boulder', { h: 7.4 + R() * 1.6, x: (i >> 1) * RWRAP / 13 + (s > 0 ? 4 : 0) + R(), z: s * (9.4 + R() * 0.7), ry: R() * 6.28 }, 'narrow']); }
   for (let i = 0; i < 8; i++) L.push(['boulders', { size: 2 + R() * 0.8, x: i * 13.75 + R() * 4, z: (i % 2 ? 1 : -1) * (4.6 + R() * 0.4), ry: R() * 6.28 }, 'narrow']);
   /* two timber gates left from the old toll road, a bundle of dynamite hung either side of the middle */
-  for (const x of [22, 77]) { L.push(['hitching_post', { h: 5.2, x, z: 0, ry: Math.PI / 2 }, 'narrow']); for (const z of [-1.15, 1.15]) L.push(['dynamite', { h: 0.8, x, z, y: 2.72, ry: z }, 'narrow', 'charge']); }
+  for (const x of [22, 77]) { L.push(['hitching_post', { h: 5.6, x, z: 0, y: -0.4, ry: Math.PI / 2 }, 'narrow']); for (const z of [-1.15, 1.15]) L.push(['dynamite', { h: 0.8, x, z, y: 2.72, ry: z }, 'narrow', 'charge']); }
   return L;
 }
 async function dressRidge() {
@@ -1167,7 +1181,7 @@ async function dressRidge() {
     const m = src.clone(); m.defines = { ...src.defines }; m.color.set(color); if (FILM) patchy(m);
     for (const k of ['map', 'normalMap', 'roughnessMap']) if (src[k]) { m[k] = src[k].clone(); m[k].repeat.set(w / 4, d / 4); own.push(m[k]); }
     const g = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); g.rotation.x = -Math.PI / 2; g.position.set(x, y, z); g.receiveShadow = true; (slide ? ROAD : YARD).add(g); solids.push(g); if (slide) RIDGE.slide.push(m); };
-  ground(150, 120, YX, -0.02, YZ - 14, 0xd2c4ae); ground(170, 150, RX - 20, -0.02, RZ, 0xd2c4ae, true); ground(170, 6.4, RX - 20, 0.0, RZ, 0xa8937a, true);
+  ground(150, 120, YX, -0.02, YZ - 14, 0xd2c4ae); ground(170, 150, RX - 20, -0.02, RZ, 0xd2c4ae, true); roadIn(RIDGE.slide[0], 150 / 4);
   /* the store's real door, measured on the same building in Main Street */
   { const leafM = new THREE.MeshStandardMaterial({ map: tex('planks_col', true, [0.35, 0.8]), color: 0x8a5d3b, roughness: 0.8 }), pnl = doorPanelM.clone(); pnl.map = leafM.map; pnl.color = new THREE.Color(0x5a3a24);
     const n = scene.children.length; addDoor(YX - 3.4, 0.46, 2.25, 0.94, YZ - 7.335, leafM, { pnl, knob: doorKnobM, hole: doorwayM }); YARD.add(...scene.children.slice(n)); }
@@ -1186,7 +1200,7 @@ async function dressRidge() {
 /* the road stops are written from the middle of the coach: x back down the road is negative, z is left and right (the player's right is -z) */
 const rd = a => a.length === 3 ? [a[0] + RX, a[1], a[2] + RZ] : [a[0] + RX, a[1] + RZ], yd = a => a.length === 3 ? [a[0] + YX, a[1], a[2] + YZ] : [a[0] + YX, a[1] + YZ];
 function ridgeArea(A, at) { const o = { ...A, ridge: true, wave: A.wave.map(w => ({ ...w, from: at(w.from), to: w.to && at(w.to), spots: w.spots && w.spots.map(at), path: w.path && w.path.map(p => p.length === 3 ? [...at([p[0], p[1]]), p[2]] : at(p)) })) };
-  for (const k of ['pos', 'look', 'drift', 'key', 'fillAt']) o[k] = at(A[k]); for (const k of ['rail', 'lookRail', 'rim', 'sun']) o[k] = A[k].map(at); if (A.cut) o.cut = A.cut; return o; }
+  for (const k of ['pos', 'look', 'drift', 'key', 'fillAt']) o[k] = at(A[k]); for (const k of ['rail', 'lookRail', 'rim', 'sun']) o[k] = A[k].map(at); if (A.last) o.last = A.last.map(q => q.map(at)); if (A.cut) o.cut = A.cut; return o; }
 const DAY = { keyI: 16, keyD: 22, keyC: 0xfff2dc, fillI: 2 }, ROADLIGHT = { ...DAY, key: [-3.5, 4.8, 2.4], fillAt: [-3, 3.2, -1], rim: [[-17, 6, -5], [-7, 1.5, 0]], sun: [[52, 42, 30], [-22, 0, 0]] };
 const RIDGE_AREAS = [
   /* on foot, the only stop that stands still. The gang is loading the last of the gold when the law comes out of the store, round both its corners and up from behind the hay */
@@ -1209,12 +1223,12 @@ const RIDGE_AREAS = [
     pos: [-2.2, 2.45, 0.6], look: [-9, 1.65, -0.5], drift: [-2.2, 2.35, 0.4], driftT: 12,
     rail: [[8.4, 1.5, 5.4], [3.6, 1.9, 5.6], [-1.6, 2.4, 3.6], [-2.2, 2.45, 0.6]], lookRail: [[1.6, 1.4, 0], [-1.5, 1.5, 0.2], [-9, 1.6, 0.4], [-9, 1.65, -0.5]], railTime: 4.0,
     wave: [
-      { file: 'deputy', at: 0.2, enter: 'ride', from: [-46, 2.8], to: [-6.8, 1.9] },
-      { file: 'sheriff', at: 1.2, enter: 'ride', from: [-50, -3.4], to: [-7.4, -2.9] },
-      { file: 'young_outlaw', at: 4.6, enter: 'ride', from: [-52, 0.4], to: [-8.0, -0.5] },
-      { file: 'pinkerton_heavy', at: 6.6, enter: 'ride', from: [-50, 3.2], to: [-6.4, 1.8] },
-      { file: 'old_gunslinger', at: 8.4, enter: 'ride', from: [-50, -3.0], to: [-6.6, -2.6] },
-      { file: 'deputy', at: 10.0, enter: 'ride', from: [-52, 0.8], to: [-7.0, -0.4] },
+      { file: 'deputy', at: 0.2, enter: 'ride', from: [-60, 2.8], to: [-6.8, 1.9] },
+      { file: 'sheriff', at: 1.2, enter: 'ride', from: [-60, -3.4], to: [-7.4, -2.9] },
+      { file: 'young_outlaw', at: 4.6, enter: 'ride', from: [-60, 0.4], to: [-8.0, -0.5] },
+      { file: 'pinkerton_heavy', at: 6.6, enter: 'ride', from: [-60, 3.2], to: [-6.4, 1.8] },
+      { file: 'old_gunslinger', at: 8.4, enter: 'ride', from: [-60, -3.0], to: [-6.6, -2.6] },
+      { file: 'deputy', at: 10.0, enter: 'ride', from: [-60, 0.8], to: [-7.0, -0.4] },
     ] }, rd),
   /* deck: [forward, up, side] on the wagon; up: when he starts to shoot, once the wagon is there; back: where he waits under the canvas until then */
   ridgeArea({ name: 'The Law Wagon', set: 'road', moving: true, speed: 12, wagon: -8.7, ...ROADLIGHT,
@@ -1224,29 +1238,29 @@ const RIDGE_AREAS = [
       { file: 'sheriff', at: 0, up: 0, enter: 'deck', deck: [0.72, 1.2, -0.48], from: [-64, 0] },
       { file: 'deputy', at: 0, up: 6.8, enter: 'deck', deck: [0.72, 1.2, 0.48], from: [-64, 0] },
       { file: 'pinkerton_heavy', at: 0, up: 9.5, enter: 'deck', deck: [0.7, 1.2, 0], back: [-0.9, 0.98, 0], from: [-64, 0] },   /* under the canvas until there is room at the front */
-      { file: 'young_outlaw', at: 3.0, enter: 'ride', from: [-52, -3.4], to: [-7.3, -2.45] },
-      { file: 'deputy', at: 7.6, enter: 'ride', from: [-52, 3.4], to: [-7.2, 2.95] },
+      { file: 'young_outlaw', at: 3.0, enter: 'ride', from: [-60, -3.4], to: [-7.3, -2.45] },
+      { file: 'deputy', at: 7.6, enter: 'ride', from: [-60, 3.4], to: [-7.2, 2.95] },
     ] }, rd),
   /* file: where the riders sit nose to tail, front man first; as he falls the next one moves up */
   ridgeArea({ name: 'The Narrows', set: 'narrow', moving: true, speed: 8, file: [[-5.4, 0.75], [-7.7, -0.75], [-10.0, 0.7]], ...ROADLIGHT, sun: [[26, 72, 9], [-22, 0, 0]],
     pos: [-2.0, 2.75, 0], look: [-9.5, 1.95, 0], drift: [-2.0, 2.65, 0.1], driftT: 12,
     rail: [[-2.2, 2.2, -0.75], [-2.0, 2.9, -0.4], [-2.0, 2.75, 0]], lookRail: [[-9, 2.0, 0.35], [-12, 4.6, 3.2], [-9.5, 1.95, 0]], railTime: 3.6,
     wave: [
-      { file: 'deputy', at: 1.0, enter: 'ride', from: [-46, 0.8], to: [-5.4, 0.75] },
-      { file: 'old_gunslinger', at: 1.9, enter: 'ride', from: [-49, -0.8], to: [-7.7, -0.75] },
-      { file: 'sheriff', at: 3.0, enter: 'ride', from: [-52, 0.8], to: [-10.0, 0.7] },
-      { file: 'young_outlaw', at: 5.5, enter: 'ride', from: [-52, -0.8], to: [-10.0, 0.7] },
-      { file: 'deputy', at: 7.0, enter: 'ride', from: [-52, 0.8], to: [-10.0, 0.7] },
-      { file: 'pinkerton_heavy', at: 8.5, enter: 'ride', from: [-52, -0.8], to: [-10.0, 0.7] },
+      { file: 'deputy', at: 1.0, enter: 'ride', from: [-60, 0.8], to: [-5.4, 0.75] },
+      { file: 'old_gunslinger', at: 1.9, enter: 'ride', from: [-60, -0.8], to: [-7.7, -0.75] },
+      { file: 'sheriff', at: 3.0, enter: 'ride', from: [-60, 0.8], to: [-10.0, 0.7] },
+      { file: 'young_outlaw', at: 5.5, enter: 'ride', from: [-60, -0.8], to: [-10.0, 0.7] },
+      { file: 'deputy', at: 7.0, enter: 'ride', from: [-60, 0.8], to: [-10.0, 0.7] },
+      { file: 'pinkerton_heavy', at: 8.5, enter: 'ride', from: [-60, -0.8], to: [-10.0, 0.7] },
     ] }, rd),
   /* show: he rides in while the camera hangs low off the coach to watch him, and he can't be hit until it is back. spots: his places, one side then the other */
-  ridgeArea({ name: 'The Marshal', set: 'top', moving: true, speed: 13, show: true, ...ROADLIGHT,
+  ridgeArea({ name: 'The Marshal', set: 'top', moving: true, speed: 13, show: true, end: true, last: [[[-1.2, 3.6, 2.4], [2.4, 4.6, 7.4]], [[-14, 1.2, 0.2], [0.6, 1.5, -0.2]]],   /* up and out to the side: the coach running free */ ...ROADLIGHT,
     pos: [-2.3, 1.95, 0.2], look: [-8.5, 1.75, 0.5], drift: [-2.3, 2.1, -0.1], driftT: 14,
     rail: [[-2.0, 2.75, 0], [-3.2, 1.6, -1.6], [-3.4, 1.25, -1.5], [-2.3, 1.95, 0.2]], lookRail: [[-9.5, 1.95, 0], [-24, 1.6, 1.8], [-9, 1.7, 2.2], [-8.5, 1.75, 0.5]], railTime: 5.2,
     wave: [
-      { file: 'pinkerton_heavy', name: 'The Marshal', at: 0, boss: 12, show: true, enter: 'ride', from: [-50, 2.6], to: [-6.3, 2.2], spots: [[-6.6, -1.7], [-6.2, 2.2], [-6.4, -1.6], [-6.8, 2.4]] },
-      { file: 'deputy', at: 0, with: 7, enter: 'ride', from: [-52, -1.0], to: [-8.3, 0.2] },
-      { file: 'sheriff', at: 0, with: 13, enter: 'ride', from: [-52, 1.0], to: [-8.5, -0.2] },
+      { file: 'pinkerton_heavy', name: 'The Marshal', at: 0, boss: 12, show: true, enter: 'ride', from: [-60, 2.6], to: [-6.3, 2.2], spots: [[-6.6, -1.7], [-6.2, 2.2], [-6.4, -1.6], [-6.8, 2.4]] },
+      { file: 'deputy', at: 0, with: 7, enter: 'ride', from: [-60, -1.0], to: [-8.3, 0.2] },
+      { file: 'sheriff', at: 0, with: 13, enter: 'ride', from: [-60, 1.0], to: [-8.5, -0.2] },
     ] }, rd),
 ];
 /* set the country out for the distance run. all: every piece at once (the picture is black); otherwise a piece only joins or leaves behind the camera, so nothing pops */
@@ -1277,6 +1291,7 @@ function updateRidge(dt, a) {
   if (R.coach) { R.coach.position.y = m * Math.sin(t * 6.4 + 0.5) * 0.015; R.coach.rotation.z = m * Math.sin(t * 4.7) * 0.006; }
   if (m > 0 && (R.dustT -= dt) <= 0) { R.dustT = 0.13; streamPuff(new THREE.Vector3(RX - 1.4, 0.1, RZ + (Math.random() < 0.5 ? -1 : 1) * rnd(0.8, 1.1)), 0xb59a78, rnd(0.4, 0.7), rnd(0.8, 1.2), F.v * 0.85, 0.5, 0.2); }   /* low, off the back wheels: it stays under the riders' faces */
   if (a.file) men.filter(e => e.horse && e.alive && e.area === game.area).sort((p, q) => q.horse.x - p.horse.x).forEach((e, i) => { const s = a.file[Math.min(i, a.file.length - 1)]; e.horse.tx = RX + s[0]; e.horse.tz = RZ + s[1]; });
+  if (a.moving && !a.wagon && !game.rail && !game.cut && !game.cleared) { const L = men.filter(e => e.area === game.area && e.alive && e.w && !e.w.boss && !e.w.with); if (L.filter(e => e.state !== 'wait').length < 2) { let next = 1e9; for (const e of L) if (e.state === 'wait') next = Math.min(next, e.w.at); if (next < 1e9 && next > game.areaT) game.areaT = Math.min(next, game.areaT + dt * 6); } }
   updateHorses(dt); updateWagon(dt, a); updateGates(a);
 }
 /* a team of two: in front of your coach while the camera is out there to see it, in front of the law's wagon otherwise */
@@ -1310,11 +1325,11 @@ function blowCharge(b, sx, sy) {
 /* a rider on the ridge road: he closes faster than on the train line, leans his horse into a sideways move, and can be sent round behind the coach (next) */
 function ridgeRide(h, e, dt) {
   if (h.next && (h.via -= dt) <= 0) { h.tx = h.next[0]; h.next = null; }
-  const want = clamp((h.tx - h.x) * 1.1, -6, 13), lat = clamp((h.tz - h.z) * 1.3, -3.4, 3.4); h.vx += (want - h.vx) * Math.min(1, dt * 2.5); h.vz = (h.vz || 0) + (lat - (h.vz || 0)) * Math.min(1, dt * 3); h.z += h.vz * dt;
+  const want = clamp((h.tx - h.x) * 1.1, -6, 16), lat = clamp((h.tz - h.z) * 1.3, -3.4, 3.4); h.vx += (want - h.vx) * Math.min(1, dt * 2.5); h.vz = (h.vz || 0) + (lat - (h.vz || 0)) * Math.min(1, dt * 3); h.z += h.vz * dt;
   if (e && !h.next && Math.abs(h.tx - h.x) < 0.7 && Math.abs(h.tz - h.z) < 0.9) e.rideIn = true;
 }
 /* a horse with no rider: kept off the rock in the Narrows; a man who gave up goes with it */
-function ridgeLoose(h, e) { if (RIDGE.mode === 'narrow') h.z = clamp(h.z, RZ - 2.7, RZ + 2.7); if (e && e.horse === h && !e.alive && h.x < ORG.x - ORG.back) { e.g.visible = false; e.state = 'off'; } }
+function ridgeLoose(h, e) { if (RIDGE.mode === 'narrow') h.z = clamp(h.z, RZ - 2.7, RZ + 2.7); if (e && e.horse === h && !e.alive && h.x < ORG.x - 62) { e.g.visible = false; e.state = 'off'; } }
 /* the Marshal changes sides: he drops back, crosses behind the coach and comes up the other side */
 function swapSide(e, s) { const h = e.horse; e.to = null; e.dash = false; e.state = 'ride'; e.rideIn = false; e.t = 0; e.ring = 0; h.next = s; h.via = 1.0; h.tx = RX - 10.5; h.tz = s[1]; play(e, 'P Pistol Idle', { fade: 0.25 }); }
 /* on the ridge road nobody in a saddle or on the wagon draws on you from beyond 9 m */
@@ -2601,7 +2616,7 @@ function tick(dtReal) {
     const last = game.area === AREAS.length - 1 || !!AREAS[game.area + 1].stage;   /* the end of each stage gets its stamp before the walk to the next */
     if (last && game.clearT > 0.9 && !game.stamped) { game.stamped = true; hud.stamp(true, 'Stage Clear'); sfx('sa_cock', 0.5); }
     /* 0.28.0 the last picture: hold on the fall, then the camera draws back the way it came, past the engine. A shot after a second and a half skips it */
-    const E = AREAS[game.area].end; if (E && game.clearT > 1.2 && !game.outro) { game.outro = true; game.slowTarget = 1; game.rail = { pos: new THREE.CatmullRomCurve3([view.pos.clone(), V(tw([-0.9, 1.4, 0.6])), V(tw([0.2, 1.9, 3.2]))]), look: new THREE.CatmullRomCurve3([view.look.clone(), V(tw([-3.2, 1.4, -4.4])), V(tw([-3.3, 1.7, -5.5]))]), t: 0, T: 4.5, real: true }; }
+    const E = AREAS[game.area].end; if (E && game.clearT > 1.2 && !game.outro) { game.outro = true; game.slowTarget = 1; const Z = AREAS[game.area].last || [[tw([-0.9, 1.4, 0.6]), tw([0.2, 1.9, 3.2])], [tw([-3.2, 1.4, -4.4]), tw([-3.3, 1.7, -5.5])]]; game.rail = { pos: new THREE.CatmullRomCurve3([view.pos.clone(), ...Z[0].map(q => V(q))]), look: new THREE.CatmullRomCurve3([view.look.clone(), ...Z[1].map(q => V(q))]), t: 0, T: 4.5, real: true }; }
     if (game.clearT > (E ? 6.2 : last ? 2.8 : 0.45)) { game.outro = false;
       if (game.area < AREAS.length - 1) startArea(game.area + 1);
       else { game.results = true; game.resultsT = 0; hud.stamp(false); hud.results(true); }
@@ -2737,7 +2752,7 @@ async function boot() {
   const need = {}; AREAS.forEach((a, i) => { const c = {}; for (const w of [...a.wave, ...(AREAS[i + 1] ? AREAS[i + 1].wave : [])]) c[w.file] = (c[w.file] || 0) + 1; for (const f in c) need[f] = Math.max(need[f] || 0, c[f]); });
   const jobs = []; for (const f in need) for (let i = 0; i < need[f]; i++) { LOAD.start(); jobs.push(makeMan(f).then(() => LOAD.tick())); }
   LOAD.show(0.05, 'Loading The Town');
-  await Promise.all([dressRoom(), dressBank(), dressTrain(), makeHorses(4), dressRidge(), makeHorses(2, RIDGE.team), loadSfx(), ...jobs]);
+  await Promise.all([dressRoom(), dressBank(), dressTrain(), makeHorses(5), dressRidge(), makeHorses(2, RIDGE.team), loadSfx(), ...jobs]);
   game.stats = newStats();
   hud.lives(); hud.score(); hud.cyl(); setAim(innerWidth / 2, innerHeight * 0.45);
   const loadUnits = LOAD.done; await LOAD.step(0.76, 'Lighting The Lamps'); await hangDrapes();
