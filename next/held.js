@@ -21,7 +21,7 @@ export function createHeld({ renderer, load, flashTex, glowTex, kinds = HELD }) 
 
   /* the flash: a star, a white-hot core and a warm glow at the bore, and a light on the gun's own metal */
   const F = new THREE.Group(), sp = (map, color, ro) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false })); s.renderOrder = ro; F.add(s); return s; };
-  const glow = sp(glowTex, 0xff8a30, 8), star = sp(flashTex, 0xffe2b0, 9), core = sp(glowTex, 0xfff4d8, 10), light = new THREE.PointLight(0xffa050, 0, 1.2, 2); F.visible = false; star.center.set(0.5, 0.2);   /* the flame's root sits on the bore */
+  const glow = sp(glowTex, 0xff8a30, 8), star = sp(flashTex, 0xffe2b0, 9), core = sp(glowTex, 0xfff4d8, 10), light = new THREE.PointLight(0xffa050, 0, 1.2, 2); F.visible = false; S.add(light); star.center.set(0.5, 0.2);   /* the flame's root sits on the bore */
 
   function build(kind, src) {
     const K = kinds[kind], g = src.clone(true), turn = new THREE.Group(), gun = new THREE.Group(); g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.visible = true; turn.add(g); turn.rotation.y = K.ry; gun.add(turn); gun.updateMatrixWorld(true);
@@ -41,7 +41,7 @@ export function createHeld({ renderer, load, flashTex, glowTex, kinds = HELD }) 
   function fire(kind) {
     const G = guns[kind]; if (!G || st.show < 0.05) return; st.q = 0;
     if (G.K.stick) { st.toss = 1; return; }
-    st.rv += G.K.kick; G.spin += Math.PI / 3; F.removeFromParent(); light.removeFromParent(); G.gun.add(F, light); F.position.copy(G.muzzle); light.position.copy(G.muzzle); light.position.z += 0.06;
+    st.rv += G.K.kick; G.spin += Math.PI / 3; F.removeFromParent(); G.gun.add(F); F.position.copy(G.muzzle); S.updateMatrixWorld(); G.gun.localToWorld(light.position.copy(G.muzzle).setZ(G.muzzle.z + 0.06));
     F.visible = true; st.fd = st.ft = 0.055 + Math.random() * 0.015; st.fs = G.K.flash * (0.9 + Math.random() * 0.25); st.lean = (Math.random() - 0.5) * 0.4; flash(0);
   }
   function flash(dt) {
@@ -70,9 +70,12 @@ export function createHeld({ renderer, load, flashTex, glowTex, kinds = HELD }) 
     flash(dt);
   }
   /* over the finished world, on its own depth */
-  function draw() { if (st.show < 0.02 || !st.cur) return; const ac = renderer.autoClear, su = renderer.shadowMap.autoUpdate; renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; renderer.clearDepth(); renderer.render(S, cam); renderer.autoClear = ac; renderer.shadowMap.autoUpdate = su; }
+  /* behind the loading card: every gun and the flash drawn once, so the first shot and the first pickup build nothing new */
+  let warming = false; function warm() { warming = true; }
+  function draw() { if (warming) { warming = false; const was = Object.values(guns).map(G => [G.gun, G.gun.visible]), sh = st.show, c = st.cur, fv = F.visible; for (const [g] of was) g.visible = true; if (guns.revolver) guns.revolver.gun.add(F); F.visible = true; hold.position.set(0, -0.1, -0.6); S.traverse(o => { if (o.isMesh || o.isSprite) { o.userData.fc = o.frustumCulled; o.frustumCulled = false; } }); st.show = 1; st.cur = c || 'revolver'; draw(); S.traverse(o => { if (o.userData.fc !== undefined) { o.frustumCulled = o.userData.fc; delete o.userData.fc; } }); st.show = sh; st.cur = c; F.visible = fv; for (const [g, v] of was) g.visible = v; return; }
+    if (st.show < 0.02 || !st.cur) return; const ac = renderer.autoClear, su = renderer.shadowMap.autoUpdate; renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; renderer.clearDepth(); renderer.render(S, cam); renderer.autoClear = ac; renderer.shadowMap.autoUpdate = su; }
   /* where the muzzle sits on the screen (-1 to 1), for smoke in the world */
   function muzzle(out) { const G = guns[st.cur]; if (!G || G.K.stick || st.show < 0.05) return null; S.updateMatrixWorld(); return G.gun.localToWorld(out.copy(G.muzzle)).project(cam); }
-  return { S, cam, guns, st, ready, build, fire, step, draw, muzzle, reload() { st.q = 1; const G = guns.revolver; if (G) G.spin += Math.PI * 2; }, resize() { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); },
+  return { S, cam, guns, st, ready, build, fire, step, draw, warm, muzzle, reload() { st.q = 1; const G = guns.revolver; if (G) G.spin += Math.PI * 2; }, resize() { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); },
     light(env, k, warm) { S.environment = env; S.environmentIntensity = k; key.color.set(warm ? 0xffd9a8 : 0xc8d4f0); hemi.intensity = warm ? 0.7 : 0.55; } };
 }

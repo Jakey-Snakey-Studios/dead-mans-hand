@@ -1175,13 +1175,32 @@ function roadLay() {
   for (const x of [22, 77]) { L.push(['hitching_post', { h: 5.6, x, z: 0, y: -0.4, ry: Math.PI / 2 }, 'narrow']); for (const z of [-1.15, 1.15]) L.push(['dynamite', { h: 0.8, x, z, y: 2.72, ry: z }, 'narrow', 'charge']); }
   return L;
 }
+/* 0.29.1 turning wheels: each coach is one mesh, but its wheels are loose pieces of it. Every piece that lies wholly inside a wheel's place is lifted out and hung on that wheel's own hub.
+   at: [hub x, hub y, radius, nearest and furthest z from the middle], in the model's own numbers (tools/qa/pieces.mjs lists them) */
+const WHEELS = { stagecoach_plain: [[-0.62, -0.44, 0.258, 0.43, 0.545], [0.488, -0.369, 0.344, 0.43, 0.545]], covered_wagon: [[-0.084, -0.358, 0.182, 0.222, 0.35], [0.737, -0.33, 0.224, 0.222, 0.35]] };
+function hangWheels(root, name) {
+  const out = []; let mesh = null; root.traverse(o => { if (o.isMesh && !mesh) mesh = o; }); const G = mesh && mesh.geometry; if (!G || !G.index) return out;
+  const P = G.attributes.position, I = G.index.array, ids = new Map(), w = new Uint32Array(P.count); for (let i = 0; i < P.count; i++) { const k = Math.round(P.getX(i) * 1000) + ',' + Math.round(P.getY(i) * 1000) + ',' + Math.round(P.getZ(i) * 1000); let n = ids.get(k); if (n === undefined) ids.set(k, n = ids.size); w[i] = n; }
+  const par = Uint32Array.from({ length: ids.size }, (_, i) => i), find = x => { while (par[x] !== x) x = par[x] = par[par[x]]; return x; };
+  for (let t = 0; t < I.length; t += 3) for (const k of [1, 2]) { const a = find(w[I[t]]), b = find(w[I[t + k]]); if (a !== b) par[b] = a; }
+  const box = new Map(), v = new THREE.Vector3(); for (let i = 0; i < P.count; i++) { const q = find(w[i]); if (!box.has(q)) box.set(q, new THREE.Box3()); box.get(q).expandByPoint(v.fromBufferAttribute(P, i)); }
+  const own = new Map(), list = WHEELS[name].flatMap(q => [[...q, 1], [...q, -1]]).map(q => ({ q, tris: [] }));
+  for (const [id, b] of box) for (const h of list) { const [x, y, R, z0, z1, side] = h.q, lo = side > 0 ? b.min.z : -b.max.z, hi = side > 0 ? b.max.z : -b.min.z; if (lo > z0 && hi < z1 && Math.max(x - b.min.x, b.max.x - x, y - b.min.y, b.max.y - y) < R) own.set(id, h); }
+  const rest = []; for (let t = 0; t < I.length; t += 3) { const h = own.get(find(w[I[t]])); (h ? h.tris : rest).push(I[t], I[t + 1], I[t + 2]); }
+  const cut = tris => { const g = new THREE.BufferGeometry(); for (const k in G.attributes) g.setAttribute(k, G.attributes[k]); g.setIndex(tris); return g; };
+  mesh.geometry = cut(rest); mesh.updateWorldMatrix(true, false); const sc = mesh.getWorldScale(v).x;
+  for (const { q, tris } of list) { if (!tris.length) continue; const hub = new THREE.Group(), m = new THREE.Mesh(cut(tris), mesh.material); hub.position.set(q[0], q[1], 0); m.position.set(-q[0], -q[1], 0); m.castShadow = mesh.castShadow; m.receiveShadow = mesh.receiveShadow; hub.add(m); mesh.add(hub); out.push({ hub, r: q[2] * 0.985 * sc }); }
+  return out;
+}
+/* both fronts are at the model's -x. At 60 frames a second a true 12 m/s would make twelve spokes seem to creep backwards, so no wheel turns more than a quarter radian a frame */
+function rollWheels(list, v, dt) { for (const w of list || []) w.hub.rotation.z += clamp(v * dt / w.r, -0.25, 0.25); }
 async function dressRidge() {
   /* the ground: the train's desert, its pictures shared, with a worn road down the middle */
   const src = trainFx.slide[0][0].material, own = [], ground = (w, d, x, y, z, color, slide) => {
     const m = src.clone(); m.defines = { ...src.defines }; m.color.set(color); if (FILM) patchy(m);
     for (const k of ['map', 'normalMap', 'roughnessMap']) if (src[k]) { m[k] = src[k].clone(); m[k].repeat.set(w / 4, d / 4); own.push(m[k]); }
-    const g = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); g.rotation.x = -Math.PI / 2; g.position.set(x, y, z); g.receiveShadow = true; (slide ? ROAD : YARD).add(g); solids.push(g); if (slide) RIDGE.slide.push(m); };
-  ground(150, 120, YX, -0.02, YZ - 14, 0xd2c4ae); ground(170, 150, RX - 20, -0.02, RZ, 0xd2c4ae, true); roadIn(RIDGE.slide[0], 150 / 4);
+    const g = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); g.rotation.x = -Math.PI / 2; g.position.set(x, y, z); g.receiveShadow = true; (slide ? ROAD : YARD).add(g); solids.push(g); if (slide) RIDGE.slide.push(g); };
+  ground(150, 120, YX, -0.02, YZ - 14, 0xd2c4ae); ground(170, 150, RX - 20, -0.02, RZ, 0xd2c4ae, true); roadIn(RIDGE.slide[0].material, 150 / 4);
   /* the store's real door, measured on the same building in Main Street */
   { const leafM = new THREE.MeshStandardMaterial({ map: tex('planks_col', true, [0.35, 0.8]), color: 0x8a5d3b, roughness: 0.8 }), pnl = doorPanelM.clone(); pnl.map = leafM.map; pnl.color = new THREE.Color(0x5a3a24);
     const n = scene.children.length; addDoor(YX - 3.4, 0.46, 2.25, 0.94, YZ - 7.335, leafM, { pnl, knob: doorKnobM, hole: doorwayM }); YARD.add(...scene.children.slice(n)); }
@@ -1196,8 +1215,8 @@ async function dressRidge() {
     if (charge) { const s = new THREE.Sprite(glowMat(0xffb050)); s.scale.setScalar(0.5); s.position.y = 0.85; p.add(s); w.b = { g: p, kind: 'charge', alive: false, box: new THREE.Box3(), glow: s }; breakables.push(w.b); RIDGE.charges.push(w); }
     else if (n !== 'shrub') solidify(p); }
   /* your coach (its own front is at -x, so it is turned round) and the law's wagon. Neither stops a bullet: the men are what you shoot at */
-  RIDGE.coach = await place('stagecoach_plain', { h: 2.8, x: RX, z: RZ, ry: Math.PI }); ROAD.add(RIDGE.coach);
-  const W = await place('covered_wagon', { h: 3.2, x: RX, z: RZ, ry: Math.PI }); ROAD.add(W); RIDGE.wagon = { p: W, x: -64, vx: 0, on: false, there: false, leave: false, puff: 0 };
+  RIDGE.coach = await place('stagecoach_plain', { h: 2.8, x: RX, z: RZ, ry: Math.PI }); ROAD.add(RIDGE.coach); RIDGE.coachW = hangWheels(RIDGE.coach, 'stagecoach_plain');
+  const W = await place('covered_wagon', { h: 3.2, x: RX, z: RZ, ry: Math.PI }); ROAD.add(W); RIDGE.wagonW = hangWheels(W, 'covered_wagon'); RIDGE.wagon = { p: W, x: -64, vx: 0, on: false, there: false, leave: false, puff: 0 };
   for (const t of own) t.needsUpdate = true;
 }
 /* the road stops are written from the middle of the coach: x back down the road is negative, z is left and right (the player's right is -z) */
@@ -1274,7 +1293,7 @@ function layRidge(all, turn) {
     if (!o.on && !was && !all) continue;   /* put away under the ground, where no ray or sight line can find it */
     o.p.visible = o.on && !(o.b && !o.b.alive); o.p.position.set(RX + x, o.on ? o.y : -200, o.p.position.z); o.p.updateMatrixWorld(true);
     if (o.b && o.on) { const c = o.p.position; o.b.box.min.set(c.x - 0.4, c.y - 0.15, c.z - 0.4); o.b.box.max.set(c.x + 0.4, c.y + 0.95, c.z + 0.4); } }
-  for (const m of R.slide) for (const k of ['map', 'normalMap', 'roughnessMap']) if (m[k]) m[k].offset.x = R.dist / 4;
+  for (const { material: m } of R.slide) for (const k of ['map', 'normalMap', 'roughnessMap']) if (m[k]) m[k].offset.x = R.dist / 4;
 }
 function ridgeArrive(A, cut) {
   const R = RIDGE, F = trainFx; ORG.x = RX; ORG.z = RZ; ORG.back = RBACK; ORG.ridge = true; if (F.sky) F.sky.position.set(A.moving ? RX : YX, 0, A.moving ? RZ : YZ - 8);
@@ -1291,6 +1310,7 @@ function updateRidge(dt, a) {
   F.v += clamp(F.want - F.v, -3.4 * dt, 2.4 * dt); if (F.v > 0 && R.run) { R.dist += F.v * dt; layRidge(); }
   /* the coach rocks on its straps: a third of what a saddle would do, and never a roll, so the horizon stays level */
   const m = R.run && a.moving ? Math.min(1, F.v / 12) : 0; F.sway.r = 0; F.sway.x = m * (Math.sin(t * 2.3) * 0.016 + Math.sin(t * 3.9 + 1) * 0.007); F.sway.y = m * (Math.sin(t * 6.4) * 0.011 + Math.sin(t * 10.1 + 2) * 0.005);
+  if (a.moving) rollWheels(R.coachW, F.v, dt);
   if (R.coach) { R.coach.position.y = m * Math.sin(t * 6.4 + 0.5) * 0.015; R.coach.rotation.z = m * Math.sin(t * 4.7) * 0.006; }
   if (m > 0 && (R.dustT -= dt) <= 0) { R.dustT = 0.13; streamPuff(new THREE.Vector3(RX - 1.4, 0.1, RZ + (Math.random() < 0.5 ? -1 : 1) * rnd(0.8, 1.1)), 0xb59a78, rnd(0.4, 0.7), rnd(0.8, 1.2), F.v * 0.85, 0.5, 0.2); }   /* low, off the back wheels: it stays under the riders' faces */
   if (a.file) men.filter(e => e.horse && e.alive && e.area === game.area).sort((p, q) => q.horse.x - p.horse.x).forEach((e, i) => { const s = a.file[Math.min(i, a.file.length - 1)]; e.horse.tx = RX + s[0]; e.horse.tz = RZ + s[1]; });
@@ -1302,7 +1322,7 @@ function updateWagon(dt, a) {
   const R = RIDGE, W = R.wagon, t = game.t; if (!W) return; const gang = men.filter(e => e.w && e.w.enter === 'deck' && e.area === game.area);
   if (W.on) {
     if (!W.leave && game.areaT > 0.5 && !(a.wagon && gang.some(e => e.alive))) W.leave = true;   /* nobody left to fight on it: it drops back into the dust */
-    const tx = a.wagon || -8.7, want = W.leave ? -7.5 : clamp((tx - W.x) * 0.9, -6, 12.5); W.vx += (want - W.vx) * Math.min(1, dt * (W.leave ? 0.9 : 2.5)); W.x += W.vx * dt; if (!W.leave && Math.abs(tx - W.x) < 0.7) W.there = true;
+    const tx = a.wagon || -8.7, want = W.leave ? -7.5 : clamp((tx - W.x) * 0.9, -6, 12.5); W.vx += (want - W.vx) * Math.min(1, dt * (W.leave ? 0.9 : 2.5)); W.x += W.vx * dt; rollWheels(R.wagonW, trainFx.v + W.vx, dt); if (!W.leave && Math.abs(tx - W.x) < 0.7) W.there = true;
     const by = Math.sin(t * 8.3) * 0.018 + Math.sin(t * 13.1 + 1) * 0.009; W.p.visible = true; W.p.position.set(RX + W.x, by, RZ); W.p.rotation.x = Math.sin(t * 5.2) * 0.008;
     if ((W.puff -= dt) <= 0) { W.puff = 0.1; streamPuff(new THREE.Vector3(RX + W.x - 0.8, 0.12, RZ + (Math.random() < 0.5 ? -1 : 1) * 1.0), 0xb59a78, rnd(0.6, 0.9), rnd(0.8, 1.2), trainFx.v * 0.75, 0.7, 0.3); }
     for (const e of men) { if (!e.deck || !(e.alive || e.state === 'disarmed' || e.ragIn)) continue;
@@ -1633,12 +1653,12 @@ function updateEnemy(e, dt) {
       if (w.boss || w.with) {   /* the boss comes when the rest are down; his men follow him */
         const B = men.find(o => o.area === game.area && o.w && o.w.boss);
         if (w.boss ? w.show ? game.cut : game.rail || game.cut || game.areaT < 2 || men.some(o => o !== e && o.area === game.area && o.hostile && o.alive && !o.w.with) : !B || !B.bossAt || game.areaT < B.bossAt + w.with) break;
-        if (w.boss) { e.bossAt = game.areaT; bossUp(e); }
       }
       if (game.areaT >= w.at) {
         if (w.duel) { e.g.visible = true; e.low = 1; clearLane(e); nextDraw(e); play(e, e.act.Stand ? 'Stand' : 'P Pistol Idle', { fade: 0 }); break; }
         /* 0.20.0: his spot is still taken (a man giving up, a body): wait for it to clear, 4 s at most */
         if (e.waitT < 4 && w.enter !== 'deck' && men.some(o => o !== e && o.g.visible && o.state !== 'off' && Math.hypot(o.g.position.x - w.from[0], o.g.position.z - w.from[1]) < 0.75 && Math.abs((o.gy || 0) - (w.y || 0)) < 1.2)) { e.waitT += dt; break; }
+        if (w.boss) { e.bossAt = game.areaT; bossUp(e); }   /* only once his way in is clear, so the camera never pushes in on an empty doorway */
         e.g.visible = true; e.t = 0;
         if (w.roof) { e.state = 'rise'; play(e, 'P Crouch Idle', { fade: 0 }); }
         else if (w.enter === 'deck') { e.state = 'ride'; e.rideIn = false; e.deck = w.deck; play(e, 'P Pistol Idle', { fade: 0 }); }
@@ -2784,13 +2804,15 @@ async function boot() {
   men.forEach((e, i) => { e.g.visible = true; e.g.position.set(-3 + i * 0.8, 0, -5); }); for (const h of [...trainFx.horses, ...RIDGE.team]) { h.g.visible = true; h.g.position.set(0, 0, -8); } for (const o of trainFx.world) o.p.visible = true;
   camera.position.copy(view.pos); camera.lookAt(view.look); camera.updateMatrixWorld();
   /* draw EVERYTHING once, street included: textures reach the GPU on first draw, and an unseen street prop would otherwise upload mid-stage (a 137 ms hitch) */
-  if (FXS) FXS.warm();
+  if (FXS) FXS.warm(); if (HELD) HELD.warm();
+  /* the ridge too: every piece of road, both coaches and the gates */
+  const put = [YARD, ROAD, RIDGE.coach, RIDGE.wagon && RIDGE.wagon.p, ...RIDGE.world.map(o => o.p)].filter(Boolean).map(o => [o, o.visible]); for (const [o] of put) o.visible = true;
   const culled = []; scene.traverse(o => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; culled.push(o); } });
   /* timber, plaster and paint: uneven tone but no bare-metal chips, which showed as little square flecks */
   if (FILM) scene.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial) { m.defines = m.defines || {}; m.defines.JSS_SOFT = ''; m.needsUpdate = true; } });
   await LOAD.step(0.9, 'Dealing The Cards');
   if (LOOK) renderer.setRenderTarget(LOOK.comp.renderTarget1); renderer.compile(scene, camera); renderer.setRenderTarget(null); drawAll(0);
-  for (const o of culled) o.frustumCulled = true;
+  for (const o of culled) o.frustumCulled = true; for (const [o, v] of put) o.visible = v;
   /* the bank's rooms stand on their own out past the town: kept in one group so they are only there while you are inside */
   { const bb = new THREE.Box3(), cc = new THREE.Vector3(), own = new Set([...men.map(e => e.g), ...trainFx.horses.map(h => h.g), ...RIDGE.team.map(h => h.g), YARD, ROAD, SKY.town, SKY.train]);
     for (const o of [...scene.children]) { if (o.isLight || o.isCamera || own.has(o) || !(o.isMesh || o.isGroup || o.isSprite) || o.target) continue; bb.setFromObject(o); if (bb.isEmpty()) continue; bb.getCenter(cc); if (Math.abs(cc.x - BX) < 11 && cc.z > -26 && cc.z < 8) BANKSET.add(o); }
