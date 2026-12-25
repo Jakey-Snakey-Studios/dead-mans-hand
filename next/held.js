@@ -36,7 +36,7 @@ export function createHeld({ renderer, load, flashTex, glowTex, kinds = HELD }) 
     gun.rotation.order = 'YXZ'; gun.visible = false; hold.add(gun); const part = nm => { let r = null; g.traverse(o => { if (o.name.toLowerCase().startsWith(nm)) r = r || o; }); if (r) r.userData.r0 = r.quaternion.clone(); return r; };
     return guns[kind] = { K, gun, muzzle, cylinder: part('cylinder'), hammer: part('hammer'), spin: 0 };
   }
-  const ready = Promise.all(Object.keys(kinds).map(async kind => { const m = await load(kinds[kind].model); if (m) build(kind, m); }));
+  const ready = Promise.all(Object.keys(kinds).map(async kind => { const m = await load(kinds[kind].model).catch(() => null); if (m) build(kind, m); }));
 
   function fire(kind) {
     const G = guns[kind]; if (!G || st.show < 0.05) return; st.q = 0;

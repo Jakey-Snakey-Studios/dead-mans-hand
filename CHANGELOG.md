@@ -1,5 +1,15 @@
 # Dead Man's Hand Changelog
 
+## 0.28.0 — 2026-12-24 · Gun In Hand (Test Page)
+- "Lets see the high caliber revolver like we do for the rest of the guns" (Jacob). The gun you hold is on screen, low on the right, and its barrel points at the crosshair: revolver, Winchester, Coach Gun and dynamite. Spring recoil, a flash and smoke at the real muzzle, a tip-up reload. Hidden with the light gun's border on. The revolver is still the old model; a better one is chosen.
+- "NPC running in circles" (Jacob). A man only counted as arrived within 5 cm of his mark, while personal space kept him 0.7 m from anyone on it. Now a corner is rounded off, a taken mark is close enough from beside it, and a man who makes no headway stops.
+- "Too many powerups in the wrong places" (Jacob). Eleven down to seven, one gun and one tonic at most per stop, and a gun in use is never replaced.
+- Every stop measured from the player's eye (`tools/qa/zones.js`, results in `docs/stop-review.md`). Men come closer at eight stops. The Floor looks at the batwings. Main Street has its own side, facing the sheriff's office. The Bank and The Lobby stand further back, so nobody is past the edge.
+- The vault wall and door are painted steel (ambientCG PaintedMetal004, recolored) instead of a smear.
+- A distant storm with recorded thunder over the train, moonlight through the windows, curtains that move, and men thrown by blasts who land like people.
+- Controller: sticks aim, right trigger or A fires, X reloads, Start pauses.
+- Plan for the first three stages and the next four: `docs/next-stages.md`.
+
 ## 0.27.4 — 2026-12-24 · Deaths That Look Acted (Test Page)
 - "We need to fix the rag doll deaths, they don't look natural" (Jacob). The recorded fall used to play for 0.13 seconds before he turned into a loose puppet. The physics bodies now follow the whole recorded fall (a powered ragdoll): full hold while he staggers, a light hold on the way down, none once he is flat or something solid is in his way.
 - The shot knocks the part it hits, and that limb stops obeying for a moment, instead of the whole upper body being shoved like a board. Head shots no longer switch every muscle off at once.

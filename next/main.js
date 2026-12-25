@@ -438,7 +438,7 @@ async function dressRoom() {
     ['saloon_table', { h: 0.8, x: -1.2, z: -9.8, ry: 2.0 }],
     ['saloon_chair', { h: 1.0, x: -3.3, z: -5.5, ry: 1.9 }], ['saloon_chair', { h: 1.0, x: 3.3, z: -4.2, ry: -2.2 }], ['saloon_chair', { h: 1.0, x: 1.3, z: -5.8, ry: 0.7 }],
     ['saloon_chair', { h: 1.0, x: 5.3, z: -9.6, ry: -1.0 }],
-    ['barrels', { h: 1.1, x: -4.75, z: -8.15, ry: 0.3 }],
+    ['barrels', { h: 1.1, x: -4.5, z: -6.6, ry: 0.3 }],
     /* balcony dressing: cover for the dynamite man, crates, and lamps between the room doors */
     ['barrels', { h: 1.0, x: -3.0, z: -12.95, y: 3.02, ry: 0.4 }], ['crates', { h: 0.9, x: 6.1, z: -13.3, y: 3.02, ry: 0.2 }], ['crates', { h: 0.7, x: -6.3, z: -13.4, y: 3.02, ry: -0.3 }],
     ['lantern', { h: 0.36, x: -1.9, z: -13.8, y: 4.05, lamp: 0xff9a40, floorY: 3.02 }], ['lantern', { h: 0.36, x: 2.8, z: -13.8, y: 4.05, lamp: 0xff9a40, floorY: 3.02 }], ['crates', { h: 1.4, x: 6.0, z: -12.2, ry: 0.15 }],
@@ -451,7 +451,7 @@ async function dressRoom() {
     ...items([[-1.45, 'wine0'], [-1.0, 'candle', 0.2], [-1.55, 'mug2', -0.25]], -9.8, 0.8),
     ...items([[5.85, 'jug'], [6.25, 'wine1']], -13.3, 3.92), ...items([[-6.4, 'vase']], -13.4, 3.72),
     /* Main Street: a row on the hay, jugs on the crates and barrels, flowerpots along the bank porch */
-    ...items([[2.62, 'tonic'], [2.9, 'whiskey'], [3.2, 'wine1'], [3.45, 'wine0']], -22.0, 1.0, { out: 0.45 }),
+    ...items([[2.02, 'tonic'], [2.3, 'whiskey'], [2.6, 'wine1'], [2.85, 'wine0']], -23.6, 1.0, { out: 0.45 }),
     ...items([[-1.95, 'jug']], -24.35, 1.35, { out: 0.45 }), ...items([[6.05, 'milkjug'], [6.4, 'wine2']], -25.8, 1.4, { out: 0.45 }), ...items([[-3.4, 'jug']], -27.2, 1.1, { out: 0.45 }),
     ...items([[-1.75, 'flowerpot'], [2.95, 'flowerpot'], [-2.2, 'vase'], [3.4, 'vase']], -28.6, 0.2, { out: 0.45 }), ...items([[12.4, 'jug']], -28.4, 1.1, { out: 0.45 }), ...items([[-12.6, 'milkjug']], -27.2, 0, { out: 0.45 }),
     ['lantern', { h: 0.4, x: 1.85, z: -5.25, y: 0.92, lamp: 0xffa24a, brk: 'lamp' }],
@@ -468,7 +468,7 @@ async function dressRoom() {
     ['wall:shelf', { h: 1.75, x: -6.6, z: -10.95, ry: Math.PI / 2, tint: 0x6a4a36 }], ...items([[-6.62, 'wine1', -0.38], [-6.6, 'whiskey', -0.12], [-6.63, 'wine0', 0.14], [-6.6, 'jug', 0.4]], -10.95, 1.75),
     // pickups (Virtua Cop's power weapons and life items, in our world): a Winchester on the card table, a doctor's tonic on the barrels
     ['lever_rifle', { size: 1.0, x: 1.85, z: -4.75, y: 0.95, ry: 0.5, brk: 'rifle' }],
-    ['set:wine3', { x: -4.75, z: -8.15, y: 1.1, brk: 'life' }],
+    ['set:wine3', { x: -4.5, z: -6.6, y: 1.1, brk: 'life' }],
     // Main Street, through the doors: the store, the bank and the jail across the way, a horse at the rail
     ['general_store', { h: 5.4, out: 0.45, x: -9.5, z: -31, ry: 0 }], ['bank', { h: 10.35, out: 0.45, y: -3.365, x: 0.6, z: -32.05, ry: 0 }], ['sheriff_office', { h: 4.8, out: 0.45, x: 9.6, z: -30.6, ry: 0 }],
     ['hitching_post', { h: 1.1, out: 0.45, x: -4.2, z: -17.2, ry: 0 }], ['water_trough', { h: 0.7, out: 0.45, x: 4.6, z: -17.0, ry: 0.05 }],
@@ -477,7 +477,7 @@ async function dressRoom() {
     ['water_tower', { h: 10, out: 0.45, x: 17, z: -42, ry: 0.6 }], ['cactus', { h: 2.4, out: 0.45, x: -18, z: -36, ry: 1 }], ['cactus', { h: 1.8, out: 0.45, x: 21, z: -30, ry: 2 }],
     ['lantern', { h: 0.45, x: -3.2, z: -16.0, y: 2.2, lamp: 0xff9a40, floorY: 0.15 }], ['lantern', { h: 0.45, x: 3.2, z: -16.0, y: 2.2, lamp: 0xff9a40, floorY: 0.15 }],
     /* Main Street cover for the street stops (outlaws rise from behind these) */
-    ['covered_wagon', { h: 2.7, out: 0.45, x: -5.6, z: -23.6, ry: 1.45 }], ['hay_bales', { h: 1.0, out: 0.45, x: 3.0, z: -22.0, ry: 0.2 }],
+    ['covered_wagon', { h: 2.7, out: 0.45, x: -5.6, z: -23.6, ry: 1.45 }], ['hay_bales', { h: 1.0, out: 0.45, x: 2.4, z: -23.6, ry: 0.2 }],
     ['barrels', { h: 1.1, out: 0.45, x: -3.4, z: -27.2, ry: 0.6 }], ['crates', { h: 1.4, out: 0.45, x: 6.2, z: -25.8, ry: -0.3 }],
     /* Review 2 (Jacob: empty street, big open space): a fuller town from models already loaded (shared geometry, ~20 more draws).
        Kept off the men's paths and the townsfolk's run lanes (z -24.6 and -26.2). */
@@ -490,7 +490,7 @@ async function dressRoom() {
     /* 0.16.0 (Jacob, Review 4: more things for men to hide behind): two more crate stacks on Main Street and two in the saloon, each
        placed between a stop's camera and the man crouched behind it, so he is fully out of sight until he rises */
     ['crates', { h: 1.35, out: 0.45, x: -2.3, z: -24.3, ry: 0.35 }], ['crates', { h: 1.3, out: 0.45, x: 4.4, z: -26.9, ry: -0.2 }],
-    ['crates', { h: 1.3, x: -2.5, z: -10.5, ry: 0.6 }], ['barrels', { h: 1.2, x: -4.0, z: -12.5, ry: 1.1 }],
+    ['crates', { h: 1.3, x: -2.7, z: -8.2, ry: 0.6 }], ['barrels', { h: 1.2, x: -4.0, z: -12.5, ry: 1.1 }],
     ['outhouse', { h: 2.4, out: 0.45, x: 5.6, z: -34.0, ry: 0.3 }], ['telegraph_pole', { h: 6.5, out: 0.45, x: 4.8, z: -36.5, ry: 0.1 }],
     ['cactus', { h: 2.0, out: 0.45, x: -13, z: -44, ry: 0.5 }], ['cactus', { h: 2.6, out: 0.45, x: 12, z: -47, ry: 2.4 }], ['water_tower', { h: 9, out: 0.45, x: -22, z: -48, ry: 1.2 }],
   ];
@@ -736,8 +736,8 @@ function bankArea(A) { const o = { ...A, pos: bk(A.pos), look: bk(A.look), drift
   if (A.key) o.key = bk(A.key); if (A.fillAt) o.fillAt = bk(A.fillAt); return o; }
 const BANK_AREAS = [
   bankArea({ name: 'The Lobby', stage: 'Bank Vault', cut: { door: [0.6, 1.64, -28.3], doorLook: [0.6, 1.8, -32] },
-    pos: [-0.1, 1.64, -3.2], look: [-0.3, 1.45, -9.0], drift: [0.0, 1.64, -3.5], driftT: 9,
-    rail: [[0, 1.64, 1.5], [-0.1, 1.64, -0.8], [-0.1, 1.64, -3.2]], lookRail: [[0, 1.6, -8], [-0.1, 1.5, -8.6], [-0.3, 1.45, -9.0]], railTime: 2.2,
+    pos: [-0.6, 1.64, -2.5], look: [-0.7, 1.45, -9.0], drift: [-0.5, 1.64, -2.8], driftT: 9,
+    rail: [[0, 1.64, 1.5], [-0.4, 1.64, -0.6], [-0.6, 1.64, -2.5]], lookRail: [[0, 1.6, -8], [-0.4, 1.5, -8.6], [-0.7, 1.45, -9.0]], railTime: 2.2,
     key: [0.2, 3.6, -5.0], keyI: 30, fillAt: [0, 3.0, -8], fillI: 3.5,
     wave: [
       { file: 'deputy', at: 0.6, enter: 'doors', from: [-4.6, -14.95], path: [[-4.6, -13.8], [-4.2, -12.4], [-3.6, -9.3], [-3.5, -8.9, 0], [-3.5, -8.4, 0.2]], to: [-3.5, -7.8] },   /* out of the back office to the left teller window */
@@ -749,14 +749,14 @@ const BANK_AREAS = [
       { file: 'deputy', at: 6.8, enter: 'step', from: [-7.3, -6.9], path: [[-7.2, -3.4], [-6.0, -3.15]], to: [-0.9, -5.2] },
     ] }),
   bankArea({ name: 'The Back Office', pos: [2.8, 1.64, -8.2], look: [-0.6, 1.3, -14.0], drift: [2.6, 1.64, -7.9], driftT: 9,
-    rail: [[-0.1, 1.64, -3.2], [2.6, 1.64, -4.6], [4.0, 1.64, -6.3], [4.0, 1.64, -7.5], [2.8, 1.64, -8.2]], lookRail: [[-0.3, 1.45, -9], [3.5, 1.5, -12], [1, 1.4, -13.5], [-0.6, 1.3, -14.0]], railTime: 2.4,
+    rail: [[-0.6, 1.64, -2.5], [2.6, 1.64, -4.6], [4.0, 1.64, -6.3], [4.0, 1.64, -7.5], [2.8, 1.64, -8.2]], lookRail: [[-0.7, 1.45, -9], [3.5, 1.5, -12], [1, 1.4, -13.5], [-0.6, 1.3, -14.0]], railTime: 2.4,
     key: [0.5, 4.0, -9.8], keyI: 30, fillAt: [1, 3.0, -11], fillI: 2.5,
     wave: [
       { file: 'deputy', at: 0.9, enter: 'rise', from: [-2.0, -13.0] },   /* behind the coin crates */
-      { file: 'outlaw', at: 1.6, enter: 'doors', from: [-4.6, -14.95], path: [[-4.6, -13.8]], to: [-4.0, -12.0] },
+      { file: 'outlaw', at: 1.6, enter: 'doors', from: [-4.6, -14.95], path: [[-4.6, -13.8]], to: [-2.9, -10.9] },
       { file: 'pinkerton_heavy', at: 2.6, enter: 'doors', from: [4.6, -14.95], path: [[4.6, -13.8]], to: [2.6, -12.7] },   /* in from the right, off frame */
       { file: 'old_gunslinger', at: 3.4, enter: 'rise', from: [2.0, -12.2] },   /* behind the second crate stack, close and big */
-      { file: 'young_outlaw', at: 4.6, enter: 'doors', from: [-4.6, -14.95], path: [[-4.6, -12.9]], to: [-3.2, -11.6], throwAfter: true },
+      { file: 'young_outlaw', at: 4.6, enter: 'doors', from: [-4.6, -14.95], path: [[-4.6, -12.9]], to: [-1.4, -10.9], throwAfter: true },
       { file: 'sheriff', at: 5.8, enter: 'rise', from: [-2.0, -13.0] },
     ] }),
   bankArea({ name: 'The Vault', pos: [0.2, 1.64, -10.2], look: [0, 1.4, -17], drift: [-0.2, 1.64, -10.0], driftT: 10, blow: true,
@@ -973,12 +973,12 @@ const TRAIN_AREAS = [
     key: [4.0, 8.0, -1.0], fillAt: [4.0, 3.0, 0.5], fillI: 4, keyI: 45, keyD: 30, keyC: 0xc4ceec, rim: [[6, 5.5, -17], [5, 1, -5]],
     wave: [
       { file: 'deputy', at: 0.6, enter: 'step', roof: true, y: 2.4, from: [10.2, -11.5], path: [[10.2, -10.3, TR], [8.4, -8.3, TR]] },   /* climbs the far side of the express car onto its roof */
-      { file: 'outlaw', at: 1.5, enter: 'step', from: [5.4, -11.9], path: [[1.95, -11.7], [1.95, -7.0]], to: [1.4, -5.0], quick: true },   /* along the far side of the express car and out through the gap */   /* out of the gap behind the tender */
+      { file: 'outlaw', at: 1.5, enter: 'step', from: [5.4, -11.9], path: [[1.95, -11.7], [1.95, -7.0]], to: [2.0, -3.4], quick: true },   /* along the far side of the express car and out through the gap */   /* out of the gap behind the tender */
       { file: 'pinkerton', at: 2.6, enter: 'rise', from: [-0.95, -5.1] },   /* behind the boulder */
-      { file: 'sheriff', at: 3.4, enter: 'step', from: [-18, -6.0], path: [[-8, -5.9]], to: [-0.2, -6.8] },   /* round the front of the engine */
+      { file: 'sheriff', at: 3.4, enter: 'step', from: [-18, -6.0], path: [[-8, -5.9]], to: [0.8, -4.2] },   /* round the front of the engine */
       { file: 'young_outlaw', at: 4.6, enter: 'rise', from: [8.4, -5.35], throwAfter: true },   /* behind the crates */
-      { file: 'old_gunslinger', at: 5.6, enter: 'step', roof: true, y: TR, from: [17.5, -9.0], path: [[13.2, -8.6, TR]], leap: [8.6, -6.6] },   /* across the freight car roof and down */
-      { file: 'pinkerton_heavy', at: 6.6, enter: 'step', from: [13.6, -11.9], path: [[12.2, -11.9], [12.2, -6.2]], to: [5.8, -6.0] },   /* through the gap between the cars, right up close */
+      { file: 'old_gunslinger', at: 5.6, enter: 'step', roof: true, y: TR, from: [17.5, -9.0], path: [[13.2, -8.6, TR]], leap: [6.7, -5.6] },   /* across the freight car roof and down */
+      { file: 'pinkerton_heavy', at: 6.6, enter: 'step', from: [13.6, -11.9], path: [[12.2, -11.9], [12.2, -6.2]], to: [6.4, -2.8] },   /* through the gap between the cars, right up close */
       { file: 'deputy', at: 7.8, enter: 'rise', from: [-0.95, -5.1] },
     ] }),
   trainArea({ name: 'The Express Car', inside: true, moving: true, cut: { door: [TX - 7.2, 1.64, -6.2], doorLook: [TX - 7.2, 1.7, -9] },
@@ -1006,21 +1006,23 @@ const TRAIN_AREAS = [
       { file: 'pinkerton_heavy', at: 7.4, enter: 'step', roof: true, y: 2.3, from: [23.6, -8.9], path: [[21.4, -8.9, TR], [20.3, -9.2, TR]] },   /* 0.25.1: both stop further back: their heads left the top of the picture, and the second stood on the first */
       { file: 'sheriff', at: 8.6, enter: 'ride', from: [40, -3.0], to: [15.8, -3.3] },
     ] }),
-  trainArea({ name: 'The Engine', brake: true, cut: { door: [TX - 7.0, TR + 1.5, TZ - 9], doorLook: [TX + 4, 3.4, TZ - 9] },
-    pos: [5.6, TR + 1.5, -9.0], look: [-6.5, 2.7, -8.6], drift: [5.7, TR + 1.5, -9.0], driftT: 9,
-    rail: [[8.6, TR - 0.6, -7.8], [7.2, TR + 1.2, -8.6], [5.6, TR + 1.5, -9.0]], lookRail: [[-2, 3.2, -6], [-5, 2.9, -7.6], [-6.5, 2.7, -8.6]], railTime: 1.8,
-    key: [-3, 8.5, -5], fillAt: [3.5, TR + 2.5, -8], fillI: 3, keyI: 70, keyD: 30, rim: [[-8, 6, -17], [-5, 1.5, -7]],
+  /* 0.28.0 rebuilt: it was shot from the car roof, looking down on open desert at men 11 to 17 m away. Now she has stopped, and you stand at her nose
+     looking back along the train: they come round the front, out of the gap behind the tender, and in off the desert */
+  trainArea({ name: 'The Engine', brake: true, halt: true, cut: { door: [TX - 7.0, TR + 1.5, TZ - 9], doorLook: [TX + 4, 3.4, TZ - 9] },
+    pos: [-12.2, 1.64, -2.6], look: [-5.5, 1.7, -6.6], drift: [-12.0, 1.64, -2.7], driftT: 9,
+    rail: [[-14.8, 1.64, -1.8], [-13.4, 1.64, -2.1], [-12.2, 1.64, -2.6]], lookRail: [[-12, 2.7, -8.8], [-8.5, 2.2, -7.8], [-5.5, 1.7, -6.6]], railTime: 2.2,
+    key: [-9, 8.5, -1], fillAt: [-11, 3.2, -1.5], fillI: 3, keyI: 70, keyD: 30, rim: [[-8, 6, -17], [-7, 1.5, -6]],
     wave: [
-      { file: 'outlaw', at: 0, enter: 'step', roof: true, y: 0, from: [0.8, -11.4], path: [ [-0.2, -10.4, 1.46], [-0.6, -9.3, 1.46]] },   /* climbs into the tender from the far side */
-      { file: 'deputy', at: 0.5, enter: 'step', from: [-5.4, 1.5], path: [[-6, -1.5]], to: [-5.6, -5.0] },   /* on the ground, our side */
-      { file: 'pinkerton', at: 2.6, enter: 'step', from: [-6, -26], path: [[-7, -17]], to: [-4.6, -14.4] },   /* in from the dark on the far side */
-      { file: 'sheriff', at: 4.4, enter: 'step', from: [-12, -28], path: [[-13, -17]], to: [-9.5, -14.2] },
-      { file: 'old_gunslinger', at: 5.8, enter: 'step', from: [-5, 4], path: [[-4.8, -1], [-4.6, -4.4]], to: [-3.4, -5.6], throwAfter: true },   /* our side, beside the tender */
-      { file: 'pinkerton_heavy', at: 7.2, enter: 'step', from: [-14, -34], path: [[-15, -18]], to: [-11, -14.6] },
-      { file: 'young_outlaw', at: 8.4, enter: 'step', roof: true, y: 0, from: [3.2, -6.4], path: [[0.8, -6.6, 0], [-0.2, -7.6, 1.46], [-1.0, -8.6, 1.46]] },   /* climbs into the tender from our side */
+      { file: 'outlaw', at: 0.3, enter: 'step', from: [-16.5, -12.5], path: [[-15.6, -9.0], [-14.4, -6.3]], to: [-9.2, -5.9], quick: true },   /* round her nose */
+      { file: 'deputy', at: 0.9, enter: 'step', from: [-5, 4], path: [[-4.8, -1.5]], to: [-6.0, -4.2] },   /* in off the desert, our side */
+      { file: 'pinkerton', at: 2.2, enter: 'step', from: [1.95, -11.7], path: [[1.95, -6.6]], to: [-6.9, -5.9] },   /* out of the gap behind the tender and up the line at you */
+      { file: 'sheriff', at: 3.8, enter: 'step', from: [-16.5, -12.5], path: [[-15.6, -9.0], [-14.4, -6.3]], to: [-8.4, -4.9] },
+      { file: 'old_gunslinger', at: 5.2, enter: 'step', from: [-5, 4], path: [[-4.8, -1.5]], to: [-7.4, -4.0], throwAfter: true },
+      { file: 'young_outlaw', at: 6.4, enter: 'step', from: [1.95, -11.7], path: [[1.95, -6.6]], to: [-6.2, -5.4] },
+      { file: 'pinkerton_heavy', at: 7.6, enter: 'step', from: [-16.5, -12.5], path: [[-15.6, -9.0], [-14.4, -6.3]], to: [-10.0, -5.0] },   /* the last one comes right up close */
     ] }),
   /* 0.23.0 the last stop: you and the boss, beside the engine at first light. Three rounds; wait for the word, then beat his draw */
-  trainArea({ name: 'The Duel', brake: true, duel: true, cut: { door: [TX - 5.7, TR + 1.6, TZ - 9], doorLook: [TX + 6, 3.0, TZ - 8.6] },
+  trainArea({ name: 'The Duel', brake: true, halt: true, duel: true, cut: { door: [TX + 10.6, 1.64, TZ - 3.6], doorLook: [TX + 4, 1.8, TZ - 6.4] },
     /* 0.25.1: 3.4 m from him and low, the engine running away behind him: he was small and lost against the wheels */
     pos: [-0.6, 1.0, -1.5], look: [-3.2, 1.2, -3.6], drift: [-0.7, 1.0, -1.6], driftT: 14,
     rail: [[0.2, 1.7, 3.2], [-0.9, 1.4, 0.6], [-0.6, 1.0, -1.5]], lookRail: [[-2.8, 1.5, -3.8], [-3.0, 1.4, -3.7], [-3.2, 1.2, -3.6]], railTime: 2.4,
@@ -1044,6 +1046,7 @@ function layWorld() {
 function trainArrive(A) {
   const F = trainFx; if (!A.train) return;
   if (A.moving) { F.v = F.want = TRAIN_V; F.riding = !A.inside; if (F.dist < 60) F.dist = 60; layWorld(); }
+  else if (A.halt) { if (F.v > 0.5) sfx('train_stop', 1); F.v = F.want = 0; F.riding = false; F.dist = WRAP * Math.ceil(F.dist / WRAP); layWorld(); }   /* she has stopped by the time the picture is back: you stand on the ground here */
   else if (A.brake && F.v > 0.5) { const a = 3.4, D = F.v * F.v / (2 * a); F.riding = false; F.dist = WRAP * Math.ceil((F.dist + D) / WRAP) - D; F.want = 0; layWorld(); sfx('train_stop', 1); }   /* she comes to rest exactly where the set was built */
 }
 function resetTrain() { const F = trainFx; for (const p of F.sunk || []) p.position.y += 60; F.sunk = []; F.v = F.want = F.dist = 0; F.riding = false; F.smokeT = 0; F.sway.r = F.sway.x = F.sway.y = 0; for (const h of F.horses) { h.man = null; h.g.visible = false; } for (const o of F.world) o.p.visible = !o.ride; layWorld(); }
@@ -1217,65 +1220,65 @@ function play(e, name, { fade = 0.25, once = false, speed = 1 } = {}) {
 const AREAS = [
   { name: 'Behind The Bar', pos: [0, 1.58, 0.6], look: [0, 1.22, -12], wave: [
     { file: 'deputy', at: 0.6, enter: 'doors', from: [-2.4, -15.6], path: [[-0.2, -15.6], [0, -14.4]], to: [0.7, -4.4] },   /* 0.16.0: along the porch outside and in through the batwings, never popping up in the doorway */
-    { file: 'pinkerton', at: 2.0, enter: 'rise', from: [-2.7, -11.3] },   /* 0.16.0: behind the new crate stack (Review 4 audit: his hat showed over the old spot) */
-    { file: 'sheriff', at: 3.4, enter: 'rise', from: [-4.75, -8.95] },
+    { file: 'pinkerton', at: 2.0, enter: 'rise', from: [-3.0, -9.1] },   /* 0.16.0: behind the new crate stack (Review 4 audit: his hat showed over the old spot) */
+    { file: 'sheriff', at: 3.4, enter: 'rise', from: [-4.8, -7.45] },
       { file: 'young_outlaw', at: 4.8, enter: 'doors', from: [2.4, -15.6], path: [[0.2, -15.6], [0, -14.4]], to: [-1.3, -4.8] },
-      { file: 'old_gunslinger', at: 5.6, enter: 'step', from: [7.8, -9.3], to: [3.6, -7.6] },   /* 0.16.0: out of the side door (his hat showed over the old cover) */
-      { file: 'pinkerton_heavy', at: 6.6, enter: 'doors', from: [-2.4, -15.6], path: [[-0.2, -15.6], [0, -14.4]], to: [-0.2, -6.4] },
+      { file: 'old_gunslinger', at: 5.6, enter: 'step', from: [7.8, -9.3], to: [3.9, -6.3] },   /* 0.16.0: out of the side door (his hat showed over the old cover) */
+      { file: 'pinkerton_heavy', at: 6.6, enter: 'doors', from: [-2.4, -15.6], path: [[-0.2, -15.6], [0, -14.4]], to: [-0.2, -5.8] },
       { file: 'outlaw', at: 7.4, enter: 'step', from: [7.8, -9.3], to: [2.6, -5.4] },   /* 0.25.1: they come right up to the bar (they stopped 8 to 12 m off and read small) */
   ] },
-  { name: 'The Floor', pos: [4.6, 1.64, -3.0], look: [-3.0, 1.25, -11], drift: [3.7, 1.64, -4.3], driftT: 9,
-    rail: [[0, 1.58, 0.6], [2.6, 1.62, 0.95], [4.75, 1.64, 0.05], [4.95, 1.64, -1.9], [4.6, 1.64, -3.0]], lookRail: [[0, 1.22, -12], [3, 1.4, -8], [1, 1.35, -12], [-3.0, 1.25, -11]], railTime: 1.5,
+  { name: 'The Floor', pos: [4.6, 1.64, -3.0], look: [-0.8, 1.25, -10], drift: [3.7, 1.64, -4.3], driftT: 9,
+    rail: [[0, 1.58, 0.6], [2.6, 1.62, 0.95], [4.75, 1.64, 0.05], [4.95, 1.64, -1.9], [4.6, 1.64, -3.0]], lookRail: [[0, 1.22, -12], [3, 1.4, -8], [1.4, 1.35, -11], [-0.8, 1.25, -10]], railTime: 1.5,
     wave: [
-      { file: 'pinkerton', at: 1.6, enter: 'step', from: [7.8, -9.3], to: [2.4, -8.2], quick: true },   /* an ambush once the camera has stopped (Review 3: he ran behind the post as the camera swung) */
-      { file: 'deputy', at: 3.4, enter: 'window', from: [-4.5, -15.0] },
+      { file: 'pinkerton', at: 1.6, enter: 'step', from: [7.8, -9.3], to: [2.3, -7.6], quick: true },   /* an ambush once the camera has stopped (Review 3: he ran behind the post as the camera swung) */
+      { file: 'deputy', at: 3.4, enter: 'doors', from: [-2.4, -15.6], path: [[-0.2, -15.6], [0, -14.4]], to: [-1.2, -7.6] },
       /* 0.16.3: townsfolk runner cut (Jacob, Review 5, third report). Her model's own Run clip swings both arms straight out and reads as a lurch close up. Bring townsfolk back with a Mixamo run (BACKLOG). */
-      { file: 'sheriff', at: 4.6, enter: 'rise', from: [-3.05, -11.1] },   /* behind the new crate stack (he used to crouch in plain view) */
-      { file: 'deputy', at: 6.0, enter: 'doors', from: [2.4, -15.6], path: [[0.2, -15.6], [0, -14.4]], to: [-0.6, -9.2] },
-      { file: 'young_outlaw', at: 5.2, enter: 'step', from: [7.8, -9.3], to: [3.6, -10.4] },
+      { file: 'sheriff', at: 4.6, enter: 'rise', from: [-3.45, -8.8] },   /* behind the new crate stack (he used to crouch in plain view) */
+      { file: 'deputy', at: 6.0, enter: 'doors', from: [2.4, -15.6], path: [[0.2, -15.6], [0, -14.4]], to: [-0.2, -8.2] },
+      { file: 'young_outlaw', at: 5.2, enter: 'step', from: [7.8, -9.3], to: [0.9, -9.0] },
       { file: 'pinkerton_heavy', at: 7.2, enter: 'doors', from: [-2.4, -15.6], path: [[-0.2, -15.6], [0, -14.4]], to: [0.9, -7.4] },
-      { file: 'outlaw', at: 8.0, enter: 'rise', from: [-4.55, -13.1] },   /* behind the new barrels by the front wall */
+      { file: 'outlaw', at: 8.0, enter: 'step', from: [7.8, -9.3], to: [1.4, -6.9] },   /* 0.28.0: he rose 14 m off by the front wall. Now the last man comes right up to you */
     ] },
   /* The Balcony stop is gone (Jacob, Review 2): men upstairs seemed to come from nowhere. The balcony stays as scenery. */
   /* Main Street: out through the batwings, down the street to the bank (stage lengthened 20 Dec 2026) */
   { name: 'Out The Batwings', pos: [0, 1.64, -19.0], look: [0, 1.45, -30], drift: [0.5, 1.64, -20.4], driftT: 10,
     rail: [[3.4, 1.64, -7.4], [1.2, 1.64, -10.5], [0, 1.64, -13.0], [0, 1.64, -14.8], [0, 1.64, -16.8], [0, 1.64, -19.0]], lookRail: [[0, 2.6, -13.2], [0, 1.6, -16], [0, 1.5, -25], [0, 1.45, -30]], railTime: 2.5,
     wave: [
-      { file: 'outlaw', at: 0.6, enter: 'rise', from: [3.0, -22.9] },
+      { file: 'outlaw', at: 0.6, enter: 'rise', from: [2.6, -24.5] },
       /* 0.16.3: townsfolk runner cut (Jacob, Review 5, third report). Her model's own Run clip swings both arms straight out and reads as a lurch close up. Bring townsfolk back with a Mixamo run (BACKLOG). */
-      { file: 'deputy', at: 1.8, enter: 'doors', from: [-9.5, -29.25], to: [-1.6, -27.6] },   /* stops in the open, not behind the wagon */
+      { file: 'deputy', at: 1.8, enter: 'doors', from: [-9.5, -29.25], to: [-1.0, -25.6] },   /* stops in the open, not behind the wagon */
       { file: 'pinkerton', at: 3.2, enter: 'rise', from: [-3.9, -28.6] },   /* off the deputy's path */
       { file: 'outlaw', at: 5.2, enter: 'throw', from: [-2.9, -25.4] },   /* 0.26.0 (Jacob, Review 6: this guy always clips): the stack stands a metre nearer us and he has room to swing his arm behind it; nothing on top where the arm comes over */   /* 0.16.0: crouched out of sight behind the new crate stack, he rises to throw */
-      { file: 'sheriff', at: 6.4, enter: 'doors', from: [9.05, -29.6], to: [7.4, -26.8] },
-      { file: 'young_outlaw', at: 4.0, enter: 'rise', from: [7.3, -26.5] },   /* beside the crate stack, not inside it */
-      { file: 'old_gunslinger', at: 7.4, enter: 'doors', from: [0.6, -30.2], to: [0.2, -27.8] },
-      { file: 'pinkerton', at: 8.4, enter: 'doors', from: [-9.5, -29.25], to: [-5.0, -26.8] },
+      { file: 'sheriff', at: 6.4, enter: 'doors', from: [9.05, -29.6], to: [3.3, -26.2] },
+      { file: 'young_outlaw', at: 4.0, enter: 'doors', from: [9.05, -29.6], to: [1.6, -27.2] },   /* beside the crate stack, not inside it */
+      { file: 'old_gunslinger', at: 7.4, enter: 'doors', from: [0.6, -30.2], to: [0.3, -25.8] },
+      { file: 'pinkerton', at: 8.4, enter: 'doors', from: [-9.5, -29.25], to: [-2.2, -26.8] },
     ] },
-  { name: 'Main Street', pos: [-0.8, 1.64, -22.8], look: [3, 1.6, -29], drift: [-0.2, 1.64, -23.7], driftT: 8,
-    rail: [[0, 1.64, -19.0], [-1.0, 1.64, -21.0], [-0.8, 1.64, -22.8]], lookRail: [[0, 1.45, -30], [2, 1.5, -29.5], [3, 1.6, -29]], railTime: 1.4,
+  { name: 'Main Street', pos: [3.6, 1.64, -22.2], look: [7.8, 1.75, -28.6], drift: [3.9, 1.64, -22.8], driftT: 8,
+    rail: [[0, 1.64, -19.0], [1.8, 1.64, -20.6], [3.6, 1.64, -22.2]], lookRail: [[0, 1.45, -30], [4.6, 1.6, -29.6], [7.8, 1.75, -28.6]], railTime: 1.4,
     wave: [
       { file: 'deputy', at: 0.7, enter: 'rise', from: [7.3, -26.5] },   /* beside the crate stack (Review 3: his gun went into the crates) */
-      { file: 'outlaw', at: 1.6, enter: 'doors', from: [0.6, -30.2], to: [1.0, -27.6] },
-      { file: 'old_gunslinger', at: 2.4, enter: 'step', roof: true, y: 3.97, from: [9.0, -32.4], path: [[9.0, -31.0, 4.79], [8.8, -28.3, 3.35]], leap: [9.8, -24.8] },   /* 0.16.0: over the jail's roof ridge, down the slope and a leap to the street */
-      { file: 'pinkerton', at: 3.0, enter: 'step', from: [14, -27.2], to: [9.9, -27.6], quick: true },   /* Review 3: he used to run behind the crates and through the man there */
-      { file: 'deputy', at: 4.4, enter: 'throw', from: [5.5, -27.7] },   /* behind the new crate stack by the bank steps */
-      { file: 'outlaw', at: 5.6, enter: 'doors', from: [0.6, -30.2], to: [0.35, -27.3] },   /* 0.25.1: he drifted off the left edge while still aiming */
-      { file: 'pinkerton_heavy', at: 6.8, enter: 'doors', from: [9.05, -29.6], to: [6.9, -27.7] },
+      { file: 'outlaw', at: 1.6, enter: 'doors', from: [9.05, -29.6], to: [9.3, -27.0] },
+      { file: 'old_gunslinger', at: 2.4, enter: 'step', roof: true, y: 3.97, from: [9.0, -32.4], path: [[9.0, -31.0, 4.79], [8.8, -28.3, 3.35]], leap: [8.4, -25.1] },   /* 0.16.0: over the jail's roof ridge, down the slope and a leap to the street */
+      { file: 'pinkerton', at: 3.0, enter: 'step', from: [14, -27.2], to: [10.2, -26.5], quick: true },   /* Review 3: he used to run behind the crates and through the man there */
+      { file: 'deputy', at: 4.4, enter: 'throw', from: [4.6, -27.85] },   /* behind the new crate stack by the bank steps */
+      { file: 'outlaw', at: 5.6, enter: 'doors', from: [9.05, -29.6], to: [5.9, -27.6] },   /* 0.25.1: he drifted off the left edge while still aiming */
+      { file: 'pinkerton_heavy', at: 6.8, enter: 'doors', from: [9.05, -29.6], to: [8.7, -26.6] },
       { file: 'outlaw', at: 8.0, enter: 'rise', from: [7.3, -26.5] },
     ] },
-  { name: 'The Bank', pos: [0.4, 1.64, -24.2], look: [0.6, 2.0, -31], drift: [0.5, 1.64, -25.1], driftT: 11,
-    rail: [[-0.8, 1.64, -22.8], [0.4, 1.64, -24.2]], lookRail: [[3, 1.6, -29], [1.5, 1.8, -30], [0.6, 2.0, -31]], railTime: 1.3,
+  { name: 'The Bank', pos: [0.4, 1.64, -23.6], look: [0.6, 2.0, -31], drift: [0.5, 1.64, -24.1], driftT: 11,
+    rail: [[3.6, 1.64, -22.2], [1.9, 1.64, -22.3], [0.6, 1.64, -22.8], [0.4, 1.64, -23.6]], lookRail: [[7.8, 1.75, -28.6], [4.5, 1.8, -30], [1.8, 1.9, -30.6], [0.6, 2.0, -31]], railTime: 1.8,
     wave: [
       { file: 'outlaw', at: 0.6, enter: 'doors', from: [0.6, -30.2], to: [0.6, -28.6] },
-      { file: 'pinkerton', at: 1.4, enter: 'rise', from: [-3.4, -28.1] },
-      { file: 'deputy', at: 2.4, enter: 'step', from: [5.8, -31.0], to: [4.2, -28.6] },   /* out of the alley between the bank and the jail */
+      { file: 'pinkerton', at: 1.4, enter: 'step', from: [5.8, -31.0], to: [2.2, -27.5] },
+      { file: 'deputy', at: 2.4, enter: 'step', from: [-7.5, -27.4], to: [-0.9, -26.8] },   /* 0.28.0: three of them stopped past the edge of the picture */
       { file: 'sheriff', at: 4.2, enter: 'doors', from: [0.6, -30.2], to: [1.0, -29.0], throwAfter: true },   /* 0.16.0: out of the bank door with a lit stick */
       { file: 'pinkerton', at: 6.2, enter: 'doors', from: [0.6, -30.2], to: [-0.1, -27.7] },
-      { file: 'young_outlaw', at: 3.2, enter: 'step', from: [-7.5, -27.4], to: [-2.6, -28.3] },   /* 0.16.0: runs in off the street from the left (the alley start was in plain view) */
+      { file: 'young_outlaw', at: 3.2, enter: 'step', from: [-7.5, -27.4], to: [-1.9, -27.8] },   /* 0.16.0: runs in off the street from the left (the alley start was in plain view) */
       { file: 'pinkerton_heavy', at: 7.4, enter: 'doors', from: [0.6, -30.2], to: [1.2, -28.75] },   /* porch stops kept in the clear lane between the benches and rails (Jacob: clipping) */
       { file: 'crime_boss', at: 0, boss: 12, enter: 'doors', from: [0.6, -30.2], path: [[0.6, -29.3]], to: [0.6, -27.8], spots: [[1.25, -27.8], [0.1, -27.6], [0.65, -28.0]] },   /* 0.26.0 (Jacob, Review 6): further out, so his gun arm never goes through the open door */
-      { file: 'outlaw', at: 0, with: 4, enter: 'step', from: [-7.5, -27.4], to: [-3.6, -27.0] },
-      { file: 'deputy', at: 0, with: 8, enter: 'step', from: [5.8, -31.0], to: [4.2, -28.6] },
+      { file: 'outlaw', at: 0, with: 4, enter: 'step', from: [-7.5, -27.4], to: [-1.4, -27.0] },
+      { file: 'deputy', at: 0, with: 8, enter: 'step', from: [5.8, -31.0], to: [2.3, -27.4] },
     ] },
 ];
 AREAS.push(...BANK_AREAS, ...TRAIN_AREAS);   /* 0.17.0 (next): Stage 2, the Bank Vault, follows the street */
@@ -1412,9 +1415,9 @@ function updateEnemy(e, dt) {
         e.g.visible = true; e.t = 0;
         if (w.roof) { e.state = 'rise'; play(e, 'P Crouch Idle', { fade: 0 }); }
         else if (w.enter === 'ride') { e.state = 'ride'; play(e, 'P Pistol Idle', { fade: 0 }); mount(e); }
-        else if (w.enter === 'doors') { e.state = 'walk'; play(e, 'R Pistol Walk', { fade: 0 }); sfx(pick(['creak1', 'creak2']), 0.7); }
-        else if (w.enter === 'step') { e.state = 'walk'; play(e, 'R Pistol Run', { fade: 0 }); sfx(pick(['creak1', 'creak2']), 0.6); }
-        else if (w.enter === 'run') { e.state = 'walk'; play(e, 'Run', { fade: 0 }); const q = w.path ? w.path[0] : w.to; e.g.rotation.y = Math.atan2(q[0] - e.g.position.x, q[1] - e.g.position.z); }
+        else if (w.enter === 'doors') { e.state = 'walk'; e.walkL = undefined; play(e, 'R Pistol Walk', { fade: 0 }); sfx(pick(['creak1', 'creak2']), 0.7); }
+        else if (w.enter === 'step') { e.state = 'walk'; e.walkL = undefined; play(e, 'R Pistol Run', { fade: 0 }); sfx(pick(['creak1', 'creak2']), 0.6); }
+        else if (w.enter === 'run') { e.state = 'walk'; e.walkL = undefined; play(e, 'Run', { fade: 0 }); const q = w.path ? w.path[0] : w.to; e.g.rotation.y = Math.atan2(q[0] - e.g.position.x, q[1] - e.g.position.z); }
         else if (w.enter === 'window') { e.state = 'rise'; play(e, 'P Crouch Idle', { fade: 0 }); }   /* 0.16.0: crouched under the sill, he comes up and smashes the pane */
         else { e.state = 'rise'; play(e, 'P Crouch Idle', { fade: 0 }); }
       }
@@ -1437,7 +1440,7 @@ function updateEnemy(e, dt) {
          the spot, so he circled it for ever. Now a corner is rounded off, a spot someone has taken is close enough from beside him, and a man who
          makes no headway for half a second stops where he is */
       if (e.walkTo !== P || e.walkL === undefined || e.t < e.walkT) { e.walkTo = P; e.walkL = L; e.walkT = e.t; } else if (L < e.walkL - 0.08) { e.walkL = L; e.walkT = e.t; }
-      const stuck = e.t - e.walkT > 0.5 && L < (last ? 2.5 : 1.2), flatP = !w.roof && Math.abs(dy) < 0.12, held = last && !w.leap && w.enter !== 'run' && flatP && L < 0.85 && men.some(o => o !== e && o.g.visible && o.state !== 'off' && Math.hypot(o.g.position.x - to.x, o.g.position.z - to.z) < 0.72);
+      const slow = e.t - e.walkT, stuck = L < 1.2 && slow > 0.5 && Math.hypot(e.g.position.x - w.from[0], e.g.position.z - w.from[1]) > 1 || slow > 2.5 && onScreen(e.g.position.clone().setY((e.gy || 0) + 1.2)), flatP = !w.roof && Math.abs(dy) < 0.12, held = last && !w.leap && w.enter !== 'run' && flatP && L < 0.85 && men.some(o => o !== e && o.g.visible && o.state !== 'off' && Math.hypot(o.g.position.x - to.x, o.g.position.z - to.z) < 0.72);
       const near = L < 0.05 || flatP && (!last ? L < (w.enter === 'doors' && e.pi === 0 ? 0.1 : 0.22) || stuck && (!NAV || !w.ground || NAV.line([e.g.position.x, e.g.position.z], (w.path || [])[e.pi + 1] || w.to || [to.x, to.z]) >= 0.24) : held || stuck && !w.leap);
       if (near) {
         if (!w.ground) { e.g.position.y = to.y; e.gy = to.y; }
@@ -1458,7 +1461,7 @@ function updateEnemy(e, dt) {
     case 'rise':
       if (e.t > 0.6) {
         e.t = 0;
-        if (w.roof && !e.lp && e.pi === 0) { e.state = 'walk'; play(e, 'R Pistol Walk', { fade: 0.3 }); break; }
+        if (w.roof && !e.lp && e.pi === 0) { e.state = 'walk'; e.walkL = undefined; play(e, 'R Pistol Walk', { fade: 0.3 }); break; }
         if (w.enter === 'window') { const p = panes[0]; if (p.alive) breakIt(p, null, 0, 0, true); }
         if (w.enter === 'throw' && !e.threw) { e.state = 'throwing'; e.gun.visible = false; play(e, 'Crouch Pull and Throw', { fade: 0.2, once: true }); }
         else { e.state = 'settle'; play(e, 'P Pistol Idle', { fade: 0.35 }); }
@@ -1497,7 +1500,7 @@ function updateEnemy(e, dt) {
       if (e.t > 0.9) { e.state = 'recover'; e.t = 0; e.wait = 0.4; play(e, 'P Pistol Idle', { fade: 0.3 }); }
       break;
     case 'civhit':
-      if (e.t > 0.8) { e.state = 'walk'; play(e, 'Run', { fade: 0.2 }); }
+      if (e.t > 0.8) { e.state = 'walk'; e.walkL = undefined; play(e, 'Run', { fade: 0.2 }); }
       break;
     case 'disarmed':
       if (w.boss && e.t > 0.6) { flee(e); break; }
@@ -1543,7 +1546,7 @@ function bossUp(e) { const w = e.w; e.hp = e.hpMax = w.boss || w.duel; e.since =
 function clearLane(e) { for (const o of men) if (o !== e && o.g.visible) { if (o.rag) RAG.free(o); o.state = 'off'; o.alive = false; o.g.visible = false; if (o.gun.parent === scene) o.gun.visible = false; }
   const F = trainFx, a = V(AREAS[game.area].pos), b = e.g.position, c = new THREE.Vector3(), bb = new THREE.Box3(), L = new THREE.Line3(a.clone().setY(0), b.clone().setY(0)), q = new THREE.Vector3(); F.sunk = F.sunk || [];
   for (const o of F.world) { if (!o.p.visible) continue; bb.setFromObject(o.p); if (bb.isEmpty() || bb.max.x - bb.min.x > 7) continue; bb.getCenter(c).setY(0); L.closestPointToPoint(c, true, q); if (q.distanceTo(c) < 1.3 + (bb.max.x - bb.min.x) / 2) { o.p.position.y -= 60; o.p.updateMatrixWorld(true); F.sunk.push(o.p); } } }
-function bossDash(e) { const S = e.w.spots; e.dodge = false; if (!S) return; e.to = S[e.spot++ % S.length]; e.trail = trailTo(e, e.to); e.dash = true; e.state = 'walk'; e.t = 0; e.ring = 0; play(e, 'R Pistol Run', { fade: 0.15 }); }
+function bossDash(e) { const S = e.w.spots; e.dodge = false; if (!S) return; e.to = S[e.spot++ % S.length]; e.trail = trailTo(e, e.to); e.dash = true; e.state = 'walk'; e.walkL = undefined; e.t = 0; e.ring = 0; play(e, 'R Pistol Run', { fade: 0.15 }); }
 /* true while he is still standing */
 function bossHit(e, zone, p, dir, sx, sy, blast) {
   const drawing = e.state === 'aim', weak = zone === 'gun', dmg = blast ? 3 : weak ? drawing ? 3 : 2 : zone === 'head' || zone === 'hat' ? 2 : 1;
@@ -1609,7 +1612,7 @@ function giveRoom(e, dt) {
 function sidestep(e) { const c = e.g.position.clone().project(camera), r = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0); r.y = 0; r.normalize().multiplyScalar(c.x > 0 ? -1.3 : 1.3);
   const at = k => [e.g.position.x + r.x * k, e.g.position.z + r.z * k]; e.to = at(1);
   if (NAV && (e.gy || 0) < 0.3) { const p = [e.g.position.x, e.g.position.z], ok = [1, 0.75, 1.4, -1, -0.75, -1.4, 0.5, -0.5].find(k => NAV.gap(...at(k)) >= 0.34 && NAV.line(p, at(k)) >= Math.min(0.24, NAV.gap(...p))); if (ok) e.to = at(ok); }
-  e.trail = null; e.state = 'walk'; e.t = 0; play(e, 'R Pistol Walk', { fade: 0.2 }); }
+  e.trail = null; e.state = 'walk'; e.walkL = undefined; e.t = 0; play(e, 'R Pistol Walk', { fade: 0.2 }); }
 function fireAtUs(e) {
   e.state = 'recover'; e.t = 0; e.wait = rnd(...T.recover); e.ring = 0; e.fired = true;
   if (e.P) e.kick = 1; else play(e, 'P Pistol Shoot', { fade: 0.05, once: true });
@@ -2284,7 +2287,7 @@ function startArea(i) {
 }
 function goAttract() { ATTRACT = true; $('title').classList.add('on'); document.body.classList.add('attract', 'menu'); perf.t = 0; restart(); }
 /* 0.19.0 pause: Esc, P or the Pause button on touch; also when the window is hidden. The clock, the sounds and the music all stop */
-function pause() { if (ATTRACT || DEMO || MANUAL || game.paused || game.results) return; game.paused = true; aim.held = aim.down = false; player.coverWant = false; $('pause').classList.add('on'); document.body.classList.add('menu'); AC.suspend(); if (music) music.pause(); }
+function pause() { if (ATTRACT || DEMO || MANUAL || game.paused || game.results) return; game.paused = true; padS.wait = true; aim.held = aim.down = false; player.coverWant = false; $('pause').classList.add('on'); document.body.classList.add('menu'); AC.suspend(); if (music) music.pause(); }
 function resume() { if (!game.paused) return; game.paused = false; $('pause').classList.remove('on'); document.body.classList.remove('menu'); AC.resume(); if (music && SET.music) music.play().catch(() => {}); last = performance.now(); }
 /* sheets open over the title or the pause screen; Back or Esc closes the one on top */
 let sheetFrom = null;   /* the button that opened the sheet gets the focus back, so arrow keys carry on from there */

@@ -2,6 +2,8 @@
 
 24 December 2026. Every stop measured and photographed from the player's eye by `tools/qa/zones.js` (a bot run at 640x360 on the software renderer; nobody has judged it by hand yet).
 
+**Correction, same night:** the "black sky" and the "hard edge" of the desert were faults in the audit script, not the game. It drew without moving the sky with the camera. Both are fine.
+
 Target: the middle man on screen at least 35% of the picture's height, 3 to 9 m away, inside the middle 60% of the view.
 
 | Stop | Men, middle height | Verdict | What is wrong, and the fix |
@@ -14,11 +16,11 @@ Target: the middle man on screen at least 35% of the picture's height, 3 to 9 m 
 | The Lobby | 62% | Keep | Best stop in the game |
 | The Back Office | 27% | Fix | Marks closer |
 | The Vault | 29% | Fix | Blurry vault wall: painted steel added, not looked at yet. Marks closer to the round door |
-| The Water Stop | 23% | Fix | Small men, black sky |
+| The Water Stop | 23% | Fix | Small men |
 | The Express Car | 30% | Keep | Marks a metre closer |
-| The Riders | 22% | Fix | Black sky, and the desert ends in a hard edge |
+| The Riders | 22% | Fix | Men on horseback read small; the sky and horizon are fine |
 | The Engine | 15% | Rebuild | Men stop up to 17 m away in open desert. Fight on the tender and the running boards instead |
-| The Duel | 51% | Keep | Black sky |
+| The Duel | 51% | Keep | Nothing |
 
 ## Done In The Code (0.28.0, Not Published)
 
@@ -28,8 +30,7 @@ Target: the middle man on screen at least 35% of the picture's height, 3 to 9 m 
 
 ## Next, In Order
 
-1. Black sky over the train. Run the sky check: storm off, flash off, bloom off, smoke off. Cause not known yet.
-2. Horizon for the desert, so the ground has no hard edge.
+1. (Done: the sky and horizon were never broken.)
 3. What hides the men at The Floor, Out The Batwings and The Bank: name the object.
 4. Move the marks, rebuild The Floor's view and The Engine, restage Main Street.
 5. Watch the held guns, storm, bank moonbeams and controller in motion; measure frame rate on the RTX.
