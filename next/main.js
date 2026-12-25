@@ -21,9 +21,10 @@ import { createFx } from '../lib/jss-fx.js';
 import { createStill, keepWear, skipDarkLights } from '../lib/still.js';
 import { createPoser, tidySleeves } from '../lib/jss-pose.js';
 import { createNav } from '../lib/jss-nav.js';
+import { createHeld } from './held.js';
 import { computeBoundsTree, acceleratedRaycast } from '../lib/three-mesh-bvh/three-mesh-bvh.js';
 
-const VERSION = '0.27.4';
+const VERSION = '0.28.0';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */
@@ -134,10 +135,11 @@ const LOOK = FILM ? createLook({ R: renderer, S: scene, cam: camera, mood: { ton
   ao: { radius: 0.7, strength: 0.8, far: 60 }, wear: { photos: true, rough: 0.25, dirt: 0.1, size: 1.1, scuff: 0, dent: 0 } } }) : null;
 /* the sky dome travels with the camera: at a fixed spot its far side passed the end of the view and left a black hill */
 const STILL_ON = !!LOOK && !Q.has('nostill'); if (STILL_ON) { keepWear(); skipDarkLights(); } let STILL = null;   /* 0.24.1: still scenery drawn in batches, and no work for lights that do not reach a spot. ?nostill turns both off */
+let HELD = null; const HANDS = !Q.has('nogun');   /* 0.28.0 the gun you hold, drawn over the finished world (held.js) */
 let lampN = 0;   /* a lamp's shadow is the room drawn six more times: every third frame is plenty for it */
-const drawAll = dt => { if (STILL) STILL.step(); if (LIT.keyLive && ++lampN % 3 === 0) LIT.key.shadow.needsUpdate = true;  if (SKY.town) { SKY.town.position.set(camera.position.x, 0, camera.position.z); SKY.train.position.copy(SKY.town.position); } if (LOOK) LOOK.comp.render(dt); else if (POST) composer.render(); else renderer.render(scene, camera); };
+const drawAll = dt => { if (STILL) STILL.step(); if (LIT.keyLive && ++lampN % 3 === 0) LIT.key.shadow.needsUpdate = true;  if (SKY.town) { SKY.town.position.set(camera.position.x, 0, camera.position.z); SKY.train.position.copy(SKY.town.position); } if (LOOK) LOOK.render(null, HELD && HELD.draw, dt); else { if (POST) composer.render(); else renderer.render(scene, camera); if (HELD) HELD.draw(); } };
 function resize() {
-  const w = innerWidth, h = innerHeight;
+  const w = innerWidth, h = innerHeight; if (HELD) HELD.resize();
   renderer.setPixelRatio(DPR); composer.setPixelRatio(DPR); renderer.setSize(w, h, false); composer.setSize(w, h); if (LOOK) { LOOK.comp.setPixelRatio(DPR); LOOK.comp.setSize(w, h); }
   bloom.resolution.set(w / 2, h / 2);
   camera.aspect = w / h; camera.fov = w / h < 1.2 ? 66 : 47; camera.updateProjectionMatrix();
@@ -152,7 +154,7 @@ const LO = new Set(['saloon_chair', 'poker_table', 'saloon_table', 'grandfather_
 /* GitHub Pages sometimes answers 503 for a moment: try each file up to 4 times before giving up */
 /* the loading bar counts real work: every file, prop, man and horse that has arrived, then each warm-up step. It never runs on a timer.
    UNITS is how many pieces a full load has (see __dm.loadUnits); if a later build has more, the bar only moves in smaller steps */
-const LOAD = { begun: 0, done: 0, at: 0, on: true, UNITS: 418,
+const LOAD = { begun: 0, done: 0, at: 0, on: true, UNITS: 420,
   show(p, text) { if (!this.on) return; this.at = Math.max(this.at, Math.min(1, p)); const el = $('load'); if (!el) return; const b = el.querySelector('i'); if (b) { b.firstElementChild.style.transform = `scaleX(${this.at})`; b.setAttribute('aria-valuenow', Math.round(this.at * 100)); } if (text) { const s = el.querySelector('small'); if (s) s.textContent = text; } },
   start() { if (this.on) this.begun++; },
   tick() { if (this.on) { this.done++; this.show(0.05 + 0.7 * this.done / Math.max(this.UNITS, this.begun)); } },
@@ -272,7 +274,7 @@ const AC = new (window.AudioContext || window.webkitAudioContext)();
 const master = AC.createGain(); master.gain.value = MUTE || !SET.sound ? 0 : 0.9; master.connect(AC.destination);
 const duckF = AC.createBiquadFilter(); duckF.type = 'lowpass'; duckF.frequency.value = 20000; duckF.connect(master);
 const bufs = {};
-const sfxFiles = ['bp1', 'bp2', 'bp3', 'bp4', 'rev_close1', 'rev_close2', 'rev_far1', 'rev_far2', 'rev_far3', 'cyl', 'sa_cock', 'click1', 'click2', 'ricochet1', 'ricochet2', 'ricochet3', 'whiz1', 'whiz2', 'wood', 'metal1', 'metal2', 'glass1', 'creak1', 'creak2', 'shells1', 'marlin1', 'marlin2', 'marlin3', 'lever1', 'lever_cyc', 'dynamite', 'paper', 'train_run', 'train_in', 'train_go', 'train_stop', 'train_couple', 'gallop', 'whinny1', 'whinny2', 'shot_close1', 'shot_close2', 'shot_close3', 'shot_punch1', 'shot_punch2', 'wind'];
+const sfxFiles = ['bp1', 'bp2', 'bp3', 'bp4', 'rev_close1', 'rev_close2', 'rev_far1', 'rev_far2', 'rev_far3', 'cyl', 'sa_cock', 'click1', 'click2', 'ricochet1', 'ricochet2', 'ricochet3', 'whiz1', 'whiz2', 'wood', 'metal1', 'metal2', 'glass1', 'creak1', 'creak2', 'shells1', 'marlin1', 'marlin2', 'marlin3', 'lever1', 'lever_cyc', 'dynamite', 'paper', 'train_run', 'train_in', 'train_go', 'train_stop', 'train_couple', 'gallop', 'whinny1', 'whinny2', 'shot_close1', 'shot_close2', 'shot_close3', 'shot_punch1', 'shot_punch2', 'wind', 'thunder'];
 function loadSfx() { return Promise.all(sfxFiles.map(n => retry(() => fetch(`${A}sfx/${n}.mp3`).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status)))).then(b => AC.decodeAudioData(b)).then(d => { bufs[n] = d; }).catch(() => {}))); }
 function sfx(n, vol = 1, rate = 1, dry = false) {
   const b = bufs[n]; if (!b || MUTE) return;
@@ -467,8 +469,6 @@ async function dressRoom() {
     // pickups (Virtua Cop's power weapons and life items, in our world): a Winchester on the card table, a doctor's tonic on the barrels
     ['lever_rifle', { size: 1.0, x: 1.85, z: -4.75, y: 0.95, ry: 0.5, brk: 'rifle' }],
     ['set:wine3', { x: -4.75, z: -8.15, y: 1.1, brk: 'life' }],
-    ['coach_gun', { size: 1.0, x: -1.15, z: -9.55, y: 0.95, ry: 0.5, brk: 'shotgun' }],   /* a coach gun on the far table */
-    ['dynamite', { size: 0.36, x: 4.4, z: -26.9, y: 1.32, brk: 'dynamite', out: 0.45 }],   /* a bundle on the bank's crates */
     // Main Street, through the doors: the store, the bank and the jail across the way, a horse at the rail
     ['general_store', { h: 5.4, out: 0.45, x: -9.5, z: -31, ry: 0 }], ['bank', { h: 10.35, out: 0.45, y: -3.365, x: 0.6, z: -32.05, ry: 0 }], ['sheriff_office', { h: 4.8, out: 0.45, x: 9.6, z: -30.6, ry: 0 }],
     ['hitching_post', { h: 1.1, out: 0.45, x: -4.2, z: -17.2, ry: 0 }], ['water_trough', { h: 0.7, out: 0.45, x: 4.6, z: -17.0, ry: 0.05 }],
@@ -598,7 +598,7 @@ function buildBank() {
   const { x0, x1, z1, zc, zv, zs, sx, h, hs } = BANK;
   const M = (n, color, rough = 0.85, extra = {}) => { const m = new THREE.MeshStandardMaterial({ map: tex(n + '_col'), normalMap: tex(n + '_nrm', false), roughnessMap: tex(n + '_rgh', false), color, roughness: rough, ...extra }); m.userData.tiled = true; return m; };
   const floorM = M('bank_floor', 0xd8d0c4, 0.6), panelM = M('bank_panel', 0x7e7f74, 0.7)   /* a cool multiply takes the red out of the mahogany */, plasterM = M('bank_wall', 0xe8dcb4, 0.95),
-    stoneM = M('vault_wall', 0x9a8f84, 0.95), sfloorM = M('vault_floor', 0x8c857c, 0.9), steelM = new THREE.MeshStandardMaterial({ color: 0x34423c, roughness: 0.35, metalness: 0.6 });   /* a vault door is painted steel, dark green, with brass trim */
+    stoneM = M('vault_wall', 0x9a8f84, 0.95), sfloorM = M('vault_floor', 0x8c857c, 0.9), steelM = M('steel', 0xffffff, 0.9, { metalness: 0.35 });   /* a vault door is painted steel, dark green, with brass trim */
   const trimM = new THREE.MeshStandardMaterial({ color: 0x3a2314, roughness: 0.5 }), brassM = new THREE.MeshStandardMaterial({ color: 0xc09a48, roughness: 0.3, metalness: 0.85 });
   const tinM = new THREE.MeshStandardMaterial({ map: tex('tin_col', true, [6, 8]), color: 0xb8b0a0, roughness: 0.5, metalness: 0.3 }); tinM.userData.tiled = true;
   const box = (w, hh, d, m, x, y, z, s = 1.6, solid = true, shadow = true) => { const b = new THREE.Mesh(uvBox(w, hh, d, s), m); b.position.set(BX + x, y, z); b.castShadow = shadow; b.receiveShadow = true; scene.add(b); if (solid) solids.push(b); return b; };
@@ -709,7 +709,7 @@ async function dressBank() {
     /* back office: two heavy desks men duck behind, cabinets on the walls */
     P('bank_desk', { h: 0.95, len: 1.9, depth: 0.85, x: -5.3, z: -8.6, ry: Math.PI / 2, tint: 0x8a6a50 }), P('bank_desk', { h: 0.95, len: 1.2, depth: 0.8, x: -3.6, z: -13.9, ry: 0, tint: 0x8a6a50 }),
     /* coin crates waiting for the Wells Fargo wagon: 1.35 m, tall enough that a crouched man is fully hidden */
-    P('crates', { h: 1.35, len: 1.6, x: -2.0, z: -12.0, ry: 0.1 }), P('lever_rifle', { size: 1.0, x: -2.0, z: -11.9, y: 1.37, ry: 0.4, brk: 'rifle' }),   /* a Winchester on the coin crates */ P('crates', { h: 1.35, x: 2.2, z: -11.3, ry: -0.15 }),
+    P('crates', { h: 1.35, len: 1.6, x: -2.0, z: -12.0, ry: 0.1 }), P('crates', { h: 1.35, x: 2.2, z: -11.3, ry: -0.15 }),
     P('gothic_cabinet', { h: 2.3, x: -5.45, z: -11.0, ry: Math.PI / 2 }), P('vintage_cabinet', { h: 2.1, x: 5.6, z: -10.2, ry: -Math.PI / 2 }),
     P('drawer_cabinet', { h: 1.6, x: -5.5, z: -13.0, ry: Math.PI / 2 }), P('drawer_cabinet', { h: 1.6, x: 5.55, z: -13.7, ry: -Math.PI / 2 }),
     P('wall:paint0', { h: 0.95, x: -5.84, z: 1.1, y: 1.8, ry: Math.PI / 2, brk: 'pic', item: 'pic', hold: true }), P('wall:paint2', { h: 0.62, x: 3.22, z: BANK.zv + 0.16, y: 1.95, brk: 'pic', item: 'pic', hold: true }), P('wall:paint1', { h: 0.62, x: -3.2, z: BANK.zv + 0.16, y: 1.95, brk: 'pic', item: 'pic', hold: true }), P('wall:paint3', { h: 0.85, x: 5.84, z: -7.9, y: 2.75, ry: -Math.PI / 2, brk: 'pic', item: 'pic', hold: true }),
@@ -785,13 +785,26 @@ function setLights(A, now) {
 /* 0.20.0 photographed skies (Poly Haven, CC0): moonrise over the town and the water stop, first light once the express is running.
    Each also lights the scene (a prefiltered reflection map), and the distance fades into its horizon colour. */
 const SKY = {};
+/* 0.28.0 a storm far down the line: cloud and falling rain low in one part of the sky, lit from inside now and then, with thunder a few seconds behind. Soft and far off: it never lights the whole picture */
+const STORM = { u: { sOn: { value: 0 }, sAz: { value: 0 }, sFl: { value: 0 }, sAt: { value: 0 }, sT: { value: 0 } }, next: 4, t: 9, area: -1, k: 1, hemi: 0, AZ: { 8: 2.72, 10: 0.95, 11: -1.95, 12: -2.55 } };
+function storm(dt) { const S = STORM, az = SKY.night && game.area >= 8 && !Q.has('noair') ? S.AZ[game.area] : undefined; if (S.area !== game.area) { S.area = game.area; S.u.sOn.value = az === undefined ? 0 : 1; if (az !== undefined) S.u.sAz.value = az; S.t = 9; S.next = rnd(2.5, 5); }
+  if (az === undefined) { S.u.sFl.value = 0; return; } S.u.sT.value = game.t; S.t += dt; if ((S.next -= dt) <= 0) { S.next = rnd(9, 17); S.t = 0; S.k = rnd(0.55, 1); S.u.sAt.value = rnd(-0.32, 0.32); S.boom = rnd(1.6, 3.4); }
+  if (S.boom > 0 && (S.boom -= dt) <= 0) sfx('thunder', 0.3 * S.k * (AREAS[game.area].moving ? 0.6 : 1), rnd(0.85, 1.05));
+  const t = S.t, f = S.k * (Math.exp(-Math.max(0, t) * 9) + (t > 0.22 ? 0.75 * Math.exp(-(t - 0.22) * 4.2) : 0)) * Math.min(1, t * 24); S.u.sFl.value = f; if (LIT.hemi) LIT.hemi.intensity = S.hemi * (1 + 0.22 * f); }
 function buildSkies() {
-  const mat = (file, turn, gain, tint) => { const t = tex(file); t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 4; return new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: true, fog: false, uniforms: { t: { value: t }, turn: { value: turn }, gain: { value: gain }, tint: { value: new THREE.Color(tint) } },
+  const mat = (file, turn, gain, tint) => { const t = tex(file); t.wrapT = THREE.ClampToEdgeWrapping; t.anisotropy = 4; return new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: true, fog: false, uniforms: { t: { value: t }, turn: { value: turn }, gain: { value: gain }, tint: { value: new THREE.Color(tint) }, ...STORM.u },
     vertexShader: 'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `uniform sampler2D t;uniform float turn,gain;uniform vec3 tint;varying vec3 vP;
+    fragmentShader: `uniform sampler2D t;uniform float turn,gain,sOn,sAz,sFl,sAt,sT;uniform vec3 tint;varying vec3 vP;
+    float sH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    float sN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(sH(i),sH(i+vec2(1,0)),f.x),mix(sH(i+vec2(0,1)),sH(i+vec2(1,1)),f.x),f.y);}
     void main(){vec3 d=normalize(vP);float e=asin(clamp(d.y,-1.,1.)),u=atan(d.z,d.x)/6.2831853+.5+turn;
       float v=1.-(1.5707963-max(e,-.02))/3.1415926/.56;
       vec3 c=textureLod(t,vec2(u,v),0.).rgb*tint*gain;
+      if(sOn>0.){float sa=atan(d.x,d.z)-sAz;sa=atan(sin(sa),cos(sa));vec2 q=vec2(sa*7.+sT*.012,d.y*17.);float cl=sN(q)*.55+sN(q*2.3+3.)*.28+sN(q*5.1+9.)*.17;
+        float top=.25+.1*(sN(vec2(sa*5.+2.,1.5))-.5)+.07*(cl-.5),w=exp(-sa*sa*2.6)*(1.-smoothstep(top-.05,top+.03,d.y)),lum=dot(c,vec3(.33));
+        vec3 bank=c*mix(.34,.74,cl)+lum*vec3(.03,.045,.07);c=mix(c,bank,w*.85);
+        float rain=(1.-smoothstep(.02,.1,d.y))*exp(-sa*sa*9.)*(.7+.3*sN(vec2(sa*70.+d.y*14.,1.)));c=mix(c,vec3(lum)*vec3(.5,.56,.68),rain*.45);
+        vec2 hp=vec2((sa-sAt)*4.2,(d.y-.11)*11.);float hot=exp(-dot(hp,hp));c+=vec3(.62,.7,1.)*sFl*w*(hot*(.25+1.5*cl*cl)+.07*cl)*.55;}
       /* two ranges of mesas, the far one hazier */
       float az=atan(d.x,d.z),n=sin(az*2.3+.7)+.6*sin(az*5.1+2.)+.3*sin(az*9.7),hz=.022+.05*smoothstep(.5,.7,n)+.008*sin(az*23.)*smoothstep(.5,.7,n)+.005*sin(az*13.);
       float n2=sin(az*3.1+3.)+.5*sin(az*7.3+1.),h2=.012+.026*smoothstep(.7,.85,n2)+.004*sin(az*31.);
@@ -813,8 +826,9 @@ function setAir(A, i) {
   BANKSET.visible = !A.train && i > 4; if (LIT.rim) { const b = !A.train && i > 4; LIT.rim.intensity = b ? 14 : 45; LIT.rimC ??= LIT.rim.color.getHex(); LIT.rim.color.set(b ? 0xffd6a6 : LIT.rimC); }   /* 0.25.1: warm in the bank: the cool one left a blue patch on the polished counter */
   if (!SKY.night || !SKY.night.tex) return; const dawn = A.train && (A.moving || A.brake) && !A.inside, inside = A.inside || (!A.train && (i < 2 || i > 4)), S = dawn ? SKY.dawn : SKY.night;
   scene.environment = inside ? SKY.warm : S.tex; scene.environmentIntensity = inside ? 0.7 : S.env; scene.fog.color.set(inside ? 0x1e1a1c : S.fog); scene.fog.density = inside ? 0.008 : S.den; SKY.train.material = S.m; SKY.town.visible = !A.train && i < 5; SKY.train.visible = !!A.train;   /* each dome is 148 m across: the town's one cut through the bank and stood black over the water stop */
-  fxTint(inside, dawn);
+  fxTint(inside, dawn); if (HELD) HELD.light(scene.environment, inside ? 1.5 : 1.1, inside || dawn);
   if (LIT.hemi) { LIT.hemi.intensity = inside ? 0.9 : dawn ? 0.45 : 0.9; LIT.hemi.color.set(inside ? 0x8a84a0 : dawn ? 0xffc8a0 : 0x7f97c4); LIT.hemi.groundColor.set(inside ? 0x3a2416 : 0x2a2018); }
+  if (LIT.hemi) STORM.hemi = LIT.hemi.intensity;
   if (LIT.front) LIT.front.intensity = inside ? 0.9 : dawn ? 0.5 : 0.7;
 }
 /* ground that never shows its repeat: two sizes of slow patchiness over the tile */
@@ -923,7 +937,6 @@ async function dressTrain() {
     P('crates', { h: 1.2, x: -1.4, z: zB - 0.55, ry: -0.05, len: 1.4 }),
     P('vault_door', { h: 1.15, x: ix0 + 0.55, z: zA + 0.5, ry: Math.PI / 2 }), P('strongbox', { h: 0.5, x: ix0 + 0.5, z: zB - 0.45, ry: 1.4 }),
     P('barrel', { h: 0.95, x: 2.8, z: zA + 0.4, tint: 0x9a7a5a }), P('wood_crate', { size: 0.85, x: 3.4, z: zB - 0.35, ry: 1.57 }),
-    P('coach_gun', { size: 1.0, x: -0.2, z: zA + 0.45, y: 1.0, ry: 0.3, brk: 'shotgun' }),   /* the messenger's own shotgun, on the mail crate: on the coin crates it stood between you and the man behind them */
     P('set:wine3', { x: 2.8, z: zA + 0.4, y: 0.95, brk: 'life' }),
     ...items([[-0.8, 'whiskey'], [-1.42, 'wine0']], zA + 0.55, 1.38).map(([n, o]) => P(n, o)), ...items([[-1.2, 'jug']], zA + 0.55, 1.35).map(([n, o]) => P(n, o)), ...items([[-2.6, 'milkjug'], [-3.0, 'milkjug']], zB - 0.3, 0).map(([n, o]) => P(n, o)),
     /* the water stop: the crew's bottles on the crates and barrels, and a bundle of dynamite */
@@ -1420,7 +1433,13 @@ function updateEnemy(e, dt) {
       const T1 = e.trail && e.trail.length ? e.trail[0] : null, P = T1 || (w.path && e.pi < w.path.length ? w.path[e.pi] : null), last = !P;
       const to = P ? new THREE.Vector3(P[0], P[2] ?? e.gy, P[1]) : e.to ? new THREE.Vector3(e.to[0], e.gy, e.to[1]) : w.to ? new THREE.Vector3(w.to[0], e.gy, w.to[1]) : e.g.position.clone();
       const d = to.clone().sub(e.g.position), dy = d.y; d.y = 0; const L = d.length();
-      if (L < 0.05) {
+      /* 0.28.0 (Jacob: "npc running in circles"): he only counted as there within 5 cm, while personal space kept him 0.7 m from anyone standing on
+         the spot, so he circled it for ever. Now a corner is rounded off, a spot someone has taken is close enough from beside him, and a man who
+         makes no headway for half a second stops where he is */
+      if (e.walkTo !== P || e.walkL === undefined || e.t < e.walkT) { e.walkTo = P; e.walkL = L; e.walkT = e.t; } else if (L < e.walkL - 0.08) { e.walkL = L; e.walkT = e.t; }
+      const stuck = e.t - e.walkT > 0.5 && L < (last ? 2.5 : 1.2), flatP = !w.roof && Math.abs(dy) < 0.12, held = last && !w.leap && w.enter !== 'run' && flatP && L < 0.85 && men.some(o => o !== e && o.g.visible && o.state !== 'off' && Math.hypot(o.g.position.x - to.x, o.g.position.z - to.z) < 0.72);
+      const near = L < 0.05 || flatP && (!last ? L < (w.enter === 'doors' && e.pi === 0 ? 0.1 : 0.22) || stuck && (!NAV || !w.ground || NAV.line([e.g.position.x, e.g.position.z], (w.path || [])[e.pi + 1] || w.to || [to.x, to.z]) >= 0.24) : held || stuck && !w.leap);
+      if (near) {
         if (!w.ground) { e.g.position.y = to.y; e.gy = to.y; }
         if (T1) { e.trail.shift(); break; } if (!last) { e.pi++; break; }
         if (w.leap && !e.to) { e.state = 'leap'; e.t = 0; e.lp = { a: e.g.position.clone(), b: new THREE.Vector3(w.leap[0], 0, w.leap[1]) }; play(e, 'P Crouch Idle', { fade: 0.12 }); sfx('whiz1', 0.25, 0.6); break; }
@@ -1685,16 +1704,16 @@ function shake(a) { player.shake = Math.max(player.shake, a); }
 function reload() {
   if (game.weapon !== 'revolver') return;   // a picked-up gun can't be reloaded: use it until it runs dry
   if (player.rounds === T.rounds) return;
-  player.rounds = T.rounds; sfx('cyl', 0.9); setTimeout(() => sfx('sa_cock', 0.6), 160); hud.cyl(); hud.reload(false);
+  if (HELD) HELD.reload(); player.rounds = T.rounds; sfx('cyl', 0.9); setTimeout(() => sfx('sa_cock', 0.6), 160); hud.cyl(); hud.reload(false);
 }
 const ray = new THREE.Raycaster(), _ndc = new THREE.Vector2(); ray.layers.enable(1);
 function aimRay(sx, sy) { _ndc.set(sx / innerWidth * 2 - 1, -(sy / innerHeight) * 2 + 1); camera.updateMatrixWorld(); ray.setFromCamera(_ndc, camera); return ray.ray; }
 /* 0.27.4 the recorded fall to suit the shot: which side it came from and whether he was standing. FALLS holds how long he stays up in each one; the staggers are run a little quicker so he is on his way down inside a second, sooner for a head shot */
 const FALLS = { 'R Death From Front Headshot': 1.0, 'R Death From The Front': 1.1, 'R Standing React Death Backward': 1.6, 'R Standing React Death Left': 1.1, 'R Standing React Death Right': 1.2, 'R Death From Right': 1.0, 'R Death From Back Headshot': 0.9, 'R Standing React Death Forward': 0.9 };
-function playFall(e, head, dir) {
+function playFall(e, head, dir, air) {
   const y = e.g.rotation.y, front = -(dir.x * Math.sin(y) + dir.z * Math.cos(y)), left = -(dir.x * Math.cos(y) - dir.z * Math.sin(y)), low = !e.horse && e.bones.Hips.getWorldPosition(new THREE.Vector3()).y - (e.gy || 0) < 0.68;
-  const n = low ? 'R Death Crouching Headshot Front' : front < -0.5 ? (head ? 'R Death From Back Headshot' : pick(['R Death From Back Headshot', 'R Standing React Death Forward'])) : left > 0.75 ? 'R Standing React Death Right' : left < -0.75 ? pick(['R Death From Right', 'R Standing React Death Left']) : head ? 'R Death From Front Headshot' : pick(['R Death From The Front', 'R Standing React Death Backward', 'R Standing React Death Left', 'R Standing React Death Right']);
-  const a = play(e, n, { fade: low ? 0.16 : 0.08, once: true }); if (!a) return false; if (low) a.time = 1.1; e.fallRate = low ? 1 : Math.max(1, Math.min(1.8, FALLS[n] / (head ? 0.5 : 0.8))); return true;
+  const n = low && !air ? 'R Death Crouching Headshot Front' : front < -0.5 ? (head ? 'R Death From Back Headshot' : pick(['R Death From Back Headshot', 'R Standing React Death Forward'])) : left > 0.75 ? 'R Standing React Death Right' : left < -0.75 ? pick(['R Death From Right', 'R Standing React Death Left']) : head ? 'R Death From Front Headshot' : pick(['R Death From The Front', 'R Standing React Death Backward', 'R Standing React Death Left', 'R Standing React Death Right']);
+  const a = play(e, n, { fade: low || air ? 0.16 : 0.08, once: true }); if (!a) return false; if (low && !air) a.time = 1.1; if (air) a.time = Math.max(0, FALLS[n] - 0.1);   /* off his feet already: start where the actor loses his balance */ e.fallRate = low || air ? 1 : Math.max(1, Math.min(1.8, FALLS[n] / (head ? 0.5 : 0.8))); return true;
 }
 function shoot(sx, sy) {
   if (game.stop > 0 || game.results) return;
@@ -1708,8 +1727,9 @@ function shoot(sx, sy) {
   else if (kind === 'dynamite') sfx('paper', 0.6, 1.3);
   else { sfx(pick(['bp1', 'bp2', 'bp3', 'bp4']), 1, rnd(0.96, 1.04), true); sfx(pick(['rev_close1', 'rev_close2']), 0.35, 1, true); }
   game.fireCool = W ? W.rate : T.rifleRate; game.stats.shots++; hud.cyl();
+  if (HELD) HELD.fire(kind);
   if (kind === 'dynamite') tossStick(sx, sy);
-  else { const gp = new THREE.Vector3(0.32, -0.3, -0.7).applyMatrix4(camera.matrixWorld); smokePuff(gp, kind === 'shotgun' ? 0.7 : 0.35, true); }
+  else { const mz = HELD && HELD.muzzle(new THREE.Vector3()), gp = mz ? new THREE.Vector3(mz.x, mz.y, 0.5).unproject(camera).sub(camera.position).setLength(0.9).add(camera.position) : new THREE.Vector3(0.32, -0.3, -0.7).applyMatrix4(camera.matrixWorld); smokePuff(gp, kind === 'shotgun' ? 0.7 : 0.35, true); }
   if (kind === 'shotgun') {
     /* nine pellets in a cone about a sixth of the screen high; each man and each item is only hit once per blast */
     const R = innerHeight * 0.085, seen = new Set(); let any = 0;
@@ -1773,7 +1793,7 @@ function resolveShot(r) {
       const p = r.intersectSphere(_s, new THREE.Vector3()); if (p) consider(p.distanceTo(r.origin) - (zone === 'gun' || zone === 'hand' || zone === 'hat' ? 0.15 : 0), { enemy: e, zone: zone === 'hand' ? 'gun' : zone, point: p });
     }
   }
-  for (const b of breakables) { if (!b.alive || b.st && trainFx.dist > 1) continue; const p = r.intersectBox(b.box, new THREE.Vector3()); if (p) consider(p.distanceTo(r.origin), { brk: b, point: p }); }
+  for (const b of breakables) { if (!b.alive || b.st && trainFx.dist > 1 || GUNS[b.kind] && game.weapon !== 'revolver') continue; const p = r.intersectBox(b.box, new THREE.Vector3()); if (p) consider(p.distanceTo(r.origin), { brk: b, point: p }); }
   ray.far = 60; const h0 = nearestSolid(ray, h => !(h.object.userData.clipY && h.point.y > h.object.userData.clipY)), hs = h0 ? [h0] : [];
   if (hs[0]) consider(hs[0].distance + 0.01, { point: hs[0].point, normal: hs[0].face ? hs[0].face.normal.clone().transformDirection(hs[0].object.matrixWorld) : new THREE.Vector3(0, 0, 1) });
   return best;
@@ -1862,8 +1882,8 @@ function hitEnemy(e, zone, p, sx, sy, blast) {
   if (zone === 'leg' && game.weapon === 'revolver') { e.hits++; e.state = 'react'; e.t = 0; e.ring = 0; play(e, 'R Standing React Large From Front', { fade: 0.06, once: true }); blood(p, dir, 0.6); scorePts(150, sx, sy); if (e.hits < 2) return; }
   e.alive = false; e.state = 'dead'; e.ring = 0;
   const head = zone === 'head' || zone === 'hat'; if (head) { game.stats.heads++; dealCard(); }
-  const fell = playFall(e, head, dir);
-  e.ragIn = RAG ? { dir: dir.clone(), point: p.clone(), force: (GUNS[game.weapon] && game.weapon === 'shotgun' ? 2.1 : game.weapon === 'rifle' ? 1.35 : 1) * (head ? 0.85 : 1), tone: head ? 0 : 1, blast, clip: fell && !blast && !e.horse } : null;
+  const fell = playFall(e, head, blast ? p.clone().sub(blast).setY(0).normalize() : dir, !!(blast || e.horse));
+  e.ragIn = RAG ? { dir: dir.clone(), point: p.clone(), force: (GUNS[game.weapon] && game.weapon === 'shotgun' ? 2.1 : game.weapon === 'rifle' ? 1.35 : 1) * (head ? 0.85 : 1), tone: head ? 0 : 1, blast, clip: fell, air: !!e.horse } : null;
   if (blast && !RAG) { e.vy = 4.2; e.push = dir.clone().setY(0).normalize().multiplyScalar(3); }   /* no physics on phones: thrown up and back on his recorded fall */
   blood(p, dir, head ? 1.2 : 1); sfx('wood', 0.25, 0.7);
   scorePts(SCORE[zone], sx, sy, head ? 'Headshot' : '', head ? 'j' : '');
@@ -1920,7 +1940,7 @@ function floorAt(p) { _fxRay.set(new THREE.Vector3(p.x, p.y + 0.1, p.z), new THR
 function fxTint(inside, dawn) { const c = inside ? [0.62, 0.5, 0.4] : dawn ? [0.8, 0.64, 0.54] : [0.42, 0.34, 0.32]; for (let i = 0; i < 3; i++) FXT[i] = c[i]; }
 function stepFx(dt) {
   for (const l of lampLights) { if (l.dead) { if (l.fl) { l.fl.stop(); l.fl = null; } continue; } if (!l.fl) l.fl = FXS.flame(0, 0, 0, 0.13); l.s.getWorldPosition(_lp); l.fl.move(_lp.x, _lp.y - 0.05, _lp.z); }
-  weather(dt);
+  weather(dt); storm(dt); drapes(dt);
   FXS.step(dt * FXRATE, camera);
 }
 /* 0.24.0 weather: ground mist and blown dust on the wind outdoors, a low haze of lamp and gun smoke indoors. Thin, low and mostly past the men, so nobody hides in it. */
@@ -1930,6 +1950,31 @@ function airOf(A) { if (!A) return null; if (A.train && A.moving) return null; i
 const _wf = new THREE.Vector3(), _wr = new THREE.Vector3();
 function airPuff(K, age) { camera.getWorldDirection(_wf).setY(0).normalize(); _wr.set(-_wf.z, 0, _wf.x); const d = rnd(...K.d), r = rnd(-K.r, K.r) - (age ? 0 : K.w * 2), s = rnd(...K.s), C = K.col || FXT.map(v => v * K.c);
   const q = FXS.sheets[K.sheet].add({ x: camera.position.x + _wf.x * d + _wr.x * r, y: rnd(...K.y), z: camera.position.z + _wf.z * d + _wr.z * r, wx: _wr.x * K.w / FXRATE, wz: _wr.z * K.w / FXRATE, vr: rnd(-0.03, 0.03), life: K.life * FXRATE * rnd(0.8, 1.2), s0: s, s1: s * 1.35, c: C, a0: Math.min(1, K.a * +(Q.get('air') || 1)), a1: 0, fade: 0.35, gy: K.gy ?? 0 }); if (age && q) q.t = q.life * Math.random() * 0.8; }
+/* 0.28.0 moonlight standing in the smoke below a window. The beam is a slanted box; the shader walks through it and adds up the haze, so its edges are soft and it has no faces to see. It stops at the floor, where it leaves a pale patch. */
+const BEAM_FRAG = `uniform vec3 X,A;uniform vec2 K;uniform float uT,op,pool;varying vec3 vW;
+float bH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float bN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(bH(i),bH(i+vec2(1,0)),f.x),mix(bH(i+vec2(0,1)),bH(i+vec2(1,1)),f.x),f.y);}
+float win(vec2 q,float s){float e=.05+.07*s;vec2 h=A.xy-abs(q);float g=smoothstep(0.,e,h.x)*smoothstep(0.,e,h.y);float br=min(smoothstep(.0,.05+.04*s,abs(q.x)),smoothstep(.0,.05+.04*s,abs(q.y)));return g*mix(1.,br,exp(-s*.5)*.8);}
+vec3 slant(vec3 p){vec3 r=p-X;float s=r.x*A.z;return vec3(s,r.y+K.x*s,r.z-K.y*s);}
+void main(){vec3 col=vec3(.56,.68,1.);
+  if(pool>.5){vec3 q=slant(vW);gl_FragColor=vec4(col*win(q.zy,q.x)*exp(-q.x*.16)*op,1.);return;}
+  vec3 ro=slant(cameraPosition),rd=slant(vW)-ro,a=(vec3(0.,-A.y,-A.x)-ro)/rd,b=(vec3(3.6,A.y,A.x)-ro)/rd,lo=min(a,b),hi=max(a,b);float t0=max(max(lo.x,lo.y),max(lo.z,0.)),t1=min(hi.x,min(hi.y,hi.z));
+  vec3 wd=vW-cameraPosition;if(wd.y<0.)t1=min(t1,-cameraPosition.y/wd.y);if(t1<=t0)discard;
+  float len=length(wd)*(t1-t0),d=0.,j=bH(gl_FragCoord.xy);for(int i=0;i<10;i++){float t=mix(t0,t1,(float(i)+j)/10.);vec3 q=ro+rd*t;d+=win(q.zy,q.x)*exp(-q.x*.32)*(.55+.9*bN(q.xz*1.7+vec2(uT*.05,q.y*1.3-uT*.03)));}
+  gl_FragColor=vec4(col*d*.1*min(len,1.6)*op,1.);}`;
+function moonBeam(x, y, z, w, h, side, ky, kz, op, floorY = 0.012) {
+  const mk = (geo, pool, o) => { const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, side: pool ? THREE.DoubleSide : THREE.FrontSide, uniforms: { X: { value: new THREE.Vector3(x, y, z) }, A: { value: new THREE.Vector3(w / 2, h / 2, side) }, K: { value: new THREE.Vector2(ky, kz) }, uT: game.u, op: { value: o }, pool: { value: pool } }, vertexShader: 'varying vec3 vW;void main(){vW=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.);}', fragmentShader: BEAM_FRAG })); m.frustumCulled = false; m.renderOrder = pool ? 2 : 6; scene.add(m); return m; };
+  const L = Math.min(3.6, (y + h / 2) / ky), g = new THREE.BoxGeometry(L, h, w), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const s = p.getX(i) + L / 2; p.setXYZ(i, x + side * s, y + p.getY(i) - ky * s, z + p.getZ(i) + kz * s); } if (side < 0) for (let i = 0, I = g.index.array; i < I.length; i += 3) { const q = I[i]; I[i] = I[i + 1]; I[i + 1] = q; }
+  const s0 = Math.max(0, (y - h / 2) / ky), s1 = (y + h / 2) / ky, f = new THREE.BufferGeometry(), P = []; for (const [s, e] of [[s0, -1], [s1, -1], [s1, 1], [s0, 1]]) P.push(x + side * s, floorY, z + e * w / 2 + kz * s); f.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); f.setIndex([0, 1, 2, 0, 2, 3]);
+  return [mk(g, 0, op), mk(f, 1, op * 0.42)]; }
+/* red drapes on the saloon's front windows. They stir in the draught, and blow about once the glass is shot out. Each one is a share of the same model */
+const DRAPES = [], BEAMS = [];
+async function hangDrapes() { if (!FILM || Q.has('noair')) return;
+  BEAMS.push([0, 1, moonBeam(ROOM.x0 + 0.13, 2.05, -7.0, 1.6, 1.9, 1, 0.95, -0.35, +(Q.get('beam') || 0.22))], [5, 7, [...moonBeam(BX + 5.98, 2.25, -1.9, 1.6, 2.1, -1, 0.9, -0.3, 0.3), ...moonBeam(BX + 5.98, 2.25, -5.3, 1.6, 2.1, -1, 0.9, -0.3, 0.3)]]);
+  try { const src = (await loadGLB('curtains')).scene; for (const p of panes.slice(0, 2)) { const g = src.clone(true), w = { value: 0.12 }, ph = DRAPES.length * 2.1, c = p.box.getCenter(new THREE.Vector3());
+    g.traverse(o => { if (!o.isMesh) return; o.castShadow = o.receiveShadow = true; o.material = o.material.clone(); if (o.material.name !== 'cloth') return; o.material.onBeforeCompile = sh => { sh.uniforms.uT = game.u; sh.uniforms.uW = w; sh.vertexShader = 'uniform float uT,uW;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      { float dn = clamp(-position.y / 2.19, 0., 1.), a = uT * (1.1 + uW * 1.6) + ${ph.toFixed(1)} + position.x * 1.7 - dn * 2.6, pull = dn * dn * uW; transformed.z += pull * (.16 + .17 * sin(a) + .06 * sin(a * 2.7 + position.x * 6.)); transformed.x += pull * .07 * sin(a * .8 + 1.3) ; transformed.y += pull * .05 * sin(a); }`); }; });
+    g.position.set(c.x, 3.16, ROOM.z0 + 0.39); scene.add(g); DRAPES.push({ g, w, p, k: 0.12 }); } } catch (x) { console.info('no drapes:', x.message); } }
+function drapes(dt) { for (const [a, b, L] of BEAMS) { const on = game.area >= a && game.area <= b; for (const m of L) m.visible = on; } for (const d of DRAPES) { const gust = d.p.alive ? 0.12 : 0.55 + 0.3 * Math.sin(game.t * 0.7 + d.g.position.x); d.k += (gust - d.k) * Math.min(1, dt * 1.5); d.w.value = d.k; } }
 function weather(dt) {
   if (Q.has('noair')) return; const K = airOf(AREAS[game.area]); if (!K || game.cut && game.cut.phase === 'out') return;
   if (AIR.area !== game.area) { AIR.area = game.area; AIR.t = 0; for (let i = 0; i < K.n; i++) airPuff(K, true); }
@@ -2133,6 +2178,34 @@ addEventListener('keydown', e => { if (e.repeat) return; if (e.code === 'Space' 
   if (ATTRACT && (e.code === 'KeyE' || e.code === 'KeyN' || (e.code === 'Enter' && document.activeElement === document.body)) && !document.querySelector('.sheet.on')) { if (AC.state !== 'running') AC.resume(); startMusic(); setMode(e.code === 'KeyE' ? 'easy' : e.code === 'KeyN' ? 'normal' : MODE); startGame(); }
   else if (game.results && game.resultsT > 1.5 && e.code === 'Enter') goAttract(); });
 addEventListener('keyup', e => { if (e.code === 'Space') player.coverWant = false; });
+/* 0.28.0 controller. Menus belong to lib/jss-pad.js; in play either stick moves the crosshair, the right trigger (or RB or A) fires and X or LB reloads. Nothing else to press.
+   The crosshair slows down over a man, a stick in the air or a pickup, so small moves are easy near a target. window.__padHold keeps the menus and the game from both answering one press. */
+const padS = { on: false, fire: false, rel: false, start: false, vx: 0, vy: 0, wait: true }, padHold = () => { window.__padHold = performance.now() + 300; };
+window.JSS_PAD = { playing: () => !document.querySelector('.scr.on') || performance.now() < (window.__padHold || 0), back: () => sheet() };
+function padOn(on) { if (padS.on === on) return; padS.on = on; document.body.classList.toggle('pad', on); $('rlH').textContent = on ? `Press ${window.JSSPAD && JSSPAD.ps ? 'Square' : 'X'}` : TOUCH ? 'Tap The Edge Of The Screen' : 'Shoot Off The Screen'; }
+addEventListener('pointermove', e => { if (padS.on && e.isTrusted && Math.abs(e.movementX) + Math.abs(e.movementY) > 3) padOn(false); });
+addEventListener('pointerdown', e => { if (e.isTrusted) padOn(false); });
+const _pv = new THREE.Vector3();
+function padSlow() { const R = innerHeight * 0.075; let k = 1; const near = p => { const c = _pv.copy(p).project(camera); if (c.z > 1) return; const d = Math.hypot((c.x * 0.5 + 0.5) * innerWidth - aim.x, (-c.y * 0.5 + 0.5) * innerHeight - aim.y); if (d < R) k = Math.min(k, 0.42 + 0.58 * d / R); };
+  for (const e of men) if (e.alive && e.hostile && e.g.visible && e.state !== 'wait') { near(zonePoint(e, 'head')); near(zonePoint(e, 'chest')); if (e.armed) near(zonePoint(e, 'gun')); }
+  for (const s of sticks) if (s.alive) near(s.m.position); return k; }
+function buzz(p, ms, a) { try { const v = p.vibrationActuator; if (v && v.playEffect) v.playEffect('dual-rumble', { duration: ms, strongMagnitude: a, weakMagnitude: a * 0.7 }).catch(() => {}); } catch (x) {} }
+function padTick(dt) {
+  const p = !DEMO && window.JSSPAD && JSSPAD.pad(); if (!p) { if (padS.on) { padOn(false); aim.held = false; } return; }
+  const b = i => !!(p.buttons[i] && (p.buttons[i].pressed || p.buttons[i].value > 0.35)), fire = b(7) || b(5) || b(0), rel = b(2) || b(4), start = b(9);
+  const dead = (x, y) => { const m = Math.hypot(x, y); if (m < 0.16) return [0, 0]; const q = Math.min(1, (m - 0.16) / 0.8); return [x / m * q, y / m * q]; }, [lx, ly] = dead(p.axes[0] || 0, p.axes[1] || 0), [rx2, ry2] = dead(p.axes[2] || 0, p.axes[3] || 0);
+  let x = Math.abs(lx) + Math.abs(ly) > Math.abs(rx2) + Math.abs(ry2) ? lx : rx2, y = x === lx ? ly : ry2; if (b(14)) x = -0.6; if (b(15)) x = 0.6; if (b(12)) y = -0.6; if (b(13)) y = 0.6;
+  if (inMenu()) { padS.wait = true; padS.start = start; aim.held = false; return; }
+  if (padS.wait) { if (!fire && !rel) padS.wait = false; padS.fire = fire; padS.rel = rel; }   /* the press that chose a menu button is not a shot */
+  if (x || y || fire && !padS.fire || rel && !padS.rel) { padOn(true); aim.out = false; aim.down = false; }
+  if (padS.on) {
+    const m = Math.min(1, Math.hypot(x, y)), sp = innerHeight * (0.25 + 1.45 * m * m) * m * (m ? padSlow() : 1), a = Math.min(1, dt * 22); padS.vx += ((m ? x / m * sp : 0) - padS.vx) * a; padS.vy += ((m ? y / m * sp : 0) - padS.vy) * a;
+    if (Math.abs(padS.vx) + Math.abs(padS.vy) > 1) setAim(clamp(aim.x + padS.vx * dt, 6, innerWidth - 6), clamp(aim.y + padS.vy * dt, 6, innerHeight - 6));
+    if (fire && !padS.fire) { if (game.results) { if (game.resultsT > 1.5) { padHold(); padS.wait = true; goAttract(); } } else { const n = game.stats.shots; aim.held = true; if (game.weapon === 'revolver' && player.rounds <= 0) reload(); else shoot(aim.x, aim.y); if (game.stats.shots > n) buzz(p, game.weapon === 'revolver' ? 70 : 130, game.weapon === 'revolver' ? 0.35 : 0.8); } }
+    if (!fire && padS.fire) aim.held = false; if (rel && !padS.rel) reload();
+  }
+  if (start && !padS.start && !game.results) { padHold(); pause(); } padS.fire = fire; padS.rel = rel; padS.start = start;
+}
 const cv = $('cover');
 cv.addEventListener('pointerdown', e => { e.stopPropagation(); player.coverWant = true; cv.classList.add('on'); });
 const coverUp = () => { player.coverWant = false; cv.classList.remove('on'); };
@@ -2258,13 +2331,14 @@ function restart() {
 // ---------- main loop ----------
 let last = performance.now();
 function tick(dtReal) {
-  dtReal = Math.min(dtReal, 0.05);
+  dtReal = Math.min(dtReal, 0.05); padTick(dtReal);
   for (let i = pops.length - 1; i >= 0; i--) if ((pops[i].t -= dtReal) <= 0) { pops[i].d.remove(); pops.splice(i, 1); }
   if (game.stop > 0) { game.stop -= dtReal; return; }
   game.slow = lerp(game.slow, game.slowTarget, 1 - Math.exp(-dtReal * 6));
   const dt = dtReal * game.slow;
   game.t += dtReal; game.areaT += dt; game.u.value = game.t;
   if (DEMO || ATTRACT) botThink(dtReal);
+  if (HELD) HELD.step(dtReal, { x: aim.x, y: aim.y, kind: game.weapon, on: !ATTRACT && !SET.border && !game.results && !game.cut && !(game.intro > 0.9), down: player.cover, move: game.rail ? 1 : 0 });   /* the light gun's own barrel is the gun: with its border on, none is drawn */
   if (game.intro > 0) {   /* stage card, then Action!: nobody moves until it's over */
     game.intro -= dtReal; game.areaT = 0;
     if (game.intro < 0.9 && !game.actioned) { game.actioned = true; $('stagecard').classList.remove('on'); hud.stamp(true, 'Action!'); sfx('sa_cock', 0.9); }
@@ -2435,7 +2509,7 @@ async function boot() {
   await Promise.all([dressRoom(), dressBank(), dressTrain(), makeHorses(4), loadSfx(), ...jobs]);
   game.stats = newStats();
   hud.lives(); hud.score(); hud.cyl(); setAim(innerWidth / 2, innerHeight * 0.45);
-  const loadUnits = LOAD.done; await LOAD.step(0.76, 'Lighting The Lamps');
+  const loadUnits = LOAD.done; await LOAD.step(0.76, 'Lighting The Lamps'); await hangDrapes();
   if (FILM) { buildSkies(); await Promise.all([SKY.night, SKY.dawn].map(q => new Promise(ok => { const im = q.m.uniforms.t.value, t0 = performance.now(), w = () => im.image && im.image.width || performance.now() - t0 > 8000 ? ok() : setTimeout(w, 30); w(); }))); bakeSkies(); }
   if (ARCADE) { arcadeize(scene);
     /* arcade lighting is bright and even: lift the fill so every man and prop reads, the way Model 2 games were lit */
@@ -2444,6 +2518,7 @@ async function boot() {
   /* each man gets his own materials with a flash uniform, so the white hit flash lights only him and never recompiles a shader mid-fight */
   for (const e of men) { e.flashU = { value: 0 }; e.meltU = { value: 0 }; e.g.traverse(o => { if (!o.isMesh || !o.material) return; const one = m => { const n = m.clone(); n.onBeforeCompile = sh => { sh.uniforms.uFlash = e.flashU; sh.uniforms.uMelt = e.meltU; sh.uniforms.uRough = { value: /crime_boss|pinkerton|old_gunslinger/.test(e.file) ? 0.78 : 0.45 }; sh.fragmentShader = MELT_PARS + sh.fragmentShader.replace('#include <normal_fragment_begin>', () => THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = max(roughnessFactor, uRough);') /* wool, not wet leather: the black coats shone */ /* cloth that folds over when an arm comes up showed its back face, lit the wrong way round: black shards on the coats *//* and the back face is lit as if it faced you: left pointing away, the moon behind the men lit it blue */.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if (!gl_FrontFacing) normal = normalize(vViewPosition);').replace('#include <map_fragment>', '#include <map_fragment>\n' + MELT_FRAG).replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.rgb *= 1.0 + uFlash;'); }; n.customProgramCacheKey = () => 'flash3'; return n; }; o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material); }); }
   await LOAD.step(0.8, 'Loading The Guns');
+  if (HANDS) { HELD = createHeld({ renderer, load: async n => { const g = (await loadGLB(n)).scene.clone(true); prep(g); return g; }, flashTex: fxTex('muzzle_04'), glowTex: glowMat(0xffffff).map }); await HELD.ready; HELD.resize(); HELD.light(scene.environment, 1.5, true); }
   scene.updateMatrixWorld(true); try { planWalks(); } catch (err) { NAV = null; console.warn('walks not planned:', err.message); }
   if (FILM && !Q.has('noragdoll')) { const moving = new Set(); for (const o of trainFx.world) o.p.traverse(q => moving.add(q)); if (vault.piv) vault.piv.traverse(q => moving.add(q)); scene.updateMatrixWorld(true); RAG = await createRagdolls({ THREE, solids, skip: m => moving.has(m) }); }
   /* bullets and lines of sight find their triangle through a tree (three-mesh-bvh, MIT): testing all of them stalled a shot by up to 33 ms */
@@ -2483,7 +2558,7 @@ async function boot() {
   drawAll(0);
   if (Q.has('from')) restart(); else startArea(0);
   LOAD.show(1); LOAD.on = false; setTimeout(() => { $('load').classList.add('done'); setTimeout(() => $('load').remove(), 700); }, 180);
-  window.__dm = { loadUnits, startEye, dealCard, muzzleFlash, eyeMen, get FXS() { return FXS; }, get STILL() { return STILL; }, explode, smokePuff, dust, get RAG() { return RAG; }, get NAV() { return NAV; }, LEAF, seats, trainFx, LOOK, LIT, THREE, scene, streetDoors, solids, breakables, sticks, tick, render, game, player, men, enemies: men, aim, setAim, shoot, reload, camera, renderer, AREAS, restart, startGame, hud, pause, ready: true };
+  window.__dm = { get HELD() { return HELD; }, blastMan: (e, p) => hitEnemy(e, 'chest', e.bones.Spine02.getWorldPosition(new THREE.Vector3()), 0, 0, p), padS, STORM, DRAPES, BEAMS, loadUnits, startEye, dealCard, muzzleFlash, eyeMen, get FXS() { return FXS; }, get STILL() { return STILL; }, explode, smokePuff, dust, get RAG() { return RAG; }, get NAV() { return NAV; }, LEAF, seats, trainFx, LOOK, LIT, THREE, scene, streetDoors, solids, breakables, sticks, tick, render, game, player, men, enemies: men, aim, setAim, shoot, reload, camera, renderer, AREAS, restart, startGame, hud, pause, ready: true };
   requestAnimationFrame(frame);
 }
 boot().catch(e => { console.error(e); LOAD.on = false; window.__loadFail(); });

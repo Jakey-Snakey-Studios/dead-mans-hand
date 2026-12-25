@@ -13,7 +13,7 @@
 :root{--gold:#D4A940;--red:#A32D25;--bone:#EDE3CF;--danger:#FF8A4A;--ink:#2b1a0f;--jss-c:#d4a940;--u:clamp(11px,1.481vh,40px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 html,body{margin:0;height:100%;overflow:hidden;background:#000;touch-action:none;cursor:none}
-body.menu{cursor:default}
+body.menu{cursor:default}html.jss-nocur body.menu,html.jss-nocur body.menu *{cursor:auto!important}#jssPadRing{display:none!important}#jssPadHint{font-family:Zilla,serif!important;font-size:max(15px,calc(1.5*var(--u)))!important;background:#140904d9!important;color:#f6e7c3!important}
 canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 #hud{position:fixed;inset:0;pointer-events:none;font-family:Zilla,Georgia,serif;color:var(--bone)}
 body.menu #hud,body.menu #rings,body.menu #stagecard{visibility:hidden}
@@ -70,7 +70,7 @@ body.touch.cover #cover{display:flex} body.touch #cross{display:none}
 .nav{display:flex;gap:calc(1*var(--u));margin-top:calc(2*var(--u))}
 .btn{font:700 calc(1.75*var(--u))/1 Zilla;color:#f6e7c3;border:0;min-height:max(46px,calc(3.5*var(--u)));padding:0 calc(2*var(--u));cursor:pointer;background:linear-gradient(rgba(44,24,10,.55),rgba(24,12,5,.75)),url(../assets/tex/planks_col.webp) center/calc(22*var(--u));box-shadow:inset 0 0 0 2px #9b7434,0 4px 10px rgba(0,0,0,.6);text-shadow:0 1px 3px #000;white-space:nowrap;transition-property:background-color,color,scale,box-shadow;transition-duration:.1s}
 .btn.r{font:400 calc(2.6*var(--u))/1 Sancreek;min-height:calc(5*var(--u));color:var(--ink);text-shadow:none;background:linear-gradient(#f0c75e,#c8932b);box-shadow:inset 0 0 0 2px #7b5413,0 4px 10px rgba(0,0,0,.6)}
-.btn:hover,.btn:focus-visible,.btn.padf{outline:0;color:#fff;box-shadow:inset 0 0 0 3px #ffd77a,0 4px 14px rgba(0,0,0,.7)}.btn.r:hover,.btn.r:focus-visible{color:#000;background:linear-gradient(#ffe08a,#e0ab3e)}.btn:active{scale:.97}
+.btn:hover,.btn:focus-visible,.btn.padf{outline:0;color:#fff;box-shadow:inset 0 0 0 3px #ffd77a,0 4px 14px rgba(0,0,0,.7)}.btn.r:hover,.btn.r:focus-visible,.btn.r.padf{color:#000;background:linear-gradient(#ffe08a,#e0ab3e)}.btn:active{scale:.97}
 .scr h2{font:400 calc(5*var(--u))/1 Sancreek;color:var(--gold);margin:0 0 calc(2*var(--u));text-shadow:0 3px 0 #3a1a08,0 6px 18px #000}
 .col{display:flex;flex-direction:column;gap:calc(1*var(--u));width:calc(26*var(--u))}
 /* sheets and results are printed on the same paper */
@@ -116,8 +116,8 @@ body.touch.cover #cover{display:flex} body.touch #cross{display:none}
   <div class="set gun"><div><b>Light Gun Border</b><span>A white frame for guns that track the screen by camera, such as Sinden.</span></div><button class="btn" data-set="border">Off</button></div>
 </div></div><button class="btn" data-back>Back</button></div>
 <div id="how" class="scr sheet"><div class="pp"><h2>How To Play</h2><div class="scroll"><div class="how">
-  <i style="--i:url(../assets/ui/crosshair.svg)"></i><div><b>Aim And Shoot</b><span id="hAim">Mouse or light gun. Six rounds in the cylinder.</span></div>
-  <i style="--i:url(../assets/ui/reload-gun-barrel.svg)"></i><div><b>Reload</b><span id="hRel">Shoot off the screen, right click or press R. On Easy, the gun reloads itself.</span></div>
+  <i style="--i:url(../assets/ui/crosshair.svg)"></i><div><b>Aim And Shoot</b><span id="hAim">Mouse, light gun, or either stick and the right trigger on a controller. Six rounds in the cylinder.</span></div>
+  <i style="--i:url(../assets/ui/reload-gun-barrel.svg)"></i><div><b>Reload</b><span id="hRel">Shoot off the screen, right click or press R. On a controller, press X (Square on PlayStation). On Easy, the gun reloads itself.</span></div>
   <i style="--i:url(../assets/ui/eye-target.svg)"></i><div><b>Watch The Rings</b><span>A ring closes on each man about to fire. When it turns red, he shoots.</span></div>
   <i style="--i:url(../assets/ui/revolver.svg)"></i><div><b>Justice Shot</b><span>Shoot the gun out of his hand for the biggest score.</span></div>
   <i style="--i:url(../assets/ui/dynamite.svg)"></i><div><b>Dynamite</b><span>Shoot the stick in the air before it lands.</span></div>
@@ -126,6 +126,7 @@ body.touch.cover #cover{display:flex} body.touch #cross{display:none}
   <i style="--i:url(../assets/ui/bullets.svg)"></i><div><b>The Duel</b><span>Shoot when you see Draw! Fire too soon and you lose a star.</span></div>
 </div></div></div><button class="btn" data-back data-first>Back</button></div>
 <div id="news" class="scr sheet"><div class="pp"><h2>What's New</h2><div class="scroll">
+  <h4>0.28.0</h4><p>Play with a controller: either stick aims, the right trigger fires, X reloads. Menus work with it too.</p><p>Men thrown by dynamite or shot out of the saddle fall like real people.</p><p>Moonlight falls through the saloon and bank windows, the saloon has drapes that blow about once the glass is out, and a storm flickers far off over the railway.</p>
   <h4>0.27.4</h4><p>Shot men react, stagger and go down like real people. The fall suits where the shot came from, and the part you hit is knocked back.</p>
   <h4>0.27.3</h4><p>Men on the move carry the pistol ready in both hands, pointing ahead, instead of up beside the face.</p>
   <h4>0.27.2</h4><p>No more blue patches on the men's coats and shirts where the cloth folds over.</p>
@@ -151,6 +152,7 @@ body.touch.cover #cover{display:flex} body.touch #cross{display:none}
   <h4>Physics</h4><p>Rapier by Dimforge, <a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noopener">Apache 2.0</a>, and three-mesh-bvh by Garrett Johnson, MIT licence.</p>
   <h4>Icons</h4><p>game-icons.net, Lorc, Delapouite and contributors, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a></p>
   <h4>Guns And Bar Things</h4><p>"Double Barrel Coach Gun" by cillianxcorr, "Dynamite bundle" by DJMaesen, "Glass Bottles" by FrodoUndead and "An old metal cup" by Netiks, from Sketchfab, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, cut down for the game</p>
+  <h4>Drapes</h4><p>"Curtains" by CommunicationNode, from Sketchfab, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, cut down for the game</p>
   <h4>Paintings</h4><p>Cliffs Of Green River by Thomas Moran, The Fall Of The Cowboy by Frederic Remington, Cowboys In The Bad Lands by Thomas Eakins and Buccaroos by Charles M. Russell, public domain</p>
   <h4>Props, Skies And Surfaces</h4><p>Poly Haven and ambientCG, CC0</p>
   <h4>Typefaces</h4><p>Sancreek and Zilla Slab, SIL Open Font License</p>
@@ -175,7 +177,7 @@ body.touch.cover #cover{display:flex} body.touch #cross{display:none}
   <div id="cover">Cover</div>
 </div>
 <svg id="cross" viewBox="-50 -50 100 100"><g fill="none" stroke="#EDE3CF" stroke-width="5"><circle r="30"/><path d="M0-46V-20M0 46V20M-46 0H-20M46 0H20"/></g><circle r="4" fill="#E8662E"/></svg>
-<script>window.JSS_MENU={playing:function(){return !document.querySelector('.scr.on')},back:function(){return window.__sheet?__sheet():false}}</script><script src="../jss-menu.js?v=0.19.0"></script>
+<script>window.JSS_MENU={playing:function(){return !document.querySelector('.scr.on')},back:function(){return window.__sheet?__sheet():false}}</script><script src="../jss-menu.js?v=0.19.0"></script><script src="../lib/jss-pad.js?v=0.28.0"></script>
 
 <div id="border"></div>
 <script>window.JSS_CFG={slug:'dead-mans-hand',title:'#title.on',orient:'landscape',uiSfx:true,uiIn:'.scr'};</script>
@@ -266,5 +268,5 @@ body.touch.cover #cover{display:flex} body.touch #cross{display:none}
 </script>
 <script>/* proto/ sits one folder down, so the Showcase links above point two levels up. The chip gets its own pointer (the game hides it) and keeps its press from firing a shot. */(function(){var s=document.createElement('style');s.textContent='#jssBack{cursor:pointer}';document.head.appendChild(s);var t=setInterval(function(){var a=document.getElementById('jssBack');if(!a)return;clearInterval(t);a.addEventListener('pointerdown',function(e){e.stopPropagation()})},200)})();</script>
 <script>/* shown when a file can't be fetched, whether that is the game code itself or something it loads */window.__loadFail=function(){var el=document.getElementById('load');if(!el||el.classList.contains('err'))return;document.body.classList.add('menu');el.classList.add('err');el.innerHTML='<b>The Game Didn\u2019t Load</b><small>Check your connection, then try again.</small><button class="btn r" data-first>Try Again</button>';var b=el.querySelector('button');b.onclick=function(){location.reload()};b.focus()}</script>
-<script type="module" src="main.js?v=0.27.4" onerror="__loadFail()"></script>
+<script type="module" src="main.js?v=0.28.0" onerror="__loadFail()"></script>
 </body></html>
