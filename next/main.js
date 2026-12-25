@@ -2811,6 +2811,7 @@ async function boot() {
   /* timber, plaster and paint: uneven tone but no bare-metal chips, which showed as little square flecks */
   if (FILM) scene.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) for (const m of [].concat(o.material)) if (m.isMeshStandardMaterial) { m.defines = m.defines || {}; m.defines.JSS_SOFT = ''; m.needsUpdate = true; } });
   await LOAD.step(0.9, 'Dealing The Cards');
+  for (const l of [LIT.key, LIT.moon]) if (l && l.shadow) l.shadow.needsUpdate = true;   /* the lamp's shadow too, with everything in it */
   if (LOOK) renderer.setRenderTarget(LOOK.comp.renderTarget1); renderer.compile(scene, camera); renderer.setRenderTarget(null); drawAll(0);
   for (const o of culled) o.frustumCulled = true; for (const [o, v] of put) o.visible = v;
   /* the bank's rooms stand on their own out past the town: kept in one group so they are only there while you are inside */
