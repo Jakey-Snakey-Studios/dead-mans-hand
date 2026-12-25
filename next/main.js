@@ -21,10 +21,10 @@ import { createFx } from '../lib/jss-fx.js';
 import { createStill, keepWear, skipDarkLights } from '../lib/still.js';
 import { createPoser, tidySleeves } from '../lib/jss-pose.js';
 import { createNav } from '../lib/jss-nav.js';
-import { createHeld } from './held.js';
+import { createHeld } from './held.js?v=0.29.1';
 import { computeBoundsTree, acceleratedRaycast } from '../lib/three-mesh-bvh/three-mesh-bvh.js';
 
-const VERSION = '0.29.0';
+const VERSION = '0.29.1';
 const Q = new URLSearchParams(location.search);
 const DEMO = Q.has('demo') || /showcase/.test(location.hash), MANUAL = Q.has('manual'), MUTE = Q.has('mute');
 /* arcade flow: the page opens in attract mode (title over the demo playing itself); a shot starts the game */

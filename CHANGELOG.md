@@ -1,5 +1,11 @@
 # Dead Man's Hand Changelog
 
+## 0.29.1 — 2026-12-25 · Wheels And Faces (Test Page)
+- The coach's and the law wagon's wheels turn at ground speed. Each was one mesh: the loose pieces that lie inside a wheel are lifted out at load and hung on their hub (`hangWheels`; `tools/qa/pieces.mjs` lists a model's pieces).
+- Two faces from our own library, given the gunmen's skeleton with `tools/rig/rerig.py`: The Marshal (`marshal.glb`, from the unused railroad agent) and a gunwoman (`gunwoman.glb`, working name Sharpshooter) in The Open Road and The Narrows.
+- Brief hitches: the muzzle light joined the scene on the first shot and rebuilt every gun's shader; broken glass, clay and felt, the three other guns, the ridge and two lamp shadows were first drawn in play. All are drawn once behind the loading card.
+- Code review faults: the Boss's entrance shot waits until his doorway is clear; the road slides under the coach on phones and tablets; the crosshair shows on a tablet with a controller; the right stick scrolls How To Play, What's New and Credits.
+
 ## 0.29.0 — 2026-12-25 · The Ridge Road (Test Page)
 - Stage 4, five stops, all working names: The Way Station (on foot), The Open Road, The Law Wagon, The Narrows and The Marshal. More horseback, as asked in Review 6 ("this looks cool"). Staging in `docs/ridge-road.md`.
 - New here: full daylight, a country that slides past your coach, men on a moving wagon, riders in single file who move up, dynamite hung on two gates (time slows while a loaded gate is over the riders), and a mounted boss who changes sides.
