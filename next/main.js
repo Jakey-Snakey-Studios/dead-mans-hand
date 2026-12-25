@@ -732,7 +732,7 @@ async function dressBank() {
 /* the three stops inside, in the bank's own coordinates (x across the lobby, z toward the front doors) */
 const bk = a => a.length === 3 ? [a[0] + BX, a[1], a[2]] : a.length === 2 ? [a[0] + BX, a[1]] : a;
 function bankArea(A) { const o = { ...A, pos: bk(A.pos), look: bk(A.look), drift: bk(A.drift), rail: A.rail.map(bk), lookRail: A.lookRail.map(bk),
-  wave: A.wave.map(w => ({ ...w, from: bk(w.from), to: w.to && bk(w.to), spots: w.spots && w.spots.map(bk), path: w.path && w.path.map(p => p.length === 3 ? [p[0] + BX, p[1], p[2]] : bk(p)) })) };
+  wave: A.wave.map(w => ({ ...w, from: bk(w.from), to: w.to && bk(w.to), spots: w.spots && w.spots.map(bk), peek: w.peek && w.peek.map(bk), path: w.path && w.path.map(p => p.length === 3 ? [p[0] + BX, p[1], p[2]] : bk(p)) })) };
   if (A.key) o.key = bk(A.key); if (A.fillAt) o.fillAt = bk(A.fillAt); return o; }
 const BANK_AREAS = [
   bankArea({ name: 'The Lobby', stage: 'Bank Vault', cut: { door: [0.6, 1.64, -28.3], doorLook: [0.6, 1.8, -32] },
@@ -2562,7 +2562,7 @@ function tick(dtReal) {
   const dt = dtReal * game.slow;
   game.t += dtReal; game.areaT += dt; game.u.value = game.t;
   if (DEMO || ATTRACT) botThink(dtReal);
-  if (HELD) HELD.step(dtReal, { x: aim.x, y: aim.y, kind: game.weapon, on: !ATTRACT && !SET.border && !game.results && !game.cut && !(game.intro > 0.9), down: player.cover, move: game.rail ? 1 : 0 });   /* the light gun's own barrel is the gun: with its border on, none is drawn */
+  if (HELD) HELD.step(dtReal, { x: aim.x, y: aim.y, kind: game.weapon, on: !ATTRACT && !SET.border && !game.results && !game.outro && !game.cut && !(game.intro > 0.9), down: player.cover, move: game.rail ? 1 : 0 });   /* the light gun's own barrel is the gun: with its border on, none is drawn */
   if (game.intro > 0) {   /* stage card, then Action!: nobody moves until it's over */
     game.intro -= dtReal; game.areaT = 0;
     if (game.intro < 0.9 && !game.actioned) { game.actioned = true; $('stagecard').classList.remove('on'); hud.stamp(true, 'Action!'); sfx('sa_cock', 0.9); }
