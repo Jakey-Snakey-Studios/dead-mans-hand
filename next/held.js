@@ -6,12 +6,12 @@
 import * as THREE from 'three';
 
 export const HELD = {
-  revolver: { model: 'colt_walker', len: 0.42, ry: Math.PI, grip: [0.14, 0.45], at: [0.155, -0.2, -0.4], kick: 26, climb: 0.46, back: 0.07, flash: 0.12 },
+  revolver: { model: 'colt_walker', len: 0.42, ry: Math.PI, grip: [0.14, 0.45], at: [0.155, -0.2, -0.4], kick: 26, climb: 0.46, back: 0.07, flash: 0.12, steel: [1.15, 1.9, 0.34] },
   rifle: { model: 'lever_rifle', len: 0.98, ry: -Math.PI / 2, grip: [0.3, 0.5], at: [0.17, -0.2, -0.36], kick: 9, climb: 0.2, back: 0.1, flash: 0.13 },
   shotgun: { model: 'coach_gun', len: 0.86, ry: Math.PI / 2, grip: [0.28, 0.5], at: [0.17, -0.2, -0.36], kick: 26, climb: 0.34, back: 0.16, flash: 0.22 },
   dynamite: { model: 'dynamite', len: 0.2, ry: 0, grip: [0.5, 0.4], at: [0.2, -0.17, -0.5], stick: true },
 };
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = k => k * k * (3 - 2 * k);
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = k => k * k * (3 - 2 * k);
 
 export function createHeld({ renderer, load, flashTex, glowTex, kinds = HELD }) {
   const S = new THREE.Scene(), cam = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.01, 10), hold = new THREE.Group(); S.add(hold);
@@ -21,11 +21,11 @@ export function createHeld({ renderer, load, flashTex, glowTex, kinds = HELD }) 
 
   /* the flash: a star, a white-hot core and a warm glow at the bore, and a light on the gun's own metal */
   const F = new THREE.Group(), sp = (map, color, ro) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, fog: false })); s.renderOrder = ro; F.add(s); return s; };
-  const glow = sp(glowTex, 0xff8a30, 8), star = sp(flashTex, 0xffe2b0, 9), core = sp(glowTex, 0xfff4d8, 10), light = new THREE.PointLight(0xffa050, 0, 1.2, 2); F.visible = false;
+  const glow = sp(glowTex, 0xff8a30, 8), star = sp(flashTex, 0xffe2b0, 9), core = sp(glowTex, 0xfff4d8, 10), light = new THREE.PointLight(0xffa050, 0, 1.2, 2); F.visible = false; star.center.set(0.5, 0.2);   /* the flame's root sits on the bore */
 
   function build(kind, src) {
     const K = kinds[kind], g = src.clone(true), turn = new THREE.Group(), gun = new THREE.Group(); g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.visible = true; turn.add(g); turn.rotation.y = K.ry; gun.add(turn); gun.updateMatrixWorld(true);
-    g.traverse(o => { o.visible = true; if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; o.layers.set(0); } });
+    g.traverse(o => { o.visible = true; if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = false; o.layers.set(0); if (K.steel) { const M = o.material = o.material.clone(); M.color.setScalar(K.steel[0]); M.envMapIntensity = K.steel[1]; M.roughness = 1; const lo = K.steel[2].toFixed(2); M.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nroughnessFactor = ${lo} + (1.0 - ${lo}) * roughnessFactor;`); }; M.customProgramCacheKey = () => 'held' + lo; } } });   /* blued steel, brushed: as it came it was a black mirror */
     const b = new THREE.Box3().setFromObject(gun, true), sz = b.getSize(new THREE.Vector3()), k = K.len / (K.stick ? Math.max(sz.x, sz.y, sz.z) : sz.z); turn.scale.setScalar(k);
     /* the grip goes to the origin, the barrel along -z */
     turn.position.set(-(b.min.x + b.max.x) / 2 * k, -(b.min.y + sz.y * K.grip[1]) * k, -(b.max.z - sz.z * K.grip[0]) * k); gun.updateMatrixWorld(true); b.setFromObject(gun, true);
@@ -42,10 +42,11 @@ export function createHeld({ renderer, load, flashTex, glowTex, kinds = HELD }) 
     const G = guns[kind]; if (!G || st.show < 0.05) return; st.q = 0;
     if (G.K.stick) { st.toss = 1; return; }
     st.rv += G.K.kick; G.spin += Math.PI / 3; F.removeFromParent(); light.removeFromParent(); G.gun.add(F, light); F.position.copy(G.muzzle); light.position.copy(G.muzzle); light.position.z += 0.06;
-    F.visible = true; st.fd = st.ft = 0.055 + Math.random() * 0.015; st.fs = G.K.flash * (0.9 + Math.random() * 0.25); star.material.rotation = Math.random() * 6.28; flash(0);
+    F.visible = true; st.fd = st.ft = 0.055 + Math.random() * 0.015; st.fs = G.K.flash * (0.9 + Math.random() * 0.25); st.lean = (Math.random() - 0.5) * 0.4; flash(0);
   }
   function flash(dt) {
     if (!F.visible) return; st.ft -= dt; const k = Math.max(0, st.ft / st.fd), o = 1 - k, s = st.fs;
+    { const G = guns[st.cur]; if (G) { S.updateMatrixWorld(); const a = G.gun.localToWorld(_a.copy(G.muzzle)).project(cam), b = G.gun.localToWorld(_b.copy(G.muzzle).setZ(G.muzzle.z + 0.12)).project(cam); star.material.rotation = Math.atan2(a.y - b.y, (a.x - b.x) * cam.aspect) - Math.PI / 2 + st.lean; } }   /* along the barrel as you see it */
     star.material.opacity = Math.min(1, k * 1.6); star.scale.setScalar(s * (1.3 + o * 0.6)); core.material.opacity = k; core.scale.setScalar(s * 0.6 * (1 - o * 0.5)); glow.material.opacity = 0.16 * k; glow.scale.setScalar(s * (2.2 + o)); light.intensity = 3 * k * k;
     if (st.ft <= 0) { F.visible = false; light.intensity = 0; }
   }
