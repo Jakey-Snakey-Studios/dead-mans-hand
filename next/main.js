@@ -2320,7 +2320,7 @@ function breakIt(b, p, sx, sy, silent) {
   scorePts(100, sx, sy);
 }
 /* 0.20.0 how each item goes: glass bursts in its own colour and throws its drink, clay breaks into thick pieces, tin and brass get knocked spinning */
-const shardM = {}; const shard = (c, clear) => shardM[c] ||= new THREE.MeshStandardMaterial({ userData: { flake: true }, side: THREE.DoubleSide, color: c, roughness: clear ? 0.08 : 0.8, metalness: 0, transparent: !!clear, opacity: clear ? 0.72 : 1 });
+const feltM = new THREE.MeshStandardMaterial({ userData: { flake: true }, color: 0x3b2a1c }); const shardM = {}; const shard = (c, clear) => shardM[c] ||= new THREE.MeshStandardMaterial({ userData: { flake: true }, side: THREE.DoubleSide, color: c, roughness: clear ? 0.08 : 0.8, metalness: 0, transparent: !!clear, opacity: clear ? 0.72 : 1 });
 const DRINK = { wine0: [0x7a5522, 0x6a2418], wine1: [0x3a5f40, 0x7a1420], wine2: [0x7a5522, 0xa8702a], wine3: [0x3a5f40, 0x5a1018], whiskey: [0x8a5f24, 0xb8691e], flask: [0x8a5f24, 0xb8691e], tonic: [0x3a5f40, 0x9a8a5a], demijohn: [0x7a5522, 0x8a3a20] };
 function smash(b, c, p) {
   const n = new THREE.Vector3(0, 0.5, 0).add(camera.position.clone().sub(c).setY(0).normalize().multiplyScalar(-0.5)), D = DRINK[b.item];
@@ -2347,7 +2347,7 @@ function dropGun(e) {
 }
 function flyHat(e, dir) {
   // the hats are part of the character mesh, so a hat comes off as a puff of felt and dust; a real hat prop comes with the art pass
-  const p = e.bones.Head.getWorldPosition(new THREE.Vector3()); p.y += 0.25; dust(p, 0.3); splinters(p, dir, 8, new THREE.MeshStandardMaterial({ color: 0x3b2a1c }), 0.03);
+  const p = e.bones.Head.getWorldPosition(new THREE.Vector3()); p.y += 0.25; dust(p, 0.3); splinters(p, dir, 8, feltM, 0.03);
 }
 
 // ---------- HUD ----------
@@ -2798,7 +2798,7 @@ async function boot() {
   await LOAD.step(0.85);
   if (FX_ON) { const lite = !FILM, f = createFx({ S: scene, base: A + 'fxs/', lite, ground: () => fxGY, use: lite ? undefined : ['boom_a', 'boom_b', 'burst', 'smoke', 'cloud', 'fire', 'flame'], tint: FXT, renderer }); await f.ready; FXS = f; }
   { const p = new THREE.Vector3(0, 1.2, -5), n = new THREE.Vector3(0, 0, 1);
-    muzzleFlash(p, 0.5); impactHit(p); smokePuff(p, 0.3); dust(p, 0.3); splinters(p, n, 2); splinters(p, n, 2, glassM, 0.03); splinters(p, n, 2, bloodM, 0.02); splinters(p, n, 2, paneShardM, 0.03); sparks(p, 2); blood(p, n, 1);
+    muzzleFlash(p, 0.5); impactHit(p); smokePuff(p, 0.3); dust(p, 0.3); splinters(p, n, 2); splinters(p, n, 2, glassM, 0.03); splinters(p, n, 2, bloodM, 0.02); splinters(p, n, 2, paneShardM, 0.03); splinters(p, n, 2, feltM, 0.03); for (const d of Object.values(DRINK)) splinters(p, n, 1, shard(d[0], true), 0.03); for (const c of [0xa65a34, 0xcfc4b0, 0x2e2118]) splinters(p, n, 1, shard(c), 0.03); sparks(p, 2); blood(p, n, 1);
     fireball(p, 1, 1); for (const t of ['kx_fire', 'kx_smoke', 'scorch_01', 'explflip']) { const s = sprite(t, 0xffffff); s.position.copy(p); addFx(s, 1, () => {}); }
     const st = new THREE.Mesh(stickGeo, stickM); st.position.copy(p); addFx(st, 1, () => {}); }
   men.forEach((e, i) => { e.g.visible = true; e.g.position.set(-3 + i * 0.8, 0, -5); }); for (const h of [...trainFx.horses, ...RIDGE.team]) { h.g.visible = true; h.g.position.set(0, 0, -8); } for (const o of trainFx.world) o.p.visible = true;
